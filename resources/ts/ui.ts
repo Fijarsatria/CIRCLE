@@ -1,0 +1,124 @@
+import { iconify } from './icons';
+
+export const $ = <T extends Element = HTMLElement>(
+  s: string,
+  root: ParentNode = document,
+) => root.querySelector<T>(s);
+export const $$ = <T extends Element = HTMLElement>(
+  s: string,
+  root: ParentNode = document,
+) => [...root.querySelectorAll<T>(s)];
+export const userId = Number(document.body.dataset.user || 0);
+export const parseDate = (s: string) =>
+  new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+export const escapeHtml = (value: unknown) =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    (c) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[c]!,
+  );
+
+let toastTimer: number | undefined;
+export function toast(message: string) {
+  const t = $('#toast')!;
+  t.textContent = message;
+  t.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => t.classList.remove('visible'), 5000);
+}
+
+let lastFocus: HTMLElement | null = null;
+export function openDialog(id: string) {
+  const d = $<HTMLDialogElement>('#' + id);
+  if (!d) return;
+  lastFocus = document.activeElement as HTMLElement;
+  d.showModal();
+  iconify();
+}
+export function closeDialog(d: HTMLDialogElement) {
+  d.close();
+  lastFocus?.focus();
+}
+for (const d of $$<HTMLDialogElement>('dialog')) {
+  d.addEventListener('click', (e) => {
+    if (e.target === d) {
+      const b = d.getBoundingClientRect();
+      const m = e as MouseEvent;
+      if (
+        m.clientX < b.left ||
+        m.clientX > b.right ||
+        m.clientY < b.top ||
+        m.clientY > b.bottom
+      )
+        closeDialog(d);
+    }
+  });
+  d.addEventListener('close', () => lastFocus?.focus());
+}
+document.addEventListener('click', (e) => {
+  const el = (e.target as Element).closest<HTMLElement>(
+    '[data-open],[data-close]',
+  );
+  if (!el) return;
+  if (el.dataset.open) openDialog(el.dataset.open);
+  else closeDialog(el.closest('dialog')!);
+});
+export function formError(form: HTMLFormElement, error: unknown) {
+  const el = $<HTMLElement>('.form-error', form);
+  if (!el) return toast((error as Error).message);
+  el.textContent = (error as Error).message;
+  el.hidden = false;
+  el.tabIndex = -1;
+  el.focus();
+}
+export function busy(form: HTMLFormElement, value: boolean) {
+  $$<HTMLButtonElement>(
+    'button[type="submit"],button:not([type])',
+    form,
+  ).forEach((b) => {
+    b.disabled = value;
+  });
+  form.setAttribute('aria-busy', String(value));
+}
+
+export function confirmAction(copy: string, action: () => Promise<void>) {
+  $('#confirm-copy')!.textContent = copy;
+  openDialog('confirm-dialog');
+  const yes = $<HTMLButtonElement>('#confirm-yes')!;
+  yes.onclick = async () => {
+    yes.disabled = true;
+    try {
+      await action();
+      closeDialog($<HTMLDialogElement>('#confirm-dialog')!);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      yes.disabled = false;
+    }
+  };
+}
+
+// data-action menghubungkan tombol Blade dan kartu dinamis ke modul yang memilikinya.
+type ActionHandler = (button: HTMLElement, id: number) => void | Promise<void>;
+const actions = new Map<string, ActionHandler>();
+
+export function onActions(handlers: Record<string, ActionHandler>) {
+  for (const [name, handler] of Object.entries(handlers)) actions.set(name, handler);
+}
+
+document.addEventListener('click', async (event) => {
+  const button = (event.target as Element).closest<HTMLElement>('[data-action]');
+  if (!button) return;
+
+  try {
+    await actions.get(button.dataset.action!)?.(button, Number(button.dataset.id));
+  } catch (error) {
+    toast((error as Error).message);
+  }
+});

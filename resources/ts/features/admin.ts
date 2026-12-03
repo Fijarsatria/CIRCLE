@@ -1,0 +1,31 @@
+import { $, $$, openDialog } from '../ui';
+
+// Dialog admin mengarahkan form Blade ke laporan atau akun yang dipilih.
+for (const b of $$('[data-admin-report]'))
+  b.addEventListener('click', () => {
+    const f = $<HTMLFormElement>('#admin-action-form')!;
+    f.action = '/admin/reports/' + b.dataset.adminReport;
+    $('#admin-decision')!.hidden = false;
+    $<HTMLInputElement>('#admin-status')!.disabled = true;
+    $('#admin-action-title')!.textContent =
+      'Tinjau laporan #' + b.dataset.adminReport;
+    openDialog('admin-action');
+  });
+for (const b of $$('[data-admin-user]'))
+  b.addEventListener('click', () => {
+    const f = $<HTMLFormElement>('#admin-action-form')!;
+    f.action = '/admin/users/' + b.dataset.adminUser;
+    $('#admin-decision')!.hidden = true;
+    const s = $<HTMLInputElement>('#admin-status')!;
+    s.disabled = false;
+    s.value = b.dataset.status!;
+    $('#admin-action-title')!.textContent =
+      (b.dataset.status === 'suspended' ? 'Batasi ' : 'Aktifkan ') +
+      b.dataset.name;
+    openDialog('admin-action');
+  });
+$<HTMLInputElement>('#admin-search')?.addEventListener('input', (e) => {
+  const q = (e.target as HTMLInputElement).value.toLocaleLowerCase();
+  for (const row of $$('[data-user-row]'))
+    row.hidden = !row.dataset.userRow!.includes(q);
+});
