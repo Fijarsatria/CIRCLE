@@ -1119,9 +1119,6 @@ form > .btn-primary {
   margin: auto;
   overscroll-behavior: contain;
 }
-.sheet[open] {
-  animation: sheet-in 0.22s var(--ease);
-}
 .sheet::backdrop {
   background: #211c3d75;
   backdrop-filter: blur(4px);
@@ -2113,16 +2110,6 @@ details p {
     display: none;
   }
 }
-@keyframes sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(15px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -2171,5 +2158,342 @@ details p {
   }
   .map-bottom .btn-primary {
     min-height: 44px;
+  }
+}
+
+/* Liquid Glass: gunakan di atas konten, agar peta dan teks tetap mudah dibaca. */
+:root {
+  --glass-rim: #ffffffdb;
+  --glass-solid: #f8f6ff;
+  --glass-tint: #f7f4ffb8;
+  --glass-highlight: linear-gradient(
+    148deg,
+    #ffffff80,
+    #ffffff16 45%,
+    #d9d1f433
+  );
+  --glass-depth:
+    0 1px 2px #30214f14, 0 10px 32px #39276220, inset 0 1px 1px #fff,
+    inset 0 -1px 1px #a197d42b;
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-in: 320ms;
+  --motion-out: 200ms;
+}
+
+body {
+  background:
+    radial-gradient(ellipse 46rem 28rem at 77% 0%, #cbb9ff77, transparent),
+    radial-gradient(ellipse 40rem 31rem at 0% 35%, #bedde863, transparent),
+    radial-gradient(ellipse 36rem 26rem at 92% 80%, #f4cdda56, transparent),
+    #f8f6fb;
+}
+
+.app-header,
+.admin-header,
+.bottom-nav,
+.map-title,
+.map-filters,
+.map-center,
+.map-key,
+.map-bottom,
+.sheet {
+  border: 1px solid var(--glass-rim);
+  background: var(--glass-highlight), var(--glass-solid);
+  box-shadow: var(--glass-depth);
+}
+
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .app-header,
+  .admin-header,
+  .bottom-nav,
+  .map-title,
+  .map-filters,
+  .map-center,
+  .map-key,
+  .map-bottom,
+  .sheet {
+    background-color: var(--glass-tint);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
+
+  .sheet {
+    /* Dialog memakai tint lebih pekat agar label dan validasi tetap jelas. */
+    --glass-tint: #fcfaffdf;
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    backdrop-filter: blur(24px) saturate(140%);
+  }
+}
+
+.app-header,
+.admin-header {
+  position: sticky;
+  top: 0;
+  z-index: 650;
+  border: 0;
+  border-bottom: 1px solid var(--glass-rim);
+  box-shadow:
+    0 7px 28px #34265c09,
+    inset 0 1px 0 #fff;
+}
+
+.sidebar,
+.admin-sidebar {
+  background: linear-gradient(150deg, #ffffffea, #f3effc 55%, #eaf3fa);
+}
+
+.sidebar .nav-link.selected,
+.admin-sidebar .nav-link.selected,
+.bottom-nav a.selected {
+  color: #412eaa;
+  background: linear-gradient(155deg, #fffc, #e4ddff);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 1px #8c75d62e,
+    0 3px 9px #553eb016;
+}
+
+.map-title {
+  border-radius: 17px;
+}
+
+.map-filters {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border-radius: 999px;
+}
+
+.map-filters::before {
+  content: '';
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / 2);
+  z-index: -1;
+  border-radius: 999px;
+  background: linear-gradient(155deg, #faf5ff, #dfd4ff);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 3px 7px #5f449532;
+  transition: translate 290ms var(--glide);
+}
+
+.map-filters:has(.chip:only-child)::before {
+  width: calc(100% - 8px);
+}
+
+.map-filters:has([data-map-filter='locations'].active)::before {
+  translate: 100% 0;
+}
+
+.map-filters .chip {
+  border-radius: 999px;
+  white-space: nowrap;
+  color: #524963;
+}
+
+.map-filters .chip.active {
+  background: transparent;
+  color: #422aab;
+}
+
+.map-center {
+  border-radius: 50%;
+}
+
+.map-key {
+  border-radius: 999px;
+}
+
+.map-bottom {
+  border-radius: 22px;
+}
+
+.sheet {
+  border-radius: 28px;
+  box-shadow:
+    var(--glass-depth),
+    0 24px 90px #1d13394f;
+}
+
+.sheet::backdrop {
+  background: #24174b62;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.sheet[open] {
+  animation: sheet-in var(--motion-in) var(--glide) backwards;
+}
+
+.sheet[open]::backdrop {
+  animation: glass-fade-in 230ms ease-out backwards;
+}
+
+.sheet[open].is-closing {
+  animation: sheet-out var(--motion-out) ease forwards;
+}
+
+.sheet[open].is-closing::backdrop {
+  animation: glass-fade-out var(--motion-out) ease forwards;
+}
+
+@media (max-width: 1023px) {
+  .bottom-nav {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 50%;
+    right: auto;
+    width: min(460px, calc(100% - 24px));
+    transform: translateX(-50%);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 6px;
+    gap: 3px;
+    border-radius: 28px;
+  }
+
+  .bottom-nav a {
+    min-width: 0;
+    min-height: 52px;
+    border-radius: 21px;
+    color: #524963;
+  }
+
+  .main-content,
+  .main-content.map-main {
+    padding-bottom: max(112px, calc(86px + env(safe-area-inset-bottom)));
+  }
+
+  #toast {
+    bottom: max(92px, calc(78px + env(safe-area-inset-bottom)));
+  }
+}
+
+@media (max-width: 599px) {
+  .sheet {
+    margin: auto auto max(12px, env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
+  }
+
+  .chat-layout.has-conversation .chat-window {
+    animation: chat-enter 270ms var(--glide) backwards;
+  }
+
+  .chat-layout:not(.has-conversation) .chat-list {
+    --chat-offset: -9px;
+    animation: chat-enter 270ms var(--glide) backwards;
+  }
+}
+
+@supports (interpolate-size: allow-keywords) and
+  selector(details::details-content) {
+  details::details-content {
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size 270ms var(--glide),
+      opacity 210ms ease,
+      content-visibility 270ms allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
+/* Transisi browser mempertahankan navigasi Laravel dan riwayat tombol Kembali. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  :is(.main-content, .admin-content, .auth-form) {
+    view-transition-name: circle-content;
+  }
+
+  .bottom-nav {
+    view-transition-name: circle-dock;
+  }
+
+  .bottom-nav a.selected {
+    view-transition-name: circle-current-tab;
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: 280ms;
+    animation-timing-function: var(--glide);
+  }
+
+  ::view-transition-old(circle-content) {
+    animation: page-out 170ms ease both;
+  }
+
+  ::view-transition-new(circle-content),
+  .page-motion-fallback :is(.main-content, .admin-content, .auth-form) {
+    animation: page-in var(--motion-in) var(--glide) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details::details-content {
+    transition: none;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+
+@keyframes glass-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes glass-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes chat-enter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--chat-offset, 9px));
   }
 }

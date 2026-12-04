@@ -33,19 +33,40 @@ export function toast(message: string) {
   toastTimer = window.setTimeout(() => t.classList.remove('visible'), 5000);
 }
 
-let lastFocus: HTMLElement | null = null;
+const dialogTriggers = new WeakMap<HTMLDialogElement, HTMLElement>();
+
 export function openDialog(id: string) {
   const d = $<HTMLDialogElement>('#' + id);
-  if (!d) return;
-  lastFocus = document.activeElement as HTMLElement;
+  if (!d || d.open) return;
+  if (document.activeElement instanceof HTMLElement)
+    dialogTriggers.set(d, document.activeElement);
   d.showModal();
   iconify();
 }
+
 export function closeDialog(d: HTMLDialogElement) {
-  d.close();
-  lastFocus?.focus();
+  if (!d.open || d.classList.contains('is-closing')) return;
+  d.classList.add('is-closing');
+
+  // Biarkan dialog tetap modal selama animasi keluar agar fokus tidak jatuh ke halaman.
+  const animation = d
+    .getAnimations()
+    .find(
+      (effect) =>
+        effect instanceof CSSAnimation && effect.animationName === 'sheet-out',
+    );
+  const finish = () => {
+    d.close();
+    d.classList.remove('is-closing');
+  };
+  if (animation) void animation.finished.then(finish, finish);
+  else finish();
 }
 for (const d of $$<HTMLDialogElement>('dialog')) {
+  d.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeDialog(d);
+  });
   d.addEventListener('click', (e) => {
     if (e.target === d) {
       const b = d.getBoundingClientRect();
@@ -59,7 +80,10 @@ for (const d of $$<HTMLDialogElement>('dialog')) {
         closeDialog(d);
     }
   });
-  d.addEventListener('close', () => lastFocus?.focus());
+  d.addEventListener('close', () => {
+    dialogTriggers.get(d)?.focus({ preventScroll: true });
+    dialogTriggers.delete(d);
+  });
 }
 document.addEventListener('click', (e) => {
   const el = (e.target as Element).closest<HTMLElement>(
@@ -109,15 +133,21 @@ type ActionHandler = (button: HTMLElement, id: number) => void | Promise<void>;
 const actions = new Map<string, ActionHandler>();
 
 export function onActions(handlers: Record<string, ActionHandler>) {
-  for (const [name, handler] of Object.entries(handlers)) actions.set(name, handler);
+  for (const [name, handler] of Object.entries(handlers))
+    actions.set(name, handler);
 }
 
 document.addEventListener('click', async (event) => {
-  const button = (event.target as Element).closest<HTMLElement>('[data-action]');
+  const button = (event.target as Element).closest<HTMLElement>(
+    '[data-action]',
+  );
   if (!button) return;
 
   try {
-    await actions.get(button.dataset.action!)?.(button, Number(button.dataset.id));
+    await actions.get(button.dataset.action!)?.(
+      button,
+      Number(button.dataset.id),
+    );
   } catch (error) {
     toast((error as Error).message);
   }

@@ -10,6 +10,10 @@ import './features/places';
 import { iconify } from './icons';
 import { $, toast } from './ui';
 
+// Browser tanpa transisi antar-dokumen tetap bisa menampilkan animasi masuk.
+if (!('onpagereveal' in window))
+  document.documentElement.classList.add('page-motion-fallback');
+
 const notice = $('[data-notice]');
 if (notice) toast(notice.dataset.notice!);
 const authError = $<HTMLElement>('.auth-card>.form-error');

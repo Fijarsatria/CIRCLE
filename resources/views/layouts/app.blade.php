@@ -16,7 +16,7 @@
                 @foreach ($nav as [$key, $icon, $label])
                     <a class="nav-link {{ $page === $key || ($key === 'map' && $page === 'discover') ? 'selected' : '' }}"
                         href="{{ !auth()->check() && $key === 'map' ? '/' : '/' . $key }}"
-                        @if ($page === $key) aria-current="page" @endif><i
+                        @if ($page === $key || ($key === 'map' && $page === 'discover')) aria-current="page" @endif><i
                             data-lucide="{{ $icon }}"></i>{{ $label }}</a>
                 @endforeach
             </nav>
@@ -57,7 +57,7 @@
         @foreach ($nav as [$key, $icon, $label])
             <a href="{{ !auth()->check() && $key === 'map' ? '/' : '/' . $key }}"
                 class="{{ $page === $key || ($key === 'map' && $page === 'discover') ? 'selected' : '' }}"
-                @if ($page === $key) aria-current="page" @endif><i
+                @if ($page === $key || ($key === 'map' && $page === 'discover')) aria-current="page" @endif><i
                     data-lucide="{{ $icon }}"></i><span>{{ $label }}</span></a>
         @endforeach
     </nav>
