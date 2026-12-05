@@ -25,37 +25,37 @@
 @section('body')
   {{-- PIC Abdul (FR11): satu navigasi untuk desktop dan dock untuk layar kecil. --}}
   <div class="app-shell{{ $isMap ? ' app-shell-map' : '' }}">
-    <aside class="sidebar" id="circle-sidebar">
-      <x-logo />
-      <nav aria-label="Navigasi utama">
-        @foreach ($nav as [$key, $icon, $label])
-          <a class="nav-link {{ $activePage === $key ? 'selected' : '' }}"
-            href="{{ !auth()->check() && $key === 'map' ? '/' : '/' . $key }}"
-            @if ($activePage === $key) aria-current="page" @endif>
-            <i data-lucide="{{ $icon }}" aria-hidden="true"></i>{{ $label }}
+    <aside class="sidebar">
+      <button class="icon-btn sidebar-toggle" type="button" id="sidebar-toggle" aria-controls="circle-sidebar"
+        aria-expanded="true" aria-label="Tutup sidebar" title="Tutup sidebar">
+        <i data-lucide="panel-left" aria-hidden="true"></i>
+      </button>
+      <div class="sidebar-content" id="circle-sidebar">
+        <x-logo />
+        <nav aria-label="Navigasi utama">
+          @foreach ($nav as [$key, $icon, $label])
+            <a class="nav-link {{ $activePage === $key ? 'selected' : '' }}"
+              href="{{ !auth()->check() && $key === 'map' ? '/' : '/' . $key }}"
+              @if ($activePage === $key) aria-current="page" @endif>
+              <i data-lucide="{{ $icon }}" aria-hidden="true"></i>{{ $label }}
+            </a>
+          @endforeach
+          <div class="rail-divider"></div>
+          <a class="nav-link {{ $page === 'places' ? 'selected' : '' }}" href="/places"
+            @if ($page === 'places') aria-current="page" @endif>
+            <i data-lucide="bookmark" aria-hidden="true"></i>Tempat tersimpan
           </a>
-        @endforeach
-        <div class="rail-divider"></div>
-        <a class="nav-link {{ $page === 'places' ? 'selected' : '' }}" href="/places"
-          @if ($page === 'places') aria-current="page" @endif>
-          <i data-lucide="bookmark" aria-hidden="true"></i>Tempat tersimpan
-        </a>
-        <a class="nav-link {{ $page === 'friends' ? 'selected' : '' }}" href="/friends"
-          @if ($page === 'friends') aria-current="page" @endif>
-          <i data-lucide="user-round-plus" aria-hidden="true"></i>Temukan teman
-        </a>
-      </nav>
+          <a class="nav-link {{ $page === 'friends' ? 'selected' : '' }}" href="/friends"
+            @if ($page === 'friends') aria-current="page" @endif>
+            <i data-lucide="user-round-plus" aria-hidden="true"></i>Temukan teman
+          </a>
+        </nav>
+      </div>
     </aside>
     <div class="workspace">
       <header class="app-header">
         <div class="mobile-brand"><x-logo /></div>
-        <div class="desktop-breadcrumb">
-          <button class="icon-btn" type="button" id="sidebar-toggle" aria-controls="circle-sidebar"
-            aria-expanded="true" aria-label="Tutup sidebar" title="Tutup sidebar">
-            <i data-lucide="panel-left" aria-hidden="true"></i>
-          </button>
-          <strong>{{ $title }}</strong>
-        </div>
+        <div class="desktop-breadcrumb"><strong>{{ $title }}</strong></div>
         <div class="header-actions">
           @auth
             <button class="btn-primary small-btn create-moment-button" type="button" data-action="open-create">

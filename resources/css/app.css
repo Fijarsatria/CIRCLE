@@ -1635,7 +1635,7 @@ details p {
     border-right: 1px solid var(--border);
     padding: 30px 18px 20px;
   }
-  .sidebar > .brand {
+  .sidebar-content > .brand {
     margin: 0 12px 32px;
   }
   .rail-label {
@@ -2560,7 +2560,7 @@ h3 {
 .sidebar nav {
   margin-top: 4px;
 }
-.sidebar > .brand {
+.sidebar-content > .brand {
   margin-bottom: 28px;
 }
 .nav-link {
@@ -3159,13 +3159,28 @@ body {
 }
 
 @media (min-width: 1024px) {
+  .sidebar-toggle {
+    align-self: flex-end;
+    flex-shrink: 0;
+    margin-bottom: 14px;
+  }
+
   .app-shell.sidebar-collapsed {
-    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-columns: 60px minmax(0, 1fr);
   }
 
   .sidebar-collapsed > .sidebar {
-    visibility: hidden;
-    overflow: hidden;
+    align-items: center;
+    padding: 18px 8px;
+  }
+
+  .sidebar-collapsed .sidebar-toggle {
+    align-self: center;
+    margin-bottom: 0;
+  }
+
+  .sidebar-collapsed .sidebar-content {
+    display: none;
   }
 
   :is(.app-header, .admin-header) {
