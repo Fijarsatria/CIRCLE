@@ -7,33 +7,54 @@ use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-// PIC Roby (FR10): pertukaran pesan antara pengguna yang berteman.
+// PIC Roby (FR10). Melayani permintaan dari resources/ts/features/chat.ts.
 class ChatController extends Controller
 {
+    // Laravel menyediakan Visibility untuk mengecek pertemanan dan pemblokiran.
     public function __construct(private Visibility $visibility) {}
 
+    // GET /api/messages/{user}. $user adalah ID lawan bicara dari URL.
     public function messages(Request $request, int $user)
     {
-        abort_unless($this->visibility->friends($request->user()->id, $user), 403, 'Chat hanya untuk teman yang disetujui.');
-        $id = $request->user()->id;
+        // ID pembaca berasal dari sesi. Server mengecek hak akses pada setiap permintaan.
+        $viewerId = $request->user()->id;
+        abort_unless($this->visibility->friends($viewerId, $user), 403, 'Chat hanya untuk teman yang disetujui.');
 
-        // Ambil 50 pesan terbaru dari kedua arah dan tampilkan mulai dari yang terlama.
+        // Satu percakapan memuat pesan yang dikirim dan diterima oleh pasangan ini.
         $messages = DB::table('messages')
-            ->where(['sender_id' => $id, 'receiver_id' => $user])
-            ->orWhere(fn ($reply) => $reply->where(['sender_id' => $user, 'receiver_id' => $id]))
-            ->latest('id')->limit(50)->get()->reverse()->values();
+            ->where(['sender_id' => $viewerId, 'receiver_id' => $user])
+            ->orWhere(fn ($reply) => $reply->where(['sender_id' => $user, 'receiver_id' => $viewerId]))
+            ->latest('id')
+            ->limit(50)
+            ->get();
 
-        return response()->json($messages)->header('Cache-Control', 'private, no-store');
+        // Dari 50 pesan terbaru, tampilkan pesan yang lebih lama di atas panel chat.
+        return response()->json($messages->reverse()->values())
+            ->header('Cache-Control', 'private, no-store');
     }
 
+    // POST /api/messages/{user}. Simpan pesan baru untuk lawan bicara yang aktif.
     public function sendMessage(Request $request, int $user)
     {
-        abort_unless(User::where(['id' => $user, 'status' => 'active'])->exists() && $this->visibility->friends($request->user()->id, $user), 403);
+        $senderId = $request->user()->id;
+        $recipientIsActive = User::where(['id' => $user, 'status' => 'active'])->exists();
+        abort_unless($recipientIsActive && $this->visibility->friends($senderId, $user), 403);
+
+        // Form chat.blade.php mengirim field body. Server memeriksa panjangnya.
         $data = $request->validate([
             'body' => 'required|string|max:2000',
         ]);
-        DB::table('messages')->insert([...$data, 'sender_id' => $request->user()->id, 'receiver_id' => $user, 'created_at' => now(), 'updated_at' => now()]);
 
+        // Hubungkan pesan dengan pengirim dari sesi dan penerima dari rute.
+        DB::table('messages')->insert([
+            'body' => $data['body'],
+            'sender_id' => $senderId,
+            'receiver_id' => $user,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // chat.ts mengambil percakapan lagi setelah penyimpanan berhasil.
         return response()->json(['message' => 'Pesan terkirim.']);
     }
 }

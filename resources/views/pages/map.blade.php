@@ -1,41 +1,60 @@
 @extends('layouts.app')
 
+{{-- PIC Fijar (FR05/FR06). PageController::map dan discover membuka Blade ini. --}}
 @section('content')
-    {{-- PIC Fijar (FR05/FR06): peta memenuhi area kerja, kontrol tetap berada di atas peta. --}}
-    <section class="map-card" aria-label="Peta sosial CIRCLE">
-        <div id="social-map"></div>
-        <div class="map-toolbar">
-            <div class="map-title">
-                <i data-lucide="map-pin" aria-hidden="true"></i>
-                <div><h1>{{ auth()->check() ? 'Peta Circle' : 'Jelajahi peta' }}</h1>
-                    <p id="map-layer-status" aria-live="polite">Menampilkan titik momen.</p></div>
-            </div>
-            @auth
-                <div class="map-filters" role="group" aria-label="Lapisan peta">
-                    <button type="button" data-map-filter="moments" aria-pressed="true" class="chip active">Momen</button>
-                    <button type="button" data-map-filter="locations" aria-pressed="false" class="chip">Lokasi circle</button>
-                </div>
-            @endauth
-        </div>
-        <button type="button" class="map-center icon-btn" data-action="recenter" aria-label="Pusatkan peta">
-            <i data-lucide="locate-fixed" aria-hidden="true"></i>
-        </button>
-        @auth
-            <div class="map-bottom">
-                <div class="map-status"><span class="status-dot" aria-hidden="true"></span>
-                    <div><strong id="share-state" aria-live="polite">Lokasi kamu privat</strong>
-                        <small>Berbagi hanya ke circle pilihanmu.</small></div>
-                </div>
-                <button type="button" class="btn-primary" id="share-button" data-action="share">
-                    <i data-lucide="navigation" aria-hidden="true"></i>Bagikan lokasi
-                </button>
-            </div>
-        @endauth
-        <div id="map-feedback" class="map-feedback" role="status" hidden>
-            Peta dasar belum dapat dimuat. Periksa koneksi internet.
-        </div>
-    </section>
+  <section class="map-card" aria-label="Peta sosial CIRCLE">
+    {{-- map.ts mengambil #social-map dan menyerahkannya ke L.map() untuk membuat peta. --}}
+    <div id="social-map"></div>
 
-    {{-- Server menyaring momen sebelum koordinatnya dikirim ke browser. --}}
-    <script id="map-moments" type="application/json">{!! json_encode($moments, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) !!}</script>
+    <div class="map-toolbar">
+      <div class="map-title">
+        <i data-lucide="map-pin" aria-hidden="true"></i>
+        <div>
+          <h1>{{ auth()->check() ? 'Peta Circle' : 'Jelajahi peta' }}</h1>
+          <p id="map-layer-status" aria-live="polite">Menampilkan titik momen.</p>
+        </div>
+      </div>
+      @auth
+        {{-- map.ts memakai nilai data-map-filter untuk mengganti lapisan pin. --}}
+        <div class="map-filters" role="group" aria-label="Lapisan peta">
+          <button type="button" data-map-filter="moments" aria-pressed="true" class="chip active">
+            Momen
+          </button>
+          <button type="button" data-map-filter="locations" aria-pressed="false" class="chip">
+            Lokasi circle
+          </button>
+        </div>
+      @endauth
+    </div>
+
+    {{-- Aksi recenter ditangani map.ts untuk memusatkan lapisan yang tampil. --}}
+    <button type="button" class="map-center icon-btn" data-action="recenter" aria-label="Pusatkan peta">
+      <i data-lucide="locate-fixed" aria-hidden="true"></i>
+    </button>
+
+    @auth
+      <div class="map-bottom">
+        <div class="map-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div>
+            <strong id="share-state" aria-live="polite">Lokasi kamu privat</strong>
+            <small>Berbagi hanya ke circle pilihanmu.</small>
+          </div>
+        </div>
+        {{-- location.ts membuka dialog share-location atau menghentikan sesi yang aktif. --}}
+        <button type="button" class="btn-primary" id="share-button" data-action="share">
+          <i data-lucide="navigation" aria-hidden="true"></i>Bagikan lokasi
+        </button>
+      </div>
+    @endauth
+
+    {{-- map.ts menampilkan pesan ini jika gambar peta dasar gagal diunduh. --}}
+    <div id="map-feedback" class="map-feedback" role="status" hidden>
+      Peta dasar belum dapat dimuat. Periksa koneksi internet.
+    </div>
+  </section>
+
+  {{-- map.ts membaca JSON ini sebagai pin momen. Visibility sudah menyaring datanya. --}}
+  {{-- Opsi JSON_HEX melindungi tag script saat isi momen memuat karakter HTML. --}}
+  <script id="map-moments" type="application/json">{!! json_encode($moments, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 @endsection

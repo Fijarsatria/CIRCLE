@@ -13,8 +13,10 @@ class LocationController extends Controller
 {
     private const LIVE_FRESHNESS_SECONDS = 60;
 
+    // Gunakan Visibility yang sama dengan fitur circle untuk aturan akses anggota.
     public function __construct(private Visibility $visibility) {}
 
+    // POST /api/location/start. Cek circle yang dipilih, lalu buat sesi berbagi untuk akun dari sesi login.
     public function startShare(Request $request)
     {
         $data = $request->validate([
@@ -45,6 +47,7 @@ class LocationController extends Controller
         return response()->json(['message' => 'Sesi berbagi aktif. Menunggu lokasi perangkat.', 'live_token' => $token]);
     }
 
+    // POST /api/location/update. Validasi koordinat dan simpan posisi hanya ke sesi berbagi yang sah.
     public function updateLocation(Request $request)
     {
         $data = $request->validate([
@@ -84,6 +87,7 @@ class LocationController extends Controller
         return response()->json(['message' => 'Lokasi diperbarui.']);
     }
 
+    // POST /api/location/stop. Cabut sesi dan kosongkan koordinat agar anggota berhenti melihat pin.
     public function stopShare(Request $request)
     {
         $data = $request->validate(['live_token' => 'sometimes|uuid']);
@@ -96,6 +100,7 @@ class LocationController extends Controller
         return response()->json(['message' => 'Berbagi lokasi dijeda.']);
     }
 
+    // GET /api/locations. Kirim posisi yang masih segar hanya ke anggota circle yang sudah diterima.
     public function locations(Request $request)
     {
         $id = $request->user()->id;

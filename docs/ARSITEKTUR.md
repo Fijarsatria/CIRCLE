@@ -26,12 +26,12 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 | Fitur | Rute dan controller | Blade dan TypeScript | Data |
 |---|---|---|---|
 | Daftar, masuk, keluar | `/register`, `/login`, `/logout` → `AuthController` | `auth.blade.php`. Menu akun dan tombol keluar di `partials/account-menu.blade.php` | `users`, `sessions`, `location_shares` saat keluar |
-| Peta guest dan user | `/`, `/discover`, `/map` → `PageController` | `map.blade.php`, `map.ts` | `moments`, `circle_members`, `location_shares` |
+| Peta guest dan user | `/` dan `/discover` → `PageController::discover()`. `/map` → `PageController::map()` | `map.blade.php` menyediakan `#social-map`. `map.ts` membuat peta di elemen itu dengan Leaflet | `moments`, `circle_members`, `location_shares` |
 | Buat circle, undang, terima, keluar | `/circles` → `PageController`. `/api/circles*` → `CircleController` | `circles.blade.php`, `partials/circle-list.blade.php`, `circles.ts` | `circles`, `circle_members` |
 | Berbagi dan hentikan lokasi | `/api/location/*`, `/api/locations` → `LocationController` | `map.blade.php`, dialog `share-location`, `location.ts` untuk GPS dan `map.ts` untuk pin | `location_shares`, `circle_members` |
 | Momen, foto, laporan | `/moments` → `PageController`. `/api/moments*`, `/media/{moment}`, `/api/reports` → `MomentController` | `moments.blade.php`, kartu dan dialog bersama, `moments.ts` | `moments`, `reports`, foto di `storage/app/private/moments/` |
 | Cari teman, terima permintaan, blokir | `/friends` → `PageController`. `/api/people`, `/api/friends*`, `/api/block/{user}` → `FriendController` | `friends.blade.php`, `friends.ts` | `users`, `friendships`, `blocks` |
-| Chat | `/chat` → `PageController`. `/api/messages/{user}` → `ChatController` | `chat.blade.php`, `chat.ts` | `messages`, `friendships` |
+| Chat | `/chat` → `PageController::chat()`. `GET/POST /api/messages/{user}` → `ChatController::messages()` dan `sendMessage()` | `chat.blade.php` membuat form dan daftar teman. `chat.ts` mengirim, membaca, dan menampilkan pesan | `messages`, `friendships` |
 | Profil | `/profile` → `PageController`. `PATCH /api/profile` → `ProfileController` | `profile.blade.php`, `http.ts` | `users` |
 | Tempat tersimpan | `/places` → `PageController`. `/api/places*` → `PlaceController` | `places.blade.php`, dialog simpan, `places.ts` | `places` |
 | Dashboard, moderasi, akun, audit | `/admin`, `/admin/reports/{report}`, `/admin/users/{user}` → `AdminController` | `admin.blade.php` di `resources/views/`, `admin.ts` | `reports`, `moments`, `users`, `audit_logs` |

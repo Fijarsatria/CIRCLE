@@ -11,11 +11,13 @@ use Illuminate\Validation\ValidationException;
 // PIC Abdul (FR01): registrasi, autentikasi sesi, dan logout.
 class AuthController extends Controller
 {
+    // GET /login atau /register. Parameter register di Blade memilih form yang ditampilkan.
     public function form(Request $request)
     {
         return view('auth', ['register' => $request->is('register')]);
     }
 
+    // POST /login. Cek kredensial akun aktif, buat ulang ID sesi, lalu arahkan ke halaman tujuan.
     public function login(Request $request)
     {
         $data = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
@@ -27,6 +29,7 @@ class AuthController extends Controller
         return redirect()->intended(Auth::user()->role === 'admin' ? '/admin' : '/map');
     }
 
+    // POST /register. Validasi email unik dan konfirmasi kata sandi. Model User melakukan hashing.
     public function register(Request $request)
     {
         $data = $request->validate(['name' => 'required|string|max:60', 'email' => 'required|email|max:255|unique:users', 'password' => 'required|string|min:8|confirmed']);
@@ -37,6 +40,7 @@ class AuthController extends Controller
         return redirect('/map')->with('notice', 'Akun siap. Lokasimu belum dibagikan.');
     }
 
+    // POST /logout. Jeda lokasi, akhiri sesi, lalu kembali ke peta publik.
     public function logout(Request $request)
     {
         // Cabut juga izin di server, sehingga koordinat lama tidak tetap terlihat penerima.

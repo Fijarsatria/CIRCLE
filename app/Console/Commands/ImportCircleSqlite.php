@@ -14,6 +14,7 @@ class ImportCircleSqlite extends Command
 
     protected $description = 'Salin akun dan data CIRCLE dari database/database.sqlite ke MySQL lokal';
 
+    // php artisan circle:import-sqlite. Salin data lama setelah php artisan migrate di MySQL.
     public function handle(): int
     {
         $target = DB::connection();

@@ -10,8 +10,10 @@ use Illuminate\Support\Facades\DB;
 // PIC Abdul (FR03): pencarian, permintaan pertemanan, dan blokir.
 class FriendController extends Controller
 {
+    // Pemeriksaan blokir menggunakan aturan dua arah dari Visibility.
     public function __construct(private Visibility $visibility) {}
 
+    // GET /api/people. Kembalikan hasil pencarian akun dan permintaan masuk untuk friends.ts.
     public function people(Request $request)
     {
         $id = $request->user()->id;
@@ -26,6 +28,7 @@ class FriendController extends Controller
         return ['users' => $users, 'requests' => $requests];
     }
 
+    // POST /api/friends. Periksa pasangan yang sama di dua arah sebelum menyimpan status pending.
     public function friendRequest(Request $request)
     {
         $data = $request->validate([
@@ -45,6 +48,7 @@ class FriendController extends Controller
         return response()->json(['message' => 'Permintaan pertemanan terkirim.']);
     }
 
+    // POST /api/friends/{friendship}/respond. Hanya penerima permintaan pending yang dapat memutuskan.
     public function friendRespond(Request $request, int $friendship)
     {
         $data = $request->validate([
@@ -58,6 +62,7 @@ class FriendController extends Controller
         return response()->json(['message' => 'Permintaan diperbarui.']);
     }
 
+    // POST /api/block/{user}. Simpan siapa yang memblokir dan akun yang diblokir.
     public function block(Request $request, int $user)
     {
         abort_if($user === $request->user()->id, 422);

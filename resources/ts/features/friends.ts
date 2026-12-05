@@ -3,9 +3,11 @@ import { iconify } from '../icons';
 import { $, confirmAction, escapeHtml, onActions, toast } from '../ui';
 
 // Daftar hasil pencarian dan permintaan pertemanan berasal dari server.
+// PIC Abdul (FR03). Person dan People menjelaskan bentuk respons dari FriendController.
 type Person = { id: number; name: string; bio: string };
 type People = { users: Person[]; requests: Pick<Person, 'id' | 'name'>[] };
 
+// Ambil hasil pencarian sekaligus permintaan masuk, lalu gambar kartu untuk keduanya.
 async function loadPeople() {
   if (!$('#people-results')) return;
   try {
@@ -32,6 +34,7 @@ async function loadPeople() {
     $('#people-results')!.textContent = (error as Error).message;
   }
 }
+// Kirim kata kunci dari Blade tanpa membuka halaman baru.
 $<HTMLFormElement>('#people-search')?.addEventListener('submit', (e) => {
   e.preventDefault();
   void loadPeople();
@@ -39,22 +42,30 @@ $<HTMLFormElement>('#people-search')?.addEventListener('submit', (e) => {
 void loadPeople();
 
 onActions({
+  // Kirim permintaan. Nonaktifkan tombol setelah disimpan server.
   async 'add-friend'(button, id) {
     await api('/api/friends', 'POST', { user_id: id });
     button.textContent = 'Terkirim';
     (button as HTMLButtonElement).disabled = true;
     toast('Permintaan pertemanan terkirim.');
   },
+  // Terima atau tolak permintaan bawaan data-accept, lalu segarkan daftar.
   async 'friend-respond'(button, id) {
-    await api(`/api/friends/${id}/respond`, 'POST', { accept: button.dataset.accept === '1' });
+    await api(`/api/friends/${id}/respond`, 'POST', {
+      accept: button.dataset.accept === '1',
+    });
     await loadPeople();
     toast('Permintaan diperbarui.');
   },
+  // Tanyakan konfirmasi sebelum mengirim perubahan blokir.
   block(_button, id) {
-    confirmAction('Blokir pengguna ini? Akses chat, lokasi, dan momen akan dibatasi dua arah.', async () => {
-      await api(`/api/block/${id}`, 'POST', {});
-      await loadPeople();
-      toast('Pengguna diblokir.');
-    });
+    confirmAction(
+      'Blokir pengguna ini? Akses chat, lokasi, dan momen akan dibatasi dua arah.',
+      async () => {
+        await api(`/api/block/${id}`, 'POST', {});
+        await loadPeople();
+        toast('Pengguna diblokir.');
+      },
+    );
   },
 });

@@ -16,6 +16,7 @@ const storageKey = `circle.live.${userId}`;
 let liveToken = userId ? sessionStorage.getItem(storageKey) : null;
 let updating = false;
 
+// Simpan token sesi pada tab agar berbagi bisa berjalan ketika pengguna pindah halaman.
 function setLiveToken(token: string | null) {
   liveToken = token;
   if (token) sessionStorage.setItem(storageKey, token);
@@ -23,6 +24,7 @@ function setLiveToken(token: string | null) {
   renderSharing();
 }
 
+// Sesuaikan tombol peta, status berbagi, dan aksi pada menu profil.
 function renderSharing() {
   const button = $<HTMLButtonElement>('#share-button');
   const status = $('#share-state');
@@ -38,6 +40,7 @@ function renderSharing() {
   iconify();
 }
 
+// Minta posisi perangkat melalui API browser. Browser menampilkan dialog izin jika diperlukan.
 function readPosition(): Promise<GeolocationPosition> {
   if (!window.isSecureContext || !navigator.geolocation) {
     return Promise.reject(
@@ -53,6 +56,7 @@ function readPosition(): Promise<GeolocationPosition> {
   });
 }
 
+// POST token, latitude, longitude, dan akurasi ke LocationController::updateLocation.
 async function sendPosition(token: string, { coords }: GeolocationPosition) {
   if (document.hidden || liveToken !== token) return;
   await api('/api/location/update', 'POST', {
@@ -70,6 +74,7 @@ async function sendPosition(token: string, { coords }: GeolocationPosition) {
   document.dispatchEvent(new Event('circle:location'));
 }
 
+// Coba ambil posisi baru ketika tab terlihat. Cegah dua permintaan lokasi berjalan bersama.
 async function refreshPosition() {
   const token = liveToken;
   if (!token || document.hidden || updating) return;
@@ -99,6 +104,7 @@ async function refreshPosition() {
   }
 }
 
+// Hentikan pembaruan pada tab dan cabut sesi yang cocok di server.
 async function stopSharing() {
   const token = liveToken;
   if (!token) return;
@@ -115,6 +121,7 @@ async function stopSharing() {
   document.dispatchEvent(new Event('circle:location'));
 }
 
+// Pilihan circle dari dialog dipakai untuk POST /api/location/start setelah posisi tersedia.
 $<HTMLFormElement>('#share-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget as HTMLFormElement;
@@ -156,6 +163,7 @@ $<HTMLFormElement>('#share-form')?.addEventListener('submit', async (event) => {
   }
 });
 
+// data-action pada peta dan menu profil diarahkan ke fungsi di modul ini.
 onActions({
   async share() {
     if (liveToken) await stopSharing();

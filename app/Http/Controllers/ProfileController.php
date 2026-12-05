@@ -8,6 +8,7 @@ use Illuminate\Validation\Rule;
 // PIC Abdul (FR02): ubah profil milik pengguna yang sedang login.
 class ProfileController extends Controller
 {
+    // PATCH /api/profile. Validasi field profil lalu simpan ke akun yang sedang login.
     public function profile(Request $request)
     {
         $data = $request->validate([

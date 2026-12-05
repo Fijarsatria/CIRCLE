@@ -11,14 +11,17 @@ use Illuminate\Validation\Rule;
 // PIC Roby (FR08/FR09), Azizah (FR16): unggah, audiens momen, dan laporan pengguna.
 class MomentController extends Controller
 {
+    // Visibility menyamakan pemeriksaan audiens feed, peta, dan foto.
     public function __construct(private Visibility $visibility) {}
 
+    // GET /api/moments. Kembalikan momen terbaru yang dapat dilihat akun atau guest.
     public function feed(Request $request)
     {
         return response()->json($this->visibility->recentMoments($request->user()))
             ->header('Cache-Control', 'private, no-store');
     }
 
+    // GET /media/{moment}. Periksa audiens terlebih dahulu, kemudian kirim foto dari disk yang sesuai.
     public function media(Request $request, int $moment)
     {
         $record = $this->visibility->moments($request->user())->where('m.id', $moment)->first(['m.image_path']);
@@ -34,6 +37,7 @@ class MomentController extends Controller
         ]);
     }
 
+    // POST /api/moments. Validasi foto, teks, audiens, dan pasangan koordinat sebelum menyimpan.
     public function postMoment(Request $request)
     {
         $data = $request->validate([
@@ -72,6 +76,7 @@ class MomentController extends Controller
         return response()->json(['message' => 'Momen berhasil dibagikan.']);
     }
 
+    // DELETE /api/moments/{moment}. Pemilik momen dapat menyembunyikannya dari feed.
     public function deleteMoment(Request $request, int $moment)
     {
         $record = DB::table('moments')->where(['id' => $moment, 'user_id' => $request->user()->id])->first();
@@ -81,6 +86,7 @@ class MomentController extends Controller
         return response()->json(['message' => 'Momen dihapus dari tampilan.']);
     }
 
+    // POST /api/reports. Buat laporan hanya untuk momen yang dapat dilihat pelapor.
     public function report(Request $request)
     {
         $data = $request->validate([

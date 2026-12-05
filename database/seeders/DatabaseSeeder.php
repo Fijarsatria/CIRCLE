@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
+    // php artisan db:seed. Siapkan akun dan contoh relasi untuk database demo yang baru.
     public function run(): void
     {
         // Akun dan percakapan berikut khusus demonstrasi lokal, bukan aktivitas pengguna asli.

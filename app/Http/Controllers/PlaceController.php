@@ -8,11 +8,13 @@ use Illuminate\Support\Facades\DB;
 // PIC Azizah (FR12): titik temu privat dan kontrol kepemilikan.
 class PlaceController extends Controller
 {
+    // GET /api/places. Ambil daftar tempat milik akun yang sedang login dari MySQL.
     public function places(Request $request)
     {
         return DB::table('places')->where('user_id', $request->user()->id)->latest('id')->get();
     }
 
+    // POST /api/places. Validasi nama dan koordinat lalu isi user_id dari sesi login.
     public function savePlace(Request $request)
     {
         $data = $request->validate([
@@ -27,6 +29,7 @@ class PlaceController extends Controller
         return response()->json(['message' => 'Tempat disimpan untukmu.']);
     }
 
+    // DELETE /api/places/{place}. Hapus hanya bila ID tempat dan ID pemilik cocok.
     public function deletePlace(Request $request, int $place)
     {
         abort_unless(DB::table('places')->where(['id' => $place, 'user_id' => $request->user()->id])->delete(), 404);

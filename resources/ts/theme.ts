@@ -5,6 +5,7 @@ const preference = matchMedia('(prefers-color-scheme: dark)');
 const root = document.documentElement;
 let theme = root.dataset.theme ?? (preference.matches ? 'dark' : 'light');
 
+// Perbarui data-theme pada elemen html agar aturan mode warna di app.css berlaku.
 function setTheme(value: string) {
   theme = value;
   root.dataset.theme = value;
@@ -26,6 +27,7 @@ for (const button of $$('[data-theme-toggle]')) {
     } catch {}
   });
 }
+// Ikuti tema perangkat jika pengguna belum menyimpan pilihannya sendiri.
 preference.addEventListener('change', (event) => {
   try {
     if (localStorage.getItem('circle.theme')) return;

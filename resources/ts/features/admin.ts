@@ -1,6 +1,7 @@
 import { $, $$, openDialog } from '../ui';
 
 // Dialog admin mengarahkan form Blade ke laporan atau akun yang dipilih.
+// PIC Azizah (FR16). Klik laporan mengisi action form ke AdminController::resolve.
 for (const b of $$('[data-admin-report]'))
   b.addEventListener('click', () => {
     const f = $<HTMLFormElement>('#admin-action-form')!;
@@ -11,6 +12,7 @@ for (const b of $$('[data-admin-report]'))
       'Tinjau laporan #' + b.dataset.adminReport;
     openDialog('admin-action');
   });
+// Klik akun mengarahkan form yang sama ke AdminController::status.
 for (const b of $$('[data-admin-user]'))
   b.addEventListener('click', () => {
     const f = $<HTMLFormElement>('#admin-action-form')!;
@@ -24,6 +26,7 @@ for (const b of $$('[data-admin-user]'))
       b.dataset.name;
     openDialog('admin-action');
   });
+// Pencarian ini menyaring baris yang sudah dirender oleh Blade langsung di browser.
 $<HTMLInputElement>('#admin-search')?.addEventListener('input', (e) => {
   const q = (e.target as HTMLInputElement).value.toLocaleLowerCase();
   for (const row of $$('[data-user-row]'))

@@ -10,8 +10,10 @@ use Illuminate\Support\Facades\DB;
 // PIC Fijar (FR04): circle, undangan, dan perubahan keanggotaan.
 class CircleController extends Controller
 {
+    // Laravel menyediakan Visibility untuk pemeriksaan akses anggota.
     public function __construct(private Visibility $visibility) {}
 
+    // POST /api/circles. Simpan circle baru dan catat pembuat sebagai anggota accepted.
     public function createCircle(Request $request)
     {
         $data = $request->validate([
@@ -41,6 +43,7 @@ class CircleController extends Controller
         return response()->json(['message' => 'Circle dibuat. Lokasi tetap nonaktif.']);
     }
 
+    // GET /api/circles/{circle}. Hanya anggota accepted boleh membaca daftar anggota aktif.
     public function members(Request $request, int $circle)
     {
         $this->visibility->requireMember($request->user()->id, $circle);
@@ -52,6 +55,7 @@ class CircleController extends Controller
             ->get(['u.id', 'u.name', 'cm.state']);
     }
 
+    // POST /api/circles/{circle}/invite. Pemilik memilih akun lewat email. Status awal invited.
     public function invite(Request $request, int $circle)
     {
         abort_unless(DB::table('circles')->where(['id' => $circle, 'owner_id' => $request->user()->id])->exists(), 403);
@@ -66,6 +70,7 @@ class CircleController extends Controller
         return response()->json(['message' => 'Undangan terkirim.']);
     }
 
+    // POST /api/circles/{circle}/respond. Undangan menjadi accepted atau declined berdasarkan pilihan penerima.
     public function respond(Request $request, int $circle)
     {
         $data = $request->validate([
@@ -80,6 +85,7 @@ class CircleController extends Controller
         return response()->json(['message' => $data['accept'] ? 'Kamu bergabung. Berbagi lokasi tetap nonaktif.' : 'Undangan ditolak.']);
     }
 
+    // POST /api/circles/{circle}/leave. Akhiri keanggotaan dan cabut lokasi pada circle itu.
     public function leave(Request $request, int $circle)
     {
         $this->visibility->requireMember($request->user()->id, $circle);

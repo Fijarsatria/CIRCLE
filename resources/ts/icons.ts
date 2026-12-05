@@ -80,4 +80,5 @@ const icons = {
   X,
 };
 
+// Dipanggil setelah Blade atau TypeScript menambah elemen dengan atribut data-lucide.
 export const iconify = () => createIcons({ icons });

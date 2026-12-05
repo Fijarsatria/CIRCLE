@@ -3,6 +3,7 @@ import { api } from '../http';
 import { $, $$, escapeHtml, onActions, parseDate, userId } from '../ui';
 
 // PIC Fijar (FR05): gambar pin momen dan lokasi anggota pada lapisan terpisah.
+// Bentuk data momen dari JSON pada map.blade.php.
 type Moment = {
   id: number;
   user_id: number;
@@ -30,8 +31,11 @@ let filter = 'moments';
 let previousPositions = new Map<number, L.Marker>();
 let focusPositions = true;
 let locationRequest = 0;
+// Titik awal untuk membuka peta sebelum pengguna memilih sebuah lokasi.
 const center: L.LatLngTuple = [-6.9732, 107.6325];
+// Blade menulis data awal ke #map-moments. JSON.parse mengubahnya menjadi array.
 const moments: Moment[] = JSON.parse($('#map-moments')?.textContent || '[]');
+// Buat pin untuk momen yang punya koordinat. Foto dimuat melalui MomentController::media.
 function drawMoments(rows: Moment[]) {
   if (!map || !momentLayer) return;
   momentLayer.clearLayers();
@@ -53,13 +57,17 @@ function drawMoments(rows: Moment[]) {
       .addTo(momentLayer);
   }
 }
-if ($('#social-map')) {
-  map = L.map('social-map', {
+// Modul ini ikut dimuat di semua halaman. Inisialisasi Leaflet hanya jika wadah peta ada.
+const mapElement = $('#social-map');
+const mapFeedback = $('#map-feedback');
+if (mapElement) {
+  map = L.map(mapElement, {
     center,
     zoom: 16,
     zoomControl: false,
     scrollWheelZoom: false,
   });
+  // Pisahkan pin momen dari pin GPS agar filter dapat mengganti lapisan secara utuh.
   momentLayer = L.layerGroup().addTo(map);
   personLayer = L.layerGroup();
   let tileErrors = 0;
@@ -70,28 +78,32 @@ if ($('#social-map')) {
       zoomOutTitle: 'Perkecil peta',
     })
     .addTo(map);
+  // OpenStreetMap mengirim gambar per petak. z adalah zoom, x dan y adalah indeks petak.
   const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     maxZoom: 19,
   });
   tiles.on('tileerror', () => {
-    if (++tileErrors > 3) $('#map-feedback')!.hidden = false;
+    if (++tileErrors > 3 && mapFeedback) mapFeedback.hidden = false;
   });
   tiles.on('tileload', () => {
     tileErrors = 0;
-    $('#map-feedback')!.hidden = true;
+    if (mapFeedback) mapFeedback.hidden = true;
   });
   tiles.addTo(map);
+  // Hitung ulang ukuran Leaflet ketika layar berubah atau peta terpasang kembali.
   new ResizeObserver(() => map?.invalidateSize({ pan: false })).observe(
-    $('#social-map')!,
+    mapElement,
   );
   drawMoments(moments);
+  // Tautan dari kartu momen membawa ?moment=ID untuk memfokuskan peta.
   const momentId = Number(new URLSearchParams(location.search).get('moment'));
   const m = moments.find((x) => x.id === momentId);
   if (m && m.latitude !== null && m.longitude !== null)
     map.setView([Number(m.latitude), Number(m.longitude)], 17);
 }
+// Ambil titik GPS dari LocationController::locations untuk lapisan Lokasi circle.
 async function refreshLocations() {
   if (
     !map?.getContainer().isConnected ||
@@ -110,6 +122,7 @@ async function refreshLocations() {
       filter !== 'locations'
     )
       return;
+    // Pakai ulang marker yang masih tampil. Hapus hanya orang yang sudah tidak berbagi.
     const markers = new Map<number, L.Marker>();
     for (const row of rows) {
       if (markers.has(row.user_id)) continue;
@@ -155,6 +168,7 @@ async function refreshLocations() {
     $('#map-layer-status')!.textContent = 'Lokasi anggota belum dapat dimuat.';
   }
 }
+// Cocokkan klik tombol Blade dengan lapisan Leaflet yang sesuai.
 for (const btn of $$<HTMLButtonElement>('[data-map-filter]'))
   btn.addEventListener('click', async () => {
     filter = btn.dataset.mapFilter!;
@@ -187,6 +201,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 onActions({
+  // Klik Pusatkan peta. Jika tidak ada posisi untuk difokuskan, gunakan titik awal.
   recenter() {
     const bounds =
       personLayer && L.featureGroup(personLayer.getLayers()).getBounds();
@@ -199,6 +214,7 @@ onActions({
   },
 });
 
+// Penyegar posisi penerima berjalan tiap 10 detik ketika lapisan Lokasi dipilih.
 window.setInterval(() => {
   if (filter === 'locations') void refreshLocations();
 }, 10000);

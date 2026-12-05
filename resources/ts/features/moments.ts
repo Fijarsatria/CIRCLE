@@ -1,8 +1,10 @@
 import { $, onActions, openDialog, toast, userId } from '../ui';
 
 // Buka form momen atau laporan dan tampilkan pratinjau foto sebelum dikirim.
+// PIC Roby (FR08/FR09) dan Azizah (FR16 untuk laporan).
 const photo = $<HTMLInputElement>('#photo-input');
 let previewUrl: string | undefined;
+// Buat pratinjau dari file yang dipilih. Form di dialogs.blade.php yang mengunggahnya.
 photo?.addEventListener('change', () => {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   const img = $<HTMLImageElement>('#photo-preview')!;
@@ -21,8 +23,9 @@ photo?.addEventListener('change', () => {
   img.src = previewUrl;
   img.hidden = false;
 });
-    
+
 onActions({
+  // Klik Buat momen di header membuka dialog atau mengarahkan guest untuk login.
   'open-create'() {
     if (!userId) {
       location.href = '/login';
@@ -30,8 +33,10 @@ onActions({
     }
     openDialog('create-moment');
   },
+  // Isikan ID momen tersembunyi sebelum laporan dikirim.
   report(_button, id) {
-    $<HTMLInputElement>('#report-dialog [name="moment_id"]')!.value = String(id);
+    $<HTMLInputElement>('#report-dialog [name="moment_id"]')!.value =
+      String(id);
     openDialog('report-dialog');
   },
 });

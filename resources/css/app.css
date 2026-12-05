@@ -1,6 +1,7 @@
 @import 'bootstrap/dist/css/bootstrap-reboot.min.css';
 @import 'bootstrap/dist/css/bootstrap-grid.min.css';
 @import 'bootstrap/dist/css/bootstrap-utilities.min.css';
+/* Leaflet memakai stylesheet ini untuk petak peta, pin, popup, dan kontrol zoom. */
 @import 'leaflet/dist/leaflet.css';
 
 /* Tokens utama: ubah di sini agar semua halaman tetap konsisten. */

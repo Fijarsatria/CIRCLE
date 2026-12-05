@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    // php artisan migrate menambahkan token tanpa menghapus baris yang sudah ada.
     public function up(): void
     {
         Schema::table('location_shares', function (Blueprint $table) {
@@ -14,6 +15,7 @@ return new class extends Migration
         });
     }
 
+    // Rollback membalik perubahan skema dengan menghapus kolom yang ditambahkan.
     public function down(): void
     {
         Schema::table('location_shares', fn (Blueprint $table) => $table->dropColumn('live_token'));

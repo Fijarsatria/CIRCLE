@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 
 class ActiveAccount
 {
+    // Alias active dari bootstrap/app.php menghentikan akses akun yang dibatasi dan menerima guest.
     public function handle(Request $request, Closure $next)
     {
         abort_if($request->user() && $request->user()->status !== 'active', 403, 'Akun sedang dibatasi.');

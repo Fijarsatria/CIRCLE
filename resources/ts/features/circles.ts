@@ -19,6 +19,7 @@ type Member = { name: string; state: string };
 let inviteCircle = 0;
 
 let refreshVersion = 0;
+// Ambil potongan Blade yang baru dan isi ulang kartu serta daftar opsi pada dialog.
 async function refreshCircleList() {
   const list = $('#circle-list');
   if (!list) return;
@@ -75,6 +76,7 @@ if (userId && shell && originalMain && originalPath !== '/circles') {
   let circleMain: HTMLElement | null = null;
   let originalScroll = 0;
 
+  // Ganti isi main dan penanda navigasi sambil mempertahankan layout serta sesi aktif.
   function show(main: HTMLElement) {
     const onCircle = main !== originalMain;
     const displayed = $('#main', shell!);
@@ -136,6 +138,7 @@ if (userId && shell && originalMain && originalPath !== '/circles') {
       }
     });
   }
+  // Tombol Kembali/Maju browser menampilkan halaman yang sesuai dengan URL.
   window.addEventListener('popstate', () => {
     if (location.pathname === '/circles' && circleMain) show(circleMain);
     else if (location.pathname === originalPath) show(originalMain);
@@ -143,6 +146,7 @@ if (userId && shell && originalMain && originalPath !== '/circles') {
 }
 
 onActions({
+  // Terima atau tolak undangan. Gunakan data-accept dari tombol pada kartu.
   async 'respond-circle'(button, id) {
     const result = await api(`/api/circles/${id}/respond`, 'POST', {
       accept: button.dataset.accept === '1',
@@ -150,10 +154,12 @@ onActions({
     await refreshCircleList();
     toast(result.message);
   },
+  // Ingat ID circle yang dipilih sebelum membuka formulir undangan.
   invite(_button, id) {
     inviteCircle = id;
     openDialog('invite-dialog');
   },
+  // Muat anggota circle dari server sebelum mengisi dialog anggota.
   async members(button, id) {
     const members = await api<Member[]>(`/api/circles/${id}`);
     $('#members-title')!.textContent = button.dataset.name || 'Anggota circle';
@@ -165,6 +171,7 @@ onActions({
       .join('');
     openDialog('members-dialog');
   },
+  // Minta konfirmasi, panggil controller, lalu ambil daftar circle yang baru.
   leave(_button, id) {
     confirmAction(
       'Keluar dari circle ini? Akses konten dan berbagi lokasi ke circle akan dihentikan.',
@@ -177,6 +184,7 @@ onActions({
   },
 });
 
+// Form mengirim email dan ID circle ke endpoint undangan.
 $<HTMLFormElement>('#invite-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.currentTarget as HTMLFormElement;

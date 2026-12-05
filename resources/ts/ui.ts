@@ -1,13 +1,16 @@
 import { iconify } from './icons';
 
+// $ mencari satu elemen HTML berdasarkan selector seperti #chat-form.
 export const $ = <T extends Element = HTMLElement>(
   s: string,
   root: ParentNode = document,
 ) => root.querySelector<T>(s);
+// $$ mengambil semua elemen yang cocok, misalnya semua tombol teman.
 export const $$ = <T extends Element = HTMLElement>(
   s: string,
   root: ParentNode = document,
 ) => [...root.querySelectorAll<T>(s)];
+// layouts/base.blade.php mengisi data-user dari sesi. Nilai 0 berarti guest.
 export const userId = Number(document.body.dataset.user || 0);
 export const parseDate = (s: string) =>
   new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
@@ -25,6 +28,7 @@ export const escapeHtml = (value: unknown) =>
   );
 
 let toastTimer: number | undefined;
+// Tampilkan pesan singkat yang ditulis ke #toast pada layout dasar.
 export function toast(message: string) {
   const t = $('#toast')!;
   t.textContent = message;
@@ -35,6 +39,7 @@ export function toast(message: string) {
 
 const dialogTriggers = new WeakMap<HTMLDialogElement, HTMLElement>();
 
+// Temukan dialog lewat ID, catat pemicu, lalu buka dialog modal HTML.
 export function openDialog(id: string) {
   const d = $<HTMLDialogElement>('#' + id);
   if (!d || d.open) return;
@@ -44,6 +49,7 @@ export function openDialog(id: string) {
   iconify();
 }
 
+// Jalankan animasi sebelum dialog ditutup dan pengelolaan fokus dipulihkan.
 export function closeDialog(d: HTMLDialogElement) {
   if (!d.open || d.classList.contains('is-closing')) return;
   d.classList.add('is-closing');
@@ -93,6 +99,7 @@ document.addEventListener('click', (e) => {
   if (el.dataset.open) openDialog(el.dataset.open);
   else closeDialog(el.closest('dialog')!);
 });
+// Tampilkan kegagalan validasi pada elemen .form-error di dalam form.
 export function formError(form: HTMLFormElement, error: unknown) {
   const el = $<HTMLElement>('.form-error', form);
   if (!el) return toast((error as Error).message);
@@ -101,6 +108,7 @@ export function formError(form: HTMLFormElement, error: unknown) {
   el.tabIndex = -1;
   el.focus();
 }
+// Tandai form sedang mengirim request dan atur ulang tombol setelah selesai.
 export function busy(form: HTMLFormElement, value: boolean) {
   $$<HTMLButtonElement>(
     'button[type="submit"],button:not([type])',
@@ -111,6 +119,7 @@ export function busy(form: HTMLFormElement, value: boolean) {
   form.setAttribute('aria-busy', String(value));
 }
 
+// Buka dialog konfirmasi bersama dan jalankan aksi hanya setelah tombol Lanjutkan.
 export function confirmAction(copy: string, action: () => Promise<void>) {
   $('#confirm-copy')!.textContent = copy;
   openDialog('confirm-dialog');
@@ -132,6 +141,7 @@ export function confirmAction(copy: string, action: () => Promise<void>) {
 type ActionHandler = (button: HTMLElement, id: number) => void | Promise<void>;
 const actions = new Map<string, ActionHandler>();
 
+// Fitur mendaftarkan nama aksi di sini. Klik data-action memilih fungsi yang sesuai.
 export function onActions(handlers: Record<string, ActionHandler>) {
   for (const [name, handler] of Object.entries(handlers))
     actions.set(name, handler);

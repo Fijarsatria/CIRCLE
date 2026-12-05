@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 // Aturan akses dipakai bersama oleh halaman, endpoint JSON, dan foto privat.
 class Visibility
 {
+    // Cek apakah salah satu akun pernah memblokir akun lain pada tabel blocks.
     public function blocked(int $user, int $other): bool
     {
         return DB::table('blocks')
@@ -18,6 +19,7 @@ class Visibility
             ->exists();
     }
 
+    // Hubungan pertemanan harus accepted dan kedua akun harus bebas dari blokir.
     public function friends(int $user, int $other): bool
     {
         if ($this->blocked($user, $other)) {
@@ -32,16 +34,19 @@ class Visibility
             ->exists();
     }
 
+    // Cek anggota accepted melalui pasangan ID pengguna dan ID circle.
     public function member(int $user, int $circle): bool
     {
         return DB::table('circle_members')->where(['user_id' => $user, 'circle_id' => $circle, 'state' => 'accepted'])->exists();
     }
 
+    // Akhiri request dengan 403 jika fitur memerlukan keanggotaan yang belum dimiliki.
     public function requireMember(int $user, int $circle): void
     {
         abort_unless($this->member($user, $circle), 403, 'Kamu belum menjadi anggota circle ini.');
     }
 
+    // Susun query audiens. Feed dan rute foto menambahkan filter masing-masing ke query ini.
     public function moments(?User $viewer): Builder
     {
         $moments = DB::table('moments as m')
@@ -82,6 +87,7 @@ class Visibility
         });
     }
 
+    // Ambil maksimal 30 momen terbaru untuk feed dan pin momen pada halaman peta.
     public function recentMoments(?User $viewer): Collection
     {
         return $this->moments($viewer)->orderByDesc('m.created_at')->limit(30)->get([

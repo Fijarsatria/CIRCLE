@@ -3,8 +3,16 @@ import { iconify } from '../icons';
 import { $, confirmAction, escapeHtml, onActions, toast } from '../ui';
 
 // Muat tempat milik pengguna dan siapkan tautan Google Maps untuk titik temu.
-type Place = { id: number; name: string; note: string; latitude: number; longitude: number };
+// PIC Azizah (FR12). Bentuk data tempat yang dikembalikan PlaceController.
+type Place = {
+  id: number;
+  name: string;
+  note: string;
+  latitude: number;
+  longitude: number;
+};
 
+// Isi #place-results dari MySQL melalui GET /api/places dan siapkan tautan koordinat.
 async function loadPlaces() {
   if (!$('#place-results')) return;
   try {
@@ -25,12 +33,14 @@ async function loadPlaces() {
 void loadPlaces();
 
 onActions({
+  // Setelah konfirmasi, hapus tempat melalui API dan perbarui kartu.
   'delete-place'(_button, id) {
     confirmAction('Hapus tempat ini dari daftar tersimpan?', async () => {
       await api(`/api/places/${id}`, 'DELETE');
       await loadPlaces();
     });
   },
+  // Buka menu berbagi perangkat jika tersedia. Jika tidak, salin tautan.
   async 'share-place'(button) {
     const text = button.dataset.text!;
     if (navigator.share) await navigator.share({ text });

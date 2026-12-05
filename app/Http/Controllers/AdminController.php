@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 // PIC Azizah (FR16): moderasi, pembatasan akun, dan riwayat tindakan.
 class AdminController extends Controller
 {
+    // GET /admin. Muat ringkasan, antrean laporan, akun, dan riwayat tindakan untuk admin.blade.php.
     public function index()
     {
         // Dasbor tidak mengambil koordinat, pesan, atau seluruh momen privat.
@@ -21,6 +22,7 @@ class AdminController extends Controller
         return view('admin', compact('users', 'reports', 'stats', 'logs'));
     }
 
+    // POST /admin/reports/{report}. Simpan keputusan, alasan, dan audit dalam satu transaksi.
     public function resolve(Request $request, int $report)
     {
         $data = $request->validate(['action' => ['required', Rule::in(['dismiss', 'hide'])], 'reason' => 'required|string|min:5|max:500']);
@@ -37,6 +39,7 @@ class AdminController extends Controller
         return redirect('/admin#reports')->with('notice', 'Laporan diselesaikan dan tindakan dicatat.');
     }
 
+    // POST /admin/users/{user}. Ubah status akun. Saat akun dibatasi, hapus sesi dan posisi yang dibagikan.
     public function status(Request $request, int $user)
     {
         $data = $request->validate(['status' => ['required', Rule::in(['active', 'suspended'])], 'reason' => 'required|string|min:5|max:500']);
