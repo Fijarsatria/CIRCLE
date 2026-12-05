@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
-// Momen, foto privat, dan laporan dari pengguna.
+// PIC Roby (FR08/FR09), Azizah (FR16): unggah, audiens momen, dan laporan pengguna.
 class MomentController extends Controller
 {
     public function __construct(private Visibility $visibility) {}
@@ -23,12 +23,15 @@ class MomentController extends Controller
     {
         $record = $this->visibility->moments($request->user())->where('m.id', $moment)->first(['m.image_path']);
         abort_unless($record, 404);
-        if (str_starts_with($record->image_path, 'demo/')) {
-            return response()->file(public_path('media/'.$record->image_path), ['Cache-Control' => 'private, no-store']);
-        }
-        abort_unless(Storage::disk('local')->exists($record->image_path), 404);
+        $disk = str_starts_with($record->image_path, 'demo/')
+            ? Storage::build(['driver' => 'local', 'root' => public_path('media')])
+            : Storage::disk('local');
+        abort_unless($disk->exists($record->image_path), 404);
 
-        return response()->file(Storage::disk('local')->path($record->image_path), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return $disk->response($record->image_path, headers: [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function postMoment(Request $request)

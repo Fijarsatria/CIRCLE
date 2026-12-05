@@ -7,7 +7,7 @@ use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-// Pencarian akun, pertemanan, dan blokir.
+// PIC Abdul (FR03): pencarian, permintaan pertemanan, dan blokir.
 class FriendController extends Controller
 {
     public function __construct(private Visibility $visibility) {}

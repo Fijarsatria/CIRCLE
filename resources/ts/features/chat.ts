@@ -2,21 +2,27 @@ import { api } from '../http';
 import { $, $$, busy, escapeHtml, parseDate, toast, userId } from '../ui';
 
 // Muat ulang percakapan yang dipilih setiap lima detik saat tab terlihat.
-type Message = { id: number; sender_id: number; body: string; created_at: string };
+type Message = {
+  id: number;
+  sender_id: number;
+  body: string;
+  created_at: string;
+};
 
 let chatUser = 0;
 let lastMessageIds = '';
 async function loadMessages() {
   const recipient = chatUser;
-  if (!recipient || document.hidden) return;
+  const messages = $('#messages');
+  if (!recipient || document.hidden || !messages) return;
   try {
     const rows = await api<Message[]>(`/api/messages/${recipient}`);
-    if (chatUser !== recipient || document.hidden) return;
-    const identity = rows.map((x) => x.id).join(',');
-    if (identity === lastMessageIds && $('#messages')!.childElementCount)
+    if (chatUser !== recipient || document.hidden || !messages.isConnected)
       return;
+    const identity = rows.map((x) => x.id).join(',');
+    if (identity === lastMessageIds && messages.childElementCount) return;
     lastMessageIds = identity;
-    $('#messages')!.innerHTML = rows.length
+    messages.innerHTML = rows.length
       ? rows
           .map(
             (m) =>
@@ -24,10 +30,10 @@ async function loadMessages() {
           )
           .join('')
       : '<div class="chat-empty">Belum ada pesan. Mulai dengan satu sapaan.</div>';
-    $('#messages')!.scrollTop = $('#messages')!.scrollHeight;
+    messages.scrollTop = messages.scrollHeight;
   } catch (error) {
-    if (chatUser === recipient && !document.hidden)
-      $('#messages')!.textContent = (error as Error).message;
+    if (chatUser === recipient && !document.hidden && messages.isConnected)
+      messages.textContent = (error as Error).message;
   }
 }
 async function selectChat(button: HTMLElement) {

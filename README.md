@@ -17,7 +17,7 @@
   <a href="#status-pengembangan">Status</a>
 </p>
 
-CIRCLE memungkinkan pengguna membuat grup privat, mengundang teman, dan berbagi posisi ke circle pilihan selama durasi yang ditentukan. Peta membedakan **pin tempat suatu momen diposting** dan **posisi anggota yang sedang berbagi**. Pengunjung dapat melihat momen publik, sedangkan admin meninjau laporan dan mencatat tindakan moderasi.
+CIRCLE memungkinkan pengguna membuat grup privat, mengundang teman, dan berbagi posisi ke circle pilihan selama tab aplikasi aktif. Peta membedakan **pin tempat suatu momen diposting** dan **posisi anggota yang sedang berbagi**. Pengunjung dapat melihat momen publik, sedangkan admin meninjau laporan dan mencatat tindakan moderasi.
 
 ## Pratinjau
 
@@ -25,7 +25,7 @@ CIRCLE memungkinkan pengguna membuat grup privat, mengundang teman, dan berbagi 
   <img src="docs/visuals/mobile-map.png" width="720" alt="Tampilan seluler CIRCLE dengan peta momen di kiri dan dialog persetujuan berbagi lokasi di kanan">
 </p>
 
-*Peta dan dialog berbagi lokasi pada demo dengan data ilustrasi.*
+*Cuplikan demo sebelumnya. Tampilan peta sekarang memenuhi area kerja desktop dan mendukung mode gelap.*
 
 <details>
 <summary>Lihat dashboard admin</summary>
@@ -36,40 +36,62 @@ CIRCLE memungkinkan pengguna membuat grup privat, mengundang teman, dan berbagi 
 
 ## Jalankan dari folder circle
 
-Siapkan **PHP 8.4.1+** sesuai `composer.lock`, ekstensi `pdo_sqlite`, **Composer 2**, dan **Node.js 22.12+** pada seri 22. Jalankan perintah dari folder yang berisi file `artisan`.
+Siapkan **PHP 8.4.1+** sesuai `composer.lock`, ekstensi `pdo_mysql`, **Composer 2**, **Node.js 22.12+** pada seri 22, dan **XAMPP**. Gunakan `php -v` untuk memeriksa versi PHP yang dibaca PowerShell. Jalankan perintah dari folder `circle` yang berisi file `artisan`.
 
 ### Instalasi baru di Windows
 
+1. Buka **XAMPP Control Panel** dan klik **Start** pada MySQL. Untuk membuat database lewat phpMyAdmin, nyalakan juga Apache, lalu buka [phpMyAdmin](http://localhost/phpmyadmin/) dan buat database `circle` dengan collation `utf8mb4_unicode_ci`.
+2. Siapkan proyek. Kalau folder `circle` sudah tersedia, langsung masuk ke folder itu dan gunakan `.env` yang sudah ada.
+
 ```powershell
-git clone --branch laravel https://github.com/Fijarsatria/CIRCLE.git
-cd CIRCLE
+git clone --branch laravel https://github.com/Fijarsatria/CIRCLE.git circle
+cd circle
 composer install
 Copy-Item .env.example .env
 php artisan key:generate
-New-Item -ItemType File database/database.sqlite
+```
+
+3. Buka `.env` dan atur koneksi lokal. Isi `DB_PASSWORD` sesuai akun MySQL XAMPP yang digunakan. Simpan `.env` hanya di komputer masing-masing.
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=circle
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+4. Buat tabel dengan migration Laravel dan build aset frontend.
+
+```powershell
+php artisan config:clear
 php artisan migrate
-php artisan db:seed
 npm ci
 npm run build
 ```
 
-`db:seed` mengisi akun dan data demo. Untuk proyek yang sudah disiapkan, lanjut langsung ke perintah server berikut.
+5. Pilih cara mengisi database kosong.
+
+   - **Instalasi baru dengan akun demo** `php artisan db:seed`.
+   - **Memindahkan proyek SQLite lama** `php artisan circle:import-sqlite` dengan `database/database.sqlite` tersedia dan ekstensi `pdo_sqlite` aktif. Impor membawa akun, circle, momen, pertemanan, chat, dan tempat. Foto tetap memakai folder `storage` proyek yang sama. Jalankan impor satu kali sebelum membuat akun baru atau menjalankan seeder.
 
 ### Buka aplikasi
 
 ```powershell
-php artisan serve --host=127.0.0.1 --port=8787
+php artisan serve
 ```
 
-Buka [CIRCLE di localhost](http://127.0.0.1:8787). Jika `php -v` mengarah ke PHP lama dan XAMPP sudah punya versi yang sesuai, gunakan `& "C:\xampp\php\php.exe" artisan serve --port=8787` di PowerShell. Tile OpenStreetMap memerlukan internet. Izin lokasi browser dapat digunakan di localhost atau melalui HTTPS.
+Buka [CIRCLE di localhost](http://127.0.0.1:8000). XAMPP MySQL tetap menyala saat aplikasi digunakan. `php artisan serve` menjalankan server web Laravel. Aplikasi memakai internet untuk memuat peta OpenStreetMap. Izin lokasi browser dapat digunakan di localhost atau melalui HTTPS.
 
 <details>
 <summary>Skenario demo dengan dua akun</summary>
 
 1. Masuk sebagai pengguna demo dan buat circle baru.
 2. Undang akun kedua, lalu masuk dengan akun itu dari jendela privat untuk menerima undangan.
-3. Di halaman **Peta**, pilih circle dan durasi berbagi, lalu beri izin lokasi. Untuk presentasi, gunakan posisi simulasi di browser.
-4. Dari akun kedua, lihat posisi di peta dan tunjukkan perubahan setelah sesi berbagi dijeda.
+3. Di halaman **Peta**, pilih **Bagikan lokasi**, pilih circle, lalu beri izin lokasi. Untuk presentasi, gunakan posisi simulasi di browser.
+4. Dari akun kedua, buka filter **Lokasi**. Posisi diperbarui selama tab pengirim aktif. Titik hilang setelah berbagi dihentikan atau setelah 60 detik tanpa pembaruan.
+5. Buka **Chat** dari kedua sesi dan kirim pesan. Penerima dapat membacanya saat masuk ke akun yang sama di server CIRCLE yang sama.
 
 Email dan kata sandi demo tersedia di [DatabaseSeeder.php](database/seeders/DatabaseSeeder.php).
 
@@ -98,7 +120,7 @@ sequenceDiagram
     participant B as Blade dan TypeScript
     participant R as Rute dan middleware
     participant C as CircleController
-    participant D as SQLite
+    participant D as MySQL
     B->>R: POST /api/circles
     R->>R: Periksa sesi dan CSRF
     R->>C: createCircle
@@ -106,7 +128,9 @@ sequenceDiagram
     C->>D: Simpan circle dan anggota pemilik
     D-->>C: Transaksi berhasil
     C-->>B: Respons JSON
-    B->>B: Muat ulang daftar circle
+    B->>R: GET /circles?fragment=1
+    R-->>B: Daftar Circle dari Blade
+    B->>B: Ganti kartu pada layar yang sama
 ```
 
 | Lokasi | Isi |
@@ -118,14 +142,14 @@ sequenceDiagram
 | [database/migrations/](database/migrations/) | Skema dan relasi tabel |
 | [tests/Feature/](tests/Feature/) | Pengujian alur pengguna dan hak akses |
 
-**Stack** · Laravel 12 dan Blade · Bootstrap, TypeScript, dan Vite · Leaflet dan OpenStreetMap · SQLite untuk demo lokal
+**Stack** · Laravel 12 dan Blade · Bootstrap, TypeScript, dan Vite · Leaflet dan OpenStreetMap · MySQL XAMPP untuk aplikasi lokal
 
 ## Status pengembangan
 
 | Tahap | Cakupan |
 | --- | --- |
 | **Tersedia untuk demo** | Akun, circle dan undangan, peta, berbagi lokasi dengan izin, momen, teman, chat, tempat favorit, dan moderasi |
-| **Penyelesaian fitur inti** | Pengelolaan anggota circle, kontrol durasi lokasi, pengolahan foto dan metadata, serta pengujian PostgreSQL dan GPS di ponsel |
+| **Penyelesaian fitur inti** | Pengelolaan anggota circle, pengolahan foto dan metadata, serta pengujian GPS di ponsel |
 | **Fitur lanjutan** | Suka dan komentar, rencana perjalanan, estimasi aktivitas, dan notifikasi dalam aplikasi |
 
 Gunakan perintah berikut untuk melihat rute, menjalankan tes, dan memeriksa build frontend.
@@ -135,5 +159,7 @@ php artisan route:list --except-vendor
 php artisan test
 npm run build
 ```
+
+Tes otomatis memakai SQLite dalam memori agar data MySQL lokal tetap terpisah dari data tes.
 
 [PRD dan pembagian PIC](docs/PRD_CIRCLE.md) · [Arsitektur dan skenario presentasi](docs/ARSITEKTUR.md) · [Status implementasi dan hasil pengujian](docs/STATUS_IMPLEMENTASI.md)

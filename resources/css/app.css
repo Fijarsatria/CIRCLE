@@ -2497,3 +2497,492 @@ body {
     transform: translateX(var(--chat-offset, 9px));
   }
 }
+
+/* PIC Abdul (FR11): tipografi lokal, tema aplikasi, dan kontrol akun. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('../fonts/plus-jakarta-sans.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --raised-surface: #f7f6fc;
+  --brand-action: #5b46d5;
+  --map-controls: #f9f8ffeb;
+  --map-overlay: #f5f3ffeb;
+  --control-ink: #35295e;
+  --dock-active: #ebe5ff;
+  --shell-background: #f1f3f9;
+}
+
+body {
+  font:
+    400 14px/1.6 'Plus Jakarta Sans',
+    'Segoe UI',
+    sans-serif;
+  background:
+    radial-gradient(ellipse at 90% 0%, #e6e1fb, transparent 40%),
+    var(--shell-background);
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.04em;
+}
+.btn-primary {
+  background: var(--brand-action);
+}
+.btn-primary:hover {
+  background: #4d3bbd;
+}
+.header-actions {
+  gap: 8px;
+}
+.app-header {
+  height: 68px;
+  padding-inline: clamp(10px, 2vw, 30px);
+}
+.desktop-breadcrumb strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+.app-header,
+.admin-header {
+  background-color: var(--glass-tint);
+}
+.sidebar nav {
+  margin-top: 4px;
+}
+.sidebar > .brand {
+  margin-bottom: 28px;
+}
+.nav-link {
+  font-size: 13px;
+}
+
+.theme-control,
+.account-trigger,
+.create-moment-button {
+  min-height: 44px;
+}
+.theme-control {
+  width: 44px;
+  flex-shrink: 0;
+}
+.theme-sun,
+:root[data-theme='dark'] .theme-moon {
+  display: none;
+}
+:root[data-theme='dark'] .theme-sun {
+  display: inline-block;
+}
+
+.account-menu {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.account-trigger {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.account-trigger::-webkit-details-marker {
+  display: none;
+}
+.account-trigger svg {
+  width: 14px;
+  height: 14px;
+}
+.account-name {
+  max-width: 105px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-dropdown {
+  position: absolute;
+  z-index: 750;
+  inset: calc(100% + 8px) 0 auto auto;
+  width: 220px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 12px 34px #15102b35;
+}
+.account-dropdown a,
+.account-dropdown button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.account-dropdown [hidden] {
+  display: none;
+}
+.account-dropdown a:hover,
+.account-dropdown button:hover {
+  background: var(--raised-surface);
+}
+.account-dropdown .account-logout {
+  color: var(--danger);
+}
+.account-dropdown form {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+
+.auth-topbar {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.demo-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+}
+.demo-list li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+.demo-list span {
+  overflow-wrap: anywhere;
+}
+.auth-form .demo-accounts {
+  background: var(--surface);
+}
+.auth-form .auth-card {
+  color: var(--ink);
+}
+
+/* PIC Fijar (FR05): seluruh area dari header hingga dock digunakan oleh peta. */
+.app-shell-map .workspace {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  min-height: 400px;
+}
+.app-shell-map .map-main {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 12px 12px max(84px, calc(72px + env(safe-area-inset-bottom)));
+  min-height: 0;
+}
+.map-main .map-card {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  isolation: isolate;
+  border: 1px solid var(--border);
+  border-radius: 21px;
+  background: var(--shell-background);
+}
+.map-main .map-toolbar {
+  inset: 14px 64px auto 14px;
+  gap: 8px;
+}
+.map-main .map-title {
+  min-width: 0;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.map-title h1 {
+  font-size: 16px;
+  margin: 0;
+}
+.map-title p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.map-main .map-center {
+  top: 14px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+}
+.map-main .map-center,
+.map-main .map-title,
+.map-main .map-filters,
+.map-main .map-bottom {
+  background-color: var(--map-overlay);
+  color: var(--ink);
+}
+.map-main .map-bottom {
+  left: 14px;
+  right: 74px;
+  bottom: 28px;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 88px);
+}
+.map-main .map-status {
+  max-width: none;
+}
+.map-main .map-status strong {
+  font-size: 13px;
+}
+.map-main .map-status small {
+  font-size: 11px;
+}
+.map-main .map-bottom .btn-primary {
+  min-height: 44px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.map-card .leaflet-control-zoom {
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.map-card .leaflet-control-zoom a {
+  width: 38px;
+  height: 38px;
+  line-height: 38px;
+  background: var(--map-controls);
+  color: var(--ink);
+  border-color: var(--border);
+}
+.map-card .leaflet-control-zoom a:hover {
+  background: var(--surface);
+}
+.map-card .leaflet-control-attribution {
+  background: var(--map-controls);
+  color: var(--muted);
+}
+.map-card .leaflet-control-attribution a {
+  color: var(--control-ink);
+}
+.map-card .leaflet-popup-content-wrapper,
+.map-card .leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--ink);
+}
+.map-main .map-feedback {
+  width: fit-content;
+  top: 136px;
+  background: var(--surface);
+}
+.map-main .map-filters .chip {
+  min-height: 44px;
+  font-size: 12px;
+  color: var(--control-ink);
+}
+
+@media (min-width: 1024px) {
+  .app-shell {
+    grid-template-columns: clamp(190px, 17vw, 236px) minmax(0, 1fr);
+  }
+  .app-shell-map .map-main {
+    padding: 0;
+  }
+  .map-main .map-card {
+    border: 0;
+    border-radius: 0;
+  }
+  .map-main .map-toolbar {
+    inset: 20px 80px auto 20px;
+  }
+  .map-main .map-center {
+    top: 20px;
+    right: 20px;
+  }
+  .map-main .map-bottom {
+    left: 20px;
+    bottom: 28px;
+    padding: 12px 14px;
+    gap: 20px;
+  }
+}
+
+@media (max-width: 599px) {
+  .account-name {
+    display: none;
+  }
+  .app-header .mobile-brand .brand {
+    font-size: 22px;
+    gap: 6px;
+  }
+  .app-header .mobile-brand .brand img {
+    width: 25px;
+    height: 25px;
+  }
+  .header-actions .create-moment-button {
+    gap: 5px;
+    font-size: 11px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .header-actions .create-moment-button svg {
+    width: 15px;
+  }
+  .account-trigger {
+    padding-right: 5px;
+    gap: 3px;
+  }
+  .account-trigger .avatar.small {
+    width: 28px;
+    height: 28px;
+  }
+  .header-actions {
+    gap: 5px;
+  }
+  .map-main .map-bottom {
+    align-items: stretch;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #f5f2ff;
+  --muted: #bfbad1;
+  --surface: #222332;
+  --raised-surface: #2d2d41;
+  --shell-background: #141521;
+  --border: #404258;
+  --brand: #c0b3ff;
+  --brand-dark: #d3c6ff;
+  --brand-soft: #352c54;
+  --green: #93dec2;
+  --danger: #ff9aab;
+  --glass-rim: #bdadff35;
+  --glass-solid: #242437;
+  --glass-tint: #232536df;
+  --glass-highlight: linear-gradient(150deg, #9d95cc18, transparent 60%);
+  --glass-depth: 0 8px 24px #0a081e6b, inset 0 1px 0 #d5c2ff26;
+  --map-controls: #242735ef;
+  --map-overlay: #242735ed;
+  --control-ink: #ede5ff;
+  --dock-active: #4e3b7d;
+}
+:root[data-theme='dark'] body {
+  background:
+    radial-gradient(ellipse at 90% 0%, #2d2648, transparent 44%),
+    var(--shell-background);
+}
+:root[data-theme='dark'] :is(.sidebar, .admin-sidebar, .auth-art) {
+  background: linear-gradient(150deg, #2a2541, #1c1d2b 65%);
+}
+:root[data-theme='dark']
+  :is(.nav-link.selected, .bottom-nav a.selected, .chip.active) {
+  color: var(--control-ink);
+  background: var(--dock-active);
+  box-shadow: inset 0 1px 0 #cabbff31;
+}
+:root[data-theme='dark'] .map-filters .chip.active {
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme='dark'] .map-filters::before {
+  background: var(--dock-active);
+  box-shadow: inset 0 1px 0 #cabbff31;
+}
+:root[data-theme='dark']
+  :is(
+    .bottom-nav a,
+    .map-filters .chip,
+    .auth-art small,
+    .auth-art p,
+    .auth-art .eyebrow
+  ) {
+  color: var(--muted);
+}
+:root[data-theme='dark']
+  :is(
+    .btn-light,
+    .icon-btn,
+    .panel,
+    .circle-card,
+    .moment-card,
+    .chat-list,
+    .chat-window,
+    .people-card,
+    .search-form,
+    .stat-card,
+    .admin-panel,
+    .map-feedback,
+    input,
+    textarea,
+    select,
+    details
+  ) {
+  background-color: var(--surface);
+  color: var(--ink);
+  border-color: var(--border);
+}
+:root[data-theme='dark']
+  :is(
+    .messages,
+    .message:not(.mine),
+    .admin-notice,
+    .privacy-note,
+    .admin-table th,
+    .inline-note,
+    .upload-zone,
+    .badge-soft,
+    .chat-list .person-row.selected
+  ) {
+  color: var(--ink);
+  background: var(--raised-surface);
+}
+:root[data-theme='dark'] .form-error {
+  background: #4a2a3b;
+  color: #ffe0e7;
+}
+:root[data-theme='dark'] .message.mine {
+  background: var(--brand-action);
+  color: white;
+}
+:root[data-theme='dark'] .sheet {
+  --glass-tint: #242539f0;
+}
+:root[data-theme='dark'] .account-menu {
+  background: transparent;
+  border: 0;
+}
+:root[data-theme='dark'] :is(#social-map, .map-card) {
+  background: #222a35;
+}
+/* Gelapkan hanya tile. Pin foto, pop-up, dan kontrol tetap memakai warna asli. */
+:root[data-theme='dark'] .leaflet-tile-pane {
+  filter: invert(91%) hue-rotate(175deg) saturate(48%) brightness(82%)
+    contrast(94%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Root tetap stabil saat pindah route. Animasi ditangani oleh konten dan dock. */
+  ::view-transition-old(root) {
+    animation: none;
+    opacity: 0;
+  }
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

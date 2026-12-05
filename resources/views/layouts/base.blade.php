@@ -8,6 +8,15 @@
     <meta name="description"
         content="CIRCLE menghubungkan tempat, momen, dan orang terdekat, dengan privasi di tanganmu.">
     <meta name="theme-color" content="#6552d9">
+    <script>
+        // Terapkan tema sebelum CSS dimuat agar navigasi tidak memunculkan kilatan terang.
+        (() => {
+            let theme;
+            try { theme = localStorage.getItem('circle.theme'); } catch {}
+            document.documentElement.dataset.theme = theme === 'dark' || theme === 'light'
+                ? theme : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        })();
+    </script>
     <title>@yield('title', 'CIRCLE · Dekat dengan duniamu')</title>
     <link rel="icon" type="image/svg+xml" href="/media/logo.svg">
     {{-- Vite memuat CSS dan TypeScript yang dipakai oleh seluruh halaman. --}}

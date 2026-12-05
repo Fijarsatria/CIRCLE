@@ -24,24 +24,21 @@ class PageController extends Controller
 
         $data = compact('page', 'circles');
 
+        // PIC Fijar (FR04): kirim potongan Blade untuk pembaruan daftar tanpa reload.
+        if ($view === 'circles' && $request->boolean('fragment')) {
+            return view('partials.circle-list', $data);
+        }
+
         if (in_array($view, ['map', 'moments'], true)) {
             $data['moments'] = $visibility->recentMoments($user);
         }
 
-        if (in_array($view, ['map', 'chat'], true)) {
+        if ($view === 'chat') {
             $data['friends'] = $user
                 ? DB::table('users')->where('status', 'active')->where('id', '!=', $user->id)
                     ->get(['id', 'name', 'bio'])
                     ->filter(fn ($friend) => $visibility->friends($user->id, $friend->id))
                 : collect();
-        }
-
-        if ($view === 'map') {
-            $data['active'] = $user && DB::table('location_shares')
-                ->where('user_id', $user->id)
-                ->where('state', 'active')
-                ->where('expires_at', '>', now())
-                ->exists();
         }
 
         return view('pages.'.$view, $data);

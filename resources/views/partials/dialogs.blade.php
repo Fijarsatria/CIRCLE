@@ -20,7 +20,7 @@
                         <option value="public">Publik</option>
                     @endif
                 </select>
-            </label><label>Circle<select name="circle_id">
+            </label><label>Circle<select name="circle_id" data-circle-select>
                     <option value="">Pilih untuk audiens circle</option>
                     @foreach ($circles->where('state', 'accepted') as $circle)
                         <option value="{{ $circle->id }}">{{ $circle->name }}</option>
@@ -44,7 +44,7 @@
         <h2>Circle baru</h2><button class="icon-btn" data-close aria-label="Tutup"><i data-lucide="x"></i></button>
     </div>
     <p class="muted">Buat ruang untuk orang yang kamu percaya.</p>
-    <form data-api="/api/circles" data-reload="1"><label>Nama circle<input name="name" maxlength="60" required
+    <form data-api="/api/circles" data-circle-create><label>Nama circle<input name="name" maxlength="60" required
                 placeholder="Misalnya: Teman sepulang kelas"></label><label>Deskripsi singkat
             <textarea name="description" maxlength="160"></textarea>
         </label>
@@ -57,20 +57,18 @@
             <h2>Bagikan dengan sadar.</h2>
         </div><button class="icon-btn" data-close aria-label="Tutup"><i data-lucide="x"></i></button>
     </div>
-    <p class="muted">Lokasi presisi hanya terlihat oleh anggota circle yang kamu pilih. Kamu bisa menjedanya kapan
-        saja.</p>
-    <form id="share-form"><label>Bagikan ke circle<select name="circle_id" required>
+    {{-- PIC Fijar (FR06): pilihan circle dan persetujuan sebelum meminta lokasi browser. --}}
+    <p class="muted">Anggota circle yang kamu pilih bisa melihat lokasi terbaru saat tab CIRCLE aktif. Berhenti kapan saja dari panel peta.</p>
+    <form id="share-form">
+        <label>Bagikan ke circle
+            <select name="circle_id" data-circle-select required>
                 <option value="">Pilih circle</option>
                 @foreach ($circles->where('state', 'accepted') as $circle)
                     <option value="{{ $circle->id }}">{{ $circle->name }}</option>
                 @endforeach
-            </select></label><label>Durasi berbagi<select name="minutes">
-                <option value="15">15 menit</option>
-                <option value="60" selected>1 jam</option>
-                <option value="480">8 jam</option>
-            </select></label>
-        <div class="inline-note"><i data-lucide="info"></i>Pembaruan hanya saat halaman aktif dan terlihat. Data lebih
-            lama dari 2 menit atau akurasi di atas 100 meter tidak ditampilkan.</div>
+            </select>
+        </label>
+        <div class="inline-note"><i data-lucide="info" aria-hidden="true"></i>Berbagi tanpa batas durasi selama tab aktif. Jika pembaruan terhenti, posisi akan disembunyikan dalam satu menit.</div>
         <div class="form-error" role="alert" hidden></div><button class="btn-primary full">Izinkan dan mulai
             berbagi</button>
     </form>

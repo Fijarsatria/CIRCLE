@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
+// PIC Azizah (FR16): moderasi, pembatasan akun, dan riwayat tindakan.
 class AdminController extends Controller
 {
     public function index()

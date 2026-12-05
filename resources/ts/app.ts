@@ -5,8 +5,10 @@ import './features/circles';
 import './features/chat';
 import './features/friends';
 import './features/map';
+import './features/location';
 import './features/moments';
 import './features/places';
+import './theme';
 import { iconify } from './icons';
 import { $, toast } from './ui';
 

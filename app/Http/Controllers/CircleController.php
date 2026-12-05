@@ -7,7 +7,7 @@ use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-// Pemilik, undangan, dan perubahan status anggota circle.
+// PIC Fijar (FR04): circle, undangan, dan perubahan keanggotaan.
 class CircleController extends Controller
 {
     public function __construct(private Visibility $visibility) {}

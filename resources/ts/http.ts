@@ -1,5 +1,14 @@
 import { $, $$, busy, closeDialog, formError, toast } from './ui';
 
+export class RequestError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 // Semua request JSON memakai sesi Laravel dan token CSRF dari layout Blade.
 export async function api<T = { message: string }>(
   path: string,
@@ -35,12 +44,17 @@ export async function api<T = { message: string }>(
   }));
   if (!response.ok) {
     if (response.status === 401)
-      throw new Error('Sesi berakhir. Masuk kembali untuk melanjutkan.');
+      throw new RequestError(
+        401,
+        'Sesi berakhir. Masuk kembali untuk melanjutkan.',
+      );
     if (response.status === 419)
-      throw new Error(
+      throw new RequestError(
+        419,
         'Sesi formulir berakhir. Muat ulang halaman lalu coba lagi.',
       );
-    throw new Error(
+    throw new RequestError(
+      response.status,
       payload.errors
         ? Object.values(payload.errors).flat().join('\n')
         : payload.message,
@@ -66,6 +80,10 @@ for (const form of $$<HTMLFormElement>('form[data-api]'))
       toast(result.message);
       const dialog = form.closest('dialog');
       if (dialog) closeDialog(dialog);
+      if (form.hasAttribute('data-circle-create')) {
+        form.reset();
+        document.dispatchEvent(new Event('circle:memberships-changed'));
+      }
       if (form.dataset.reload) window.setTimeout(() => location.reload(), 500);
     } catch (error) {
       formError(form, error);

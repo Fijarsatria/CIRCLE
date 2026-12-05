@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-// Tempat favorit yang hanya dapat diakses oleh pemiliknya.
+// PIC Azizah (FR12): titik temu privat dan kontrol kepemilikan.
 class PlaceController extends Controller
 {
     public function places(Request $request)

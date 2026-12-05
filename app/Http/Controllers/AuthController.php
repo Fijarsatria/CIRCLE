@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+// PIC Abdul (FR01): registrasi, autentikasi sesi, dan logout.
 class AuthController extends Controller
 {
     public function form(Request $request)

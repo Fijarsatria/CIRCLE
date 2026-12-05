@@ -127,6 +127,44 @@ class CircleAccessTest extends TestCase
         $this->getJson('/api/locations')->assertExactJson([]);
     }
 
+    public function test_live_sharing_is_scoped_and_can_resume_until_revoked(): void
+    {
+        $owner = $this->user();
+        $member = $this->user();
+        $otherMember = $this->user();
+        $firstCircle = $this->circle($owner, $member);
+        $otherCircle = $this->circle($owner, $otherMember);
+        $token = $this->actingAs($owner)
+            ->postJson('/api/location/start', ['mode' => 'live', 'circle_id' => $firstCircle])
+            ->assertOk()->json('live_token');
+        $this->postJson('/api/location/start', ['mode' => 'live', 'circle_id' => $otherCircle])->assertOk();
+        $position = ['live_token' => $token, 'latitude' => -6.97, 'longitude' => 107.63, 'accuracy' => 20];
+
+        $this->postJson('/api/location/update', $position)->assertOk();
+        $this->actingAs($member)->getJson('/api/locations')->assertJsonCount(1);
+        $this->actingAs($otherMember)->getJson('/api/locations')->assertExactJson([]);
+
+        $this->travel(9)->hours();
+        $this->actingAs($member)->getJson('/api/locations')->assertExactJson([]);
+        $this->actingAs($owner)->postJson('/api/location/update', $position)->assertOk();
+        $this->actingAs($member)->getJson('/api/locations')->assertJsonCount(1);
+
+        $this->actingAs($owner)->postJson('/api/location/stop', ['live_token' => $token])->assertOk();
+        $this->postJson('/api/location/update', $position)->assertConflict();
+        $this->actingAs($member)->getJson('/api/locations')->assertExactJson([]);
+    }
+
+    public function test_circle_fragment_returns_only_the_list_and_available_choices(): void
+    {
+        $user = $this->user();
+        $this->actingAs($user)->postJson('/api/circles', ['name' => 'Teman Sepulang'])->assertOk();
+        $this->get('/circles?fragment=1')->assertOk()
+            ->assertSee('id="circle-list"', false)
+            ->assertSee('id="circle-choices"', false)
+            ->assertSee('Teman Sepulang')
+            ->assertDontSee('<!doctype html>', false);
+    }
+
     public function test_leaving_circle_revokes_content_and_location(): void
     {
         $a = $this->user();
@@ -146,8 +184,9 @@ class CircleAccessTest extends TestCase
         $this->actingAs($a)->postJson('/api/messages/'.$b->id, ['body' => 'Hello'])->assertForbidden();
         $this->friendship($a, $b);
         $this->postJson('/api/messages/'.$b->id, ['body' => 'Hello'])->assertOk();
-        $this->assertDatabaseHas('messages', ['body' => 'Hello', 'sender_id' => $a->id]);
-        $this->actingAs($b)->postJson('/api/block/'.$a->id)->assertOk();
+        $this->assertDatabaseHas('messages', ['body' => 'Hello', 'sender_id' => $a->id, 'receiver_id' => $b->id]);
+        $this->actingAs($b)->getJson('/api/messages/'.$a->id)->assertJsonPath('0.body', 'Hello');
+        $this->postJson('/api/block/'.$a->id)->assertOk();
         $this->getJson('/api/messages/'.$a->id)->assertForbidden();
     }
 

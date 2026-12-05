@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-// Pengaturan nama, bio, dan visibilitas akun.
+// PIC Abdul (FR02): ubah profil milik pengguna yang sedang login.
 class ProfileController extends Controller
 {
     public function profile(Request $request)

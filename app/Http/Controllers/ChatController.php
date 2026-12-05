@@ -7,7 +7,7 @@ use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-// Percakapan pribadi antara teman yang sudah saling menyetujui.
+// PIC Roby (FR10): pertukaran pesan antara pengguna yang berteman.
 class ChatController extends Controller
 {
     public function __construct(private Visibility $visibility) {}

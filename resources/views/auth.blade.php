@@ -10,7 +10,11 @@
             <div class="orbit-art"><span>A</span><span>F</span><span>R</span><i></i><i></i></div><small>Lokasimu, pilihanmu.
                 Berbagi hanya saat kamu mengizinkan.</small>
         </section>
-        <section class="auth-form"><a class="back-link" href="/">← Jelajahi sebagai guest</a>
+        <section class="auth-form">
+            <div class="auth-topbar">
+                <a class="back-link" href="/">Kembali ke peta</a>
+                @include('partials.theme-control')
+            </div>
             <div class="auth-card"><x-logo /><span class="eyebrow">SELAMAT DATANG DI CIRCLE</span>
                 <h1>{{ $register ? 'Mulai cerita barumu.' : 'Senang bertemu lagi.' }}</h1>
                 <p class="muted">
@@ -45,13 +49,20 @@
                 </form>
                 <p class="auth-switch">{{ $register ? 'Sudah punya akun?' : 'Baru di sini?' }} <a
                         href="{{ $register ? '/login' : '/register' }}">{{ $register ? 'Masuk' : 'Buat akun' }}</a></p>
-                <details class="demo-accounts">
-                    <summary>Akun untuk mencoba demo lokal</summary>
-                    <p>User: <strong>fijar@circle.test</strong><br>Admin: <strong>admin@circle.test</strong><br>Kata sandi
-                        keduanya: <strong>CircleDemo!2026</strong></p><small>Data contoh untuk demonstrasi. Ganti akun ini
-                        sebelum publikasi.</small>
-                </details>
-            </div><small class="auth-footer">CIRCLE · Tugas Besar Web Programming · Kelompok 8</small>
+                @if (!$register && app()->environment('local'))
+                    <details class="demo-accounts">
+                        <summary>Akun demo lokal</summary>
+                        <p>Masuk sebagai <strong>Fijar</strong> untuk mencoba chat dengan Azizah, Abdul, dan Roby.
+                            Pakai jendela privat untuk membuka akun penerima pada server CIRCLE yang sama.</p>
+                        <ul class="demo-list">
+                            @foreach (['Fijar', 'Azizah', 'Abdul', 'Roby', 'Admin'] as $name)
+                                <li><strong>{{ $name }}</strong><span>{{ strtolower($name) }}@circle.test</span></li>
+                            @endforeach
+                        </ul>
+                        <p>Kata sandi demo <code>CircleDemo!2026</code></p>
+                    </details>
+                @endif
+            </div>
         </section>
     </main>
 @endsection

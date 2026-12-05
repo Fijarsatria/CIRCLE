@@ -25,10 +25,10 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 
 | Fitur | Rute dan controller | Blade dan TypeScript | Data |
 |---|---|---|---|
-| Daftar, masuk, keluar | `/register`, `/login`, `/logout` → `AuthController` | `auth.blade.php` di `resources/views/`. Tombol keluar di `profile.blade.php` | `users`, `sessions`, `location_shares` saat keluar |
+| Daftar, masuk, keluar | `/register`, `/login`, `/logout` → `AuthController` | `auth.blade.php`. Menu akun dan tombol keluar di `partials/account-menu.blade.php` | `users`, `sessions`, `location_shares` saat keluar |
 | Peta guest dan user | `/`, `/discover`, `/map` → `PageController` | `map.blade.php`, `map.ts` | `moments`, `circle_members`, `location_shares` |
-| Buat circle, undang, terima, keluar | `/circles` → `PageController`. `/api/circles*` → `CircleController` | `circles.blade.php`, dialog bersama, `circles.ts` | `circles`, `circle_members` |
-| Berbagi dan jeda lokasi | `/api/location/*`, `/api/locations` → `LocationController` | `map.blade.php`, dialog berbagi, `map.ts` | `location_shares`, `circle_members` |
+| Buat circle, undang, terima, keluar | `/circles` → `PageController`. `/api/circles*` → `CircleController` | `circles.blade.php`, `partials/circle-list.blade.php`, `circles.ts` | `circles`, `circle_members` |
+| Berbagi dan hentikan lokasi | `/api/location/*`, `/api/locations` → `LocationController` | `map.blade.php`, dialog `share-location`, `location.ts` untuk GPS dan `map.ts` untuk pin | `location_shares`, `circle_members` |
 | Momen, foto, laporan | `/moments` → `PageController`. `/api/moments*`, `/media/{moment}`, `/api/reports` → `MomentController` | `moments.blade.php`, kartu dan dialog bersama, `moments.ts` | `moments`, `reports`, foto di `storage/app/private/moments/` |
 | Cari teman, terima permintaan, blokir | `/friends` → `PageController`. `/api/people`, `/api/friends*`, `/api/block/{user}` → `FriendController` | `friends.blade.php`, `friends.ts` | `users`, `friendships`, `blocks` |
 | Chat | `/chat` → `PageController`. `/api/messages/{user}` → `ChatController` | `chat.blade.php`, `chat.ts` | `messages`, `friendships` |
@@ -42,7 +42,7 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 
 1. **Guest dan login.** Buka halaman awal sebagai guest. Tunjukkan momen publik, lalu masuk sebagai akun user dari seeder. Tunjukkan `AuthController::login()` dan arah ke `/map`.
 2. **Buat circle.** Buka halaman Circle, buat **Demo Kelompok 8**, lalu tunjukkan `POST /api/circles`. Di `CircleController::createCircle()`, tunjukkan validasi nama lalu transaksi yang menyimpan circle dan pemilik sebagai anggota `accepted`.
-3. **Undangan dan lokasi.** Undang akun kedua, lalu terima melalui jendela privat browser. Tunjukkan bahwa akun kedua sudah masuk circle dan lokasi masih nonaktif. Tampilkan dialog pemilihan circle dan durasi. Untuk demo pin perangkat, gunakan izin browser dengan lokasi simulasi pada dua sesi di localhost.
+3. **Undangan dan lokasi.** Undang akun kedua, lalu terima melalui jendela privat browser. Daftar anggota berubah di halaman yang sama. Pilih circle penerima dan izinkan perangkat mengirim posisi. Untuk demo, gunakan lokasi simulasi di localhost. Buka filter **Lokasi** di akun kedua, lalu hentikan berbagi dari akun pertama.
 4. **Momen dan privasi.** Buat momen dengan audiens circle. Buka di akun anggota dan bandingkan dengan guest. Jelaskan bahwa `MomentController::media()` memakai aturan audiens yang sama seperti feed.
 5. **Moderasi.** Laporkan momen dari akun user. Buka `/admin` dengan akun admin, tinjau laporan dan tunjukkan baris riwayat tindakan yang baru.
 
@@ -54,10 +54,10 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 | 2. Request | `http.ts` menangani submit dan mengirim `POST` dengan form, sesi, dan CSRF. |
 | 3. Rute | `routes/web.php` memakai middleware `active` dan `auth` sebelum memanggil `CircleController::createCircle()`. |
 | 4. Simpan | Controller memvalidasi nama dan deskripsi. Transaksi menyimpan `circles` dan `circle_members` bersama-sama. |
-| 5. Respons | Controller mengembalikan JSON. TypeScript menampilkan pesan sukses dan memuat ulang Blade. |
+| 5. Respons | Controller mengembalikan JSON. `circles.ts` mengambil potongan Blade dari `GET /circles?fragment=1` dan memperbarui daftar serta pilihan circle di formulir. |
 
 Gunakan `php artisan route:list --path=api/circles` untuk menampilkan rute dan controller saat presentasi.
 
 ## Cakupan demo
 
-Versi ini memakai login lokal Laravel, SQLite, penyimpanan foto lokal, dan polling chat. Dukungan PostgreSQL atau Supabase, penghapusan metadata foto, dan GPS di ponsel fisik tercatat sebagai pekerjaan lanjutan. Detail target produk ada di [PRD](PRD_CIRCLE.md).
+Versi ini memakai login Laravel, MySQL XAMPP, penyimpanan foto lokal, dan polling chat. Akun demo bisa dibuka dari layar masuk. Pesan tersimpan di server CIRCLE dan dibaca saat akun penerima membuka percakapan di instalasi yang sama. `location.ts` mengambil posisi baru setiap 15 detik saat tab aktif dan memperoleh izin. `LocationController` memeriksa status anggota dan menyembunyikan posisi setelah 60 detik tanpa update. GPS di ponsel fisik dan penghapusan metadata foto masih tercatat sebagai pekerjaan lanjutan. Detail rancangan awal ada di [PRD](PRD_CIRCLE.md).

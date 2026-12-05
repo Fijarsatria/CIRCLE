@@ -18,8 +18,12 @@
         </aside>
         <main id="main" class="admin-main">
             <header class="admin-header"><span>Workspace <i
-                        data-lucide="chevron-right"></i><strong>Ringkasan</strong></span><span class="admin-user"><span
-                        class="status-dot"></span> Admin CIRCLE <span class="avatar small">A</span></span></header>
+                        data-lucide="chevron-right"></i><strong>Ringkasan</strong></span>
+                <div class="header-actions">
+                    @include('partials.theme-control')
+                    @include('partials.account-menu')
+                </div>
+            </header>
             <div class="admin-content">
                 <section class="page-intro" id="overview">
                     <div><span class="eyebrow">KELOLA DENGAN KEPEDULIAN</span>
