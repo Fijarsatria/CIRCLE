@@ -1,0 +1,61 @@
+import { $, $$, openDialog } from '../ui';
+
+// PIC Azizah (FR16). Pakai dialog keputusan untuk laporan, akun, dan momen publik.
+function openModeration(path: string, title: string, status?: string) {
+  const form = $<HTMLFormElement>('#admin-action-form')!;
+  form.reset();
+  form.action = path;
+  $('#admin-action-title')!.textContent = title;
+  $('#admin-decision')!.hidden = !path.startsWith('/admin/reports/');
+  const statusField = $<HTMLInputElement>('#admin-status')!;
+  statusField.disabled = !status;
+  statusField.value = status ?? '';
+  openDialog('admin-action');
+}
+
+for (const b of $$('[data-admin-report]'))
+  b.addEventListener('click', () => {
+    openModeration(
+      '/admin/reports/' + b.dataset.adminReport,
+      'Tinjau laporan #' + b.dataset.adminReport,
+    );
+  });
+
+const accountActions: Record<string, string> = {
+  active: 'Aktifkan kembali',
+  suspended: 'Batasi',
+  deleted: 'Hapus akses akun',
+};
+for (const b of $$('[data-admin-user]'))
+  b.addEventListener('click', () => {
+    const status = b.dataset.status!;
+    openModeration(
+      '/admin/users/' + b.dataset.adminUser,
+      `${accountActions[status]} ${b.dataset.name}`,
+      status,
+    );
+  });
+
+for (const b of $$('[data-admin-moment]'))
+  b.addEventListener('click', () => {
+    const id = b.dataset.adminMoment;
+    openModeration(`/admin/moments/${id}/hide`, `Sembunyikan momen #${id}`);
+  });
+
+// Blade menyediakan method PATCH. Isi dialog dengan profil pengguna yang dipilih.
+for (const b of $$('[data-admin-edit]'))
+  b.addEventListener('click', () => {
+    const form = $<HTMLFormElement>('#admin-edit-form')!;
+    form.reset();
+    form.action = '/admin/users/' + b.dataset.adminEdit;
+    $<HTMLInputElement>('[name="name"]', form)!.value = b.dataset.name ?? '';
+    $<HTMLTextAreaElement>('[name="bio"]', form)!.value = b.dataset.bio ?? '';
+    openDialog('admin-user-edit');
+  });
+
+// Pencarian ini menyaring baris yang sudah dirender oleh Blade langsung di browser.
+$<HTMLInputElement>('#admin-search')?.addEventListener('input', (e) => {
+  const q = (e.target as HTMLInputElement).value.toLocaleLowerCase();
+  for (const row of $$('[data-user-row]'))
+    row.hidden = !row.dataset.userRow!.includes(q);
+});

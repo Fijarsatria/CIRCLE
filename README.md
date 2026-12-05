@@ -1,292 +1,167 @@
-> **[Buka CIRCLE versi Laravel terbaru](https://github.com/Fijarsatria/CIRCLE/tree/laravel).** Versi tugas besar menggunakan Laravel 12, MySQL XAMPP, dan `php artisan serve`. Dokumentasi di bawah ini untuk versi awal PHP sederhana.
+<p align="center">
+  <img src="public/media/logo.svg" width="76" height="76" alt="Logo CIRCLE">
+</p>
+
+<h1 align="center">CIRCLE</h1>
 
 <p align="center">
-  <img src="assets/circle-banner.svg" alt="CIRCLE — Saling jaga, tetap terhubung" width="100%">
+  <strong>Berbagi lokasi dengan izin, menyimpan momen, dan menentukan titik temu.</strong><br>
+  Proyek Web Programming · Kelompok 8 · Telkom University
 </p>
 
 <p align="center">
-  <strong>Berbagi kabar. Melihat posisi. Tetap memegang kendali.</strong><br>
-  Web untuk saling menjaga di dalam circle orang terdekat.
+  <a href="#pratinjau">Pratinjau</a> ·
+  <a href="#jalankan-dari-folder-circle">Instalasi</a> ·
+  <a href="#peta-fitur">Peta fitur</a> ·
+  <a href="#alur-sistem">Alur sistem</a> ·
+  <a href="#status-pengembangan">Status</a>
 </p>
+
+CIRCLE memungkinkan pengguna membuat grup privat, mengundang teman, dan berbagi posisi ke circle pilihan selama tab aplikasi aktif. Peta membedakan **pin tempat suatu momen diposting** dan **posisi anggota yang sedang berbagi**. Pengunjung dapat melihat momen publik, sedangkan admin meninjau laporan dan mencatat tindakan moderasi.
+
+**Versi tugas besar ini menggunakan Laravel 12 dan MySQL XAMPP.** Kode terbaru berada di branch [`main`](https://github.com/Fijarsatria/CIRCLE/tree/main).
+
+## Pratinjau
 
 <p align="center">
-  <a href="#mengenal-circle">Tentang</a> ·
-  <a href="#mulai-di-komputer-sendiri">Jalankan</a> ·
-  <a href="#peta-folder-proyek">Folder</a> ·
-  <a href="#alur-sistem">Arsitektur</a> ·
-  <a href="#relasi-database">Database</a>
+  <img src="docs/visuals/mobile-map.png" width="720" alt="Tampilan seluler CIRCLE dengan peta momen di kiri dan dialog persetujuan berbagi lokasi di kanan">
 </p>
 
----
-
-## Mengenal CIRCLE
-
-Teman kuliah pulang melalui rute berbeda, keluarga ingin saling memberi kabar, atau anggota kelompok ingin tetap terhubung setelah kegiatan. CIRCLE menyediakan ruang bersama untuk melihat lokasi yang **secara sukarela dibagikan** dan membaca momen dari orang yang dipercaya.
-
-Peta menjadi layar utama di mobile. Pemilih circle, daftar anggota, dan navbar berada di atas peta sehingga pengguna dapat berpindah konteks tanpa kehilangan orientasi. Admin mempunyai ruang desktop untuk menangani laporan dan status akun.
-
-> **Kendali ada pada pemilik lokasi.** Bergabung ke circle tidak otomatis menyalakan GPS. Pin tempat posting momen juga tidak membuka posisi perangkat pengguna.
-
-| Peta anggota | Momen | Circle | Pengelolaan |
-| :--- | :--- | :--- | :--- |
-| Lokasi terbaru, akurasi, dan waktu pembaruan | Foto atau ilustrasi dengan audiens pilihan | Undangan dan keanggotaan yang harus diterima | Laporan, pembatasan akun, serta catatan keputusan |
-
-## Siapa bisa melakukan apa?
-
-| Kemampuan | Guest | User | Admin |
-| :--- | :---: | :---: | :---: |
-| Membuka peta momen publik | ✓ | ✓ | ✓ |
-| Mengelola profil dan momen sendiri | — | ✓ | ✓ |
-| Membuat circle | — | ✓ | ✓ |
-| Menerima undangan sebagai anggota | — | ✓ | Tujuan undangan adalah akun user |
-| Membaca lokasi anggota | — | Wajib anggota dan izin aktif | Tetap wajib anggota dan izin aktif |
-| Meninjau laporan dan mengelola status akun | — | — | ✓ |
-
-Admin memperoleh konteks momen yang dilaporkan. Perannya tidak memberikan akses bebas ke semua foto privat maupun lokasi perangkat.
-
-## Perjalanan pengguna
-
-```mermaid
-flowchart LR
-    A[Masuk ke CIRCLE] --> B[Pilih circle]
-    B --> C[Lihat kabar anggota]
-    C --> D[Bagikan lokasi saya]
-    D --> E[Pilih durasi dan setujui]
-    E --> F{Izin GPS?}
-    F -->|Izinkan| G[Posisi terbaru terlihat oleh anggota]
-    F -->|Tolak| H[Tetap dapat menggunakan fitur lain]
-    G --> I[Jeda, Stop, atau durasi berakhir]
-    I --> J[Berbagi dicabut dan posisi dihapus]
-```
-
-### Dua mode peta, dua arti pin
-
-| Mode Anggota | Mode Momen |
-| :--- | :--- |
-| Posisi perangkat yang diizinkan oleh pemiliknya | Tempat posting yang ditambahkan pada cerita |
-| Memuat akurasi dan waktu pembaruan | Memuat penulis, caption, dan audiens |
-| Berubah selama sesi berbagi berjalan | Tetap melekat pada momen |
-| Posisi lama disembunyikan setelah 2 menit | Tidak menunjukkan pergerakan seseorang |
-
-### Kontrol berbagi lokasi
-
-```mermaid
-stateDiagram-v2
-    [*] --> TidakBerbagi
-    TidakBerbagi --> Aktif: Persetujuan dan izin GPS
-    Aktif --> Dijeda: Jeda atau tinggalkan halaman
-    Dijeda --> Aktif: Beri persetujuan kembali
-    Aktif --> Berakhir: Stop atau durasi habis
-    Berakhir --> Aktif: Mulai sesi baru dengan izin
-```
-
-- **Durasi:** 15 menit, 1 jam, atau 4 jam; pilihan awal 1 jam.
-- **Pembaruan:** sekitar setiap 15 detik ketika halaman Peta aktif.
-- **Kedaluwarsa:** posisi lebih lama dari 2 menit tidak ditampilkan; akurasi di atas 100 meter ditandai *Perkiraan*.
-- **Jeda/Stop:** pembacaan GPS berhenti. Jika jaringan putus, aplikasi menandai penghapusan server belum terkonfirmasi; titik lama tetap dibatasi masa berlakunya.
-- **Pindah circle:** sesi lama dijeda. Circle baru memerlukan persetujuan berbagi yang baru.
-
-## Mulai di komputer sendiri
-
-### Kebutuhan
-
-| Komponen | Keterangan |
-| :--- | :--- |
-| PHP | 8.3+; diuji dengan 8.5.12 |
-| Ekstensi | PDO SQLite, mbstring, fileinfo, dan GD |
-| Browser | Browser modern dengan JavaScript dan Geolocation |
-| Internet | Untuk Leaflet dan tile OpenStreetMap |
-
-**Windows dengan XAMPP:** klik dua kali `MULAI.cmd`, lalu buka **http://127.0.0.1:8788**. Launcher mengharapkan PHP di `C:\xampp\php\php.exe`. Biarkan layanan tetap berjalan selama aplikasi digunakan.
-
-**Melalui terminal**, jalankan dari folder proyek:
-
-```sh
-php -d extension=gd -S 127.0.0.1:8788 -t . index.php
-```
-
-Tidak memerlukan Composer, npm, proses build, atau pembuatan database manual. Saat pertama dibuka, aplikasi membuat tabel dari `database/skema.sql`, kemudian menambahkan data contoh lokal. Database pribadi tidak disertakan di GitHub.
-
-> Untuk GPS di ponsel, gunakan alamat HTTPS yang sesuai. Membuka alamat HTTP laptop dari perangkat lain tidak cukup untuk pengujian izin lokasi. `localhost` pada ponsel juga merujuk ke ponsel itu sendiri.
-
-## Peta folder proyek
-
-```text
-circle - simple/
-│
-├── frontend/                 Tampilan halaman
-│   ├── halaman.php           Peta, Momen, Circle, dan Akun
-│   ├── login.php             Masuk dan daftar
-│   └── admin.php             Dashboard dan pengelolaan
-│
-├── backend/                  Aturan dan proses aplikasi
-│   ├── koneksi.php           Koneksi SQLite, sesi, dan fungsi bersama
-│   ├── proses.php            Formulir, foto, undangan, dan moderasi
-│   └── lokasi.php            API posisi dan izin berbagi
-│
-├── assets/                   CSS, JavaScript, dan ilustrasi README
-├── database/
-│   ├── skema.sql             Struktur tabel yang masuk repository
-│   └── circle.sqlite         Data lokal; diabaikan Git
-├── uploads/                  Foto privat; diabaikan Git
-│
-├── index.php                 Pintu masuk dan pengarah permintaan
-├── MULAI.cmd                 Launcher Windows
-├── README.md                 Gambaran dan panduan pengembang
-└── README.txt                Petunjuk penggunaan lebih lengkap
-```
+*Cuplikan demo sebelumnya. Tampilan peta sekarang memenuhi area kerja desktop dan mendukung mode gelap.*
 
 <details>
-<summary><strong>Mulai membaca kode dari mana?</strong></summary>
+<summary>Lihat dashboard admin</summary>
 
-1. Buka [`index.php`](index.php) untuk melihat tujuan setiap URL.
-2. Buka [`frontend/halaman.php`](frontend/halaman.php) untuk mengikuti tampilan pengguna.
-3. Ikuti formulir ke [`backend/proses.php`](backend/proses.php), lalu lihat aturan penyimpanan di [`backend/koneksi.php`](backend/koneksi.php).
-4. Untuk peta dan GPS, baca [`assets/script.js`](assets/script.js) bersama [`backend/lokasi.php`](backend/lokasi.php).
-5. Buka [`database/skema.sql`](database/skema.sql) untuk mempelajari relasi data.
+<img src="docs/visuals/admin-desktop.png" width="860" alt="Dashboard admin CIRCLE dengan ringkasan akun, circle dan momen, serta antrean laporan">
 
 </details>
+
+## Jalankan dari folder circle
+
+Siapkan **PHP 8.4.1+** sesuai `composer.lock`, ekstensi `pdo_mysql`, **Composer 2**, **Node.js 22.12+** pada seri 22, dan **XAMPP**. Gunakan `php -v` untuk memeriksa versi PHP yang dibaca PowerShell. Jalankan perintah dari folder `circle` yang berisi file `artisan`.
+
+### Instalasi baru di Windows
+
+1. Buka **XAMPP Control Panel** dan klik **Start** pada MySQL. Untuk membuat database lewat phpMyAdmin, nyalakan juga Apache, lalu buka [phpMyAdmin](http://localhost/phpmyadmin/) dan buat database `circle` dengan collation `utf8mb4_unicode_ci`.
+2. Siapkan proyek. Kalau folder `circle` sudah tersedia, langsung masuk ke folder itu dan gunakan `.env` yang sudah ada.
+
+```powershell
+git clone https://github.com/Fijarsatria/CIRCLE.git circle
+cd circle
+composer install
+Copy-Item .env.example .env
+php artisan key:generate
+```
+
+3. Buka `.env` dan atur koneksi lokal. Isi `DB_PASSWORD` sesuai akun MySQL XAMPP yang digunakan. Simpan `.env` hanya di komputer masing-masing.
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=circle
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+4. Buat tabel dengan migration Laravel dan build aset frontend.
+
+```powershell
+php artisan config:clear
+php artisan migrate
+npm ci
+npm run build
+```
+
+5. Pilih cara mengisi database kosong.
+
+   - **Instalasi baru dengan akun demo** `php artisan db:seed`.
+   - **Memindahkan proyek SQLite lama** `php artisan circle:import-sqlite` dengan `database/database.sqlite` tersedia dan ekstensi `pdo_sqlite` aktif. Impor membawa akun, circle, momen, pertemanan, chat, dan tempat. Foto tetap memakai folder `storage` proyek yang sama. Jalankan impor satu kali sebelum membuat akun baru atau menjalankan seeder.
+
+### Buka aplikasi
+
+```powershell
+php artisan serve
+```
+
+Buka [CIRCLE di localhost](http://127.0.0.1:8000). XAMPP MySQL tetap menyala saat aplikasi digunakan. `php artisan serve` menjalankan server web Laravel. Aplikasi memakai internet untuk memuat peta OpenStreetMap. Izin lokasi browser dapat digunakan di localhost atau melalui HTTPS.
+
+<details>
+<summary>Skenario demo dengan dua akun</summary>
+
+1. Masuk sebagai pengguna demo dan buat circle baru.
+2. Undang akun kedua, lalu masuk dengan akun itu dari jendela privat untuk menerima undangan.
+3. Di halaman **Peta**, pilih **Bagikan lokasi**, pilih circle, lalu beri izin lokasi. Untuk presentasi, gunakan posisi simulasi di browser.
+4. Dari akun kedua, buka filter **Lokasi**. Posisi diperbarui selama tab pengirim aktif. Titik hilang setelah berbagi dihentikan atau setelah 60 detik tanpa pembaruan.
+5. Buka **Chat** dari kedua sesi dan kirim pesan. Penerima dapat membacanya saat masuk ke akun yang sama di server CIRCLE yang sama.
+
+Email dan kata sandi demo tersedia di [DatabaseSeeder.php](database/seeders/DatabaseSeeder.php).
+
+</details>
+
+## Peta fitur
+
+| Fitur | Halaman | Logika server | Tabel utama |
+| --- | --- | --- | --- |
+| Daftar, masuk, dan keluar | `/register`, `/login` | [AuthController](app/Http/Controllers/AuthController.php) | `users`, `sessions` |
+| Profil dan visibilitas akun | `/profile` | [ProfileController](app/Http/Controllers/ProfileController.php) | `users` |
+| Buat circle, undang, dan terima undangan | `/circles` | [CircleController](app/Http/Controllers/CircleController.php) | `circles`, `circle_members` |
+| Peta dan berbagi lokasi | `/`, `/map` | [PageController](app/Http/Controllers/PageController.php), [LocationController](app/Http/Controllers/LocationController.php) | `location_shares`, `circle_members` |
+| Momen, feed, dan foto | `/moments` | [MomentController](app/Http/Controllers/MomentController.php) | `moments` |
+| Pertemanan dan blokir | `/friends` | [FriendController](app/Http/Controllers/FriendController.php) | `friendships`, `blocks` |
+| Chat pribadi | `/chat` | [ChatController](app/Http/Controllers/ChatController.php) | `messages` |
+| Tempat favorit dan titik temu di peta | `/places`, `/map?place=ID` | [PlaceController](app/Http/Controllers/PlaceController.php), [PageController](app/Http/Controllers/PageController.php) | `places` |
+| Kelola pengguna, moderasi momen, dan audit | `/admin` | [AdminController](app/Http/Controllers/AdminController.php) | `users`, `moments`, `reports`, `audit_logs` |
 
 ## Alur sistem
 
-```mermaid
-flowchart TB
-    Browser[Browser mobile atau desktop] --> Entry[index.php]
-    Entry --> UI[frontend: halaman, login, admin]
-    Entry --> Form[backend/proses.php]
-    Entry --> GPS[backend/lokasi.php]
-    UI --> Shared[backend/koneksi.php]
-    Form --> Shared
-    GPS --> Shared
-    Shared --> DB[(database/circle.sqlite)]
-    Form --> Photos[uploads: foto privat]
-    Browser --> Assets[assets: CSS dan JavaScript]
-    Browser --> Map[Leaflet dan tile OpenStreetMap]
-```
-
-| URL yang dibuka browser | Berkas yang menjalankan proses |
-| :--- | :--- |
-| `/` atau `index.php` | `frontend/halaman.php` |
-| `login.php` | `frontend/login.php` |
-| `admin.php` | `frontend/admin.php` |
-| `backend.php` | `backend/proses.php` |
-| `lokasi.php` | `backend/lokasi.php` |
-
-Nama URL sengaja tetap singkat. `index.php` meneruskannya ke file dalam folder yang sesuai; tidak ada salinan file halaman di depan. File internal dan unggahan privat tidak dibuka langsung melalui alamat foldernya.
-
-## Relasi database
-
-Diagram berikut mengikuti **SQLite yang digunakan aplikasi saat ini**.
+Saat pengguna menekan **Buat circle**, form Blade dikirim oleh TypeScript ke Laravel. Circle baru dan keanggotaan pemilik disimpan dalam satu transaksi.
 
 ```mermaid
-erDiagram
-    users ||--o{ circles : owns
-    users ||--o{ circle_members : joins
-    circles ||--o{ circle_members : contains
-    users ||--o{ moments : writes
-    circles |o--o{ moments : groups
-    users ||--o{ reports : submits
-    moments ||--o{ reports : receives
-    users ||--o{ audit : acts
-    circle_members ||--o| location_sharing : permits
-    location_sharing ||--o| location_positions : stores
-
-    users {
-        integer id PK
-        text role
-        text status
-    }
-    circles {
-        integer id PK
-        integer owner_id FK
-        text name
-    }
-    circle_members {
-        integer circle_id PK,FK
-        integer user_id PK,FK
-        text state
-    }
-    moments {
-        integer id PK
-        integer user_id FK
-        integer circle_id FK
-        text audience
-        text status
-    }
-    reports {
-        integer id PK
-        integer reporter_id FK
-        integer moment_id FK
-        text state
-    }
-    audit {
-        integer id PK
-        integer actor_id FK
-        text action
-    }
-    location_sharing {
-        integer circle_id PK,FK
-        integer user_id PK,FK
-        text status
-        integer expires_at
-    }
-    location_positions {
-        integer circle_id PK,FK
-        integer user_id PK,FK
-        real latitude
-        real longitude
-        integer received_at
-    }
+sequenceDiagram
+    participant B as Blade dan TypeScript
+    participant R as Rute dan middleware
+    participant C as CircleController
+    participant D as MySQL
+    B->>R: POST /api/circles
+    R->>R: Periksa sesi dan CSRF
+    R->>C: createCircle
+    C->>C: Validasi nama circle
+    C->>D: Simpan circle dan anggota pemilik
+    D-->>C: Transaksi berhasil
+    C-->>B: Respons JSON
+    B->>R: GET /circles?fragment=1
+    R-->>B: Daftar Circle dari Blade
+    B->>B: Ganti kartu pada layar yang sama
 ```
 
-`PK` adalah kunci utama dan `FK` adalah kunci relasi. Pada tabel keanggotaan serta lokasi, pasangan `circle_id + user_id` menjadi kunci gabungan. Diagram menampilkan kolom inti; definisi lengkap ada di [`skema.sql`](database/skema.sql).
+| Lokasi | Isi |
+| --- | --- |
+| [routes/web.php](routes/web.php) | URL, metode HTTP, dan pembatasan akses |
+| [app/Http/Controllers/](app/Http/Controllers/) | Validasi dan logika tiap fitur |
+| [resources/views/](resources/views/) | Halaman Blade, layout, dialog, dan kartu momen |
+| [resources/ts/features/](resources/ts/features/) | Interaksi browser untuk peta, chat, circle, dan fitur lain |
+| [database/migrations/](database/migrations/) | Skema dan relasi tabel |
+| [tests/Feature/](tests/Feature/) | Pengujian alur pengguna dan hak akses |
 
-Satu izin berbagi menyimpan **maksimal satu posisi terbaru**, bukan riwayat perjalanan. Momen ber-audiens Circle memiliki circle tujuan; momen Publik atau Hanya saya tidak memerlukannya.
+**Stack** · Laravel 12 dan Blade · Bootstrap, TypeScript, dan Vite · Leaflet dan OpenStreetMap · MySQL XAMPP untuk aplikasi lokal
 
-## Privasi dan batas akses
+## Status pengembangan
 
-| Bagian | Perilaku aplikasi |
-| :--- | :--- |
-| Identitas | Sandi disimpan sebagai hash; sesi memakai cookie HttpOnly dan SameSite=Lax, serta Secure pada HTTPS |
-| Hak akses | Diperiksa kembali di PHP; role dari formulir tidak dapat menaikkan akun menjadi admin |
-| Formulir | Validasi server, CSRF, escaping HTML, dan pencegahan pemrosesan ulang ID formulir dalam sesi |
-| Lokasi | Pembaca dan pengirim wajib anggota yang diterima; durasi serta kesegaran posisi diperiksa server |
-| Foto | Maksimal 5 MB dan sisi 6000 px; foto baru dikodekan ulang ke WebP maksimal 1800 px untuk membuang metadata |
-| Moderasi | Keputusan dan alasan disimpan bersama; pembatasan akun mencabut akses dan berbagi lokasi |
-| Repository | `.env`, database lokal, dan foto unggahan dikecualikan melalui `.gitignore` |
+| Tahap | Cakupan |
+| --- | --- |
+| **Tersedia untuk demo** | Akun, circle dan undangan, peta, berbagi lokasi dengan izin, momen, teman, chat, tempat favorit, dan moderasi |
+| **Penyelesaian fitur inti** | Pengelolaan anggota circle, pengolahan foto dan metadata, serta pengujian GPS di ponsel |
+| **Fitur lanjutan** | Suka dan komentar, rencana perjalanan, estimasi aktivitas, dan notifikasi dalam aplikasi |
 
-<details>
-<summary><strong>Kenapa ada file .htaccess di beberapa folder?</strong></summary>
+Gunakan perintah berikut untuk melihat rute, menjalankan tes, dan memeriksa build frontend.
 
-`.htaccess` adalah file aturan untuk **server Apache**, bukan halaman aplikasi.
+```powershell
+php artisan route:list --except-vendor
+php artisan test
+npm run build
+```
 
-- File di folder utama mengarahkan URL ke `index.php` dan menolak akses langsung ke folder internal.
-- File di `database`, `uploads`, `backend`, dan `frontend` berisi `Require all denied`: lapisan tambahan yang menolak pembukaan file folder tersebut melalui HTTP.
-- PHP tetap boleh membaca file itu dari dalam program setelah menjalankan pemeriksaan izin.
-- Saat memakai `MULAI.cmd`, server bawaan PHP tidak menggunakan `.htaccess`. Perlindungan akses dijalankan melalui daftar URL yang diizinkan pada `index.php`.
+Tes otomatis memakai SQLite dalam memori agar data MySQL lokal tetap terpisah dari data tes.
 
-GitHub menampilkannya karena file aturan tersebut ikut disimpan sebagai bagian dari proyek. File-file ini sengaja dipertahankan agar perlindungan tetap tersedia jika aplikasi dipindahkan ke Apache. Apache memerlukan `mod_rewrite`, GD, serta penerapan aturan `.htaccess` yang benar.
-
-</details>
-
-## Catatan implementasi
-
-| Sudah digunakan | Belum dipasang atau belum diverifikasi |
-| :--- | :--- |
-| PHP native, SQLite, sesi PHP, dan unggahan lokal | Supabase Auth, PostgreSQL, dan Storage |
-| UI mobile serta dashboard admin desktop | Deployment hosted dan CI otomatis |
-| Pengujian GPS dengan lokasi simulasi | Pengujian GPS pada ponsel fisik |
-
-Dokumen topik tugas mensyaratkan **Laravel**. Repository ini memuat implementasi PHP sederhana untuk pengembangan dan demonstrasi lokal; migrasi ke Laravel/Supabase perlu dikerjakan sesuai kebutuhan pengumpulan.
-
-CIRCLE tidak menjanjikan pelacakan di latar belakang, tidak menyimpan riwayat perjalanan, dan belum menyediakan pengiriman SOS. Posisi di peta tidak membuktikan seseorang aman dan tidak menggantikan layanan darurat.
-
-## Verifikasi dan perawatan
-
-Alur login, hak akses antarperan, undangan, momen privat, moderasi, Jeda/Stop lokasi, unggahan foto, serta tampilan mobile/desktop telah diuji pada salinan data terpisah. Pengujian tersebut dilakukan sebelum unggahan; repository belum mempunyai workflow pengujian otomatis.
-
-Untuk cadangan, hentikan layanan lalu salin folder **database** dan **uploads** ke tempat aman. Jangan menghapus `circle.sqlite` untuk merapikan proyek karena berkas itu menyimpan akun dan konten. Petunjuk operasional lebih lengkap ada di [README.txt](README.txt).
-
----
-
-<p align="center"><strong>CIRCLE</strong> · Kelompok 8 · Web Programming<br><sub>Saling jaga dengan persetujuan, keterbukaan, dan kendali masing-masing.</sub></p>
+[PRD dan pembagian PIC](docs/PRD_CIRCLE.md) · [Arsitektur dan skenario presentasi](docs/ARSITEKTUR.md)

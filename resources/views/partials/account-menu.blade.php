@@ -1,0 +1,24 @@
+{{-- PIC Abdul (FR01/FR02): pengaturan akun dan logout selalu tersedia dari header. --}}
+<details class="account-menu" data-account-menu>
+  <summary class="account-trigger" aria-label="Menu akun {{ auth()->user()->name }}">
+    <span class="avatar small" aria-hidden="true">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>
+    <span class="account-name">{{ auth()->user()->name }}</span>
+    <i data-lucide="chevron-down" aria-hidden="true"></i>
+  </summary>
+  <div class="account-dropdown">
+    @if (auth()->user()->role === 'admin')
+      <a href="/admin"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Panel Admin</a>
+    @endif
+    <a href="/profile"><i data-lucide="user-round" aria-hidden="true"></i>Profil</a>
+    <a href="/friends"><i data-lucide="user-round-plus" aria-hidden="true"></i>Temukan teman</a>
+    <a href="/places"><i data-lucide="bookmark" aria-hidden="true"></i>Tempat tersimpan</a>
+    <button type="button" data-account-stop data-action="stop-share" hidden>
+      <i data-lucide="pause" aria-hidden="true"></i>Hentikan berbagi lokasi
+    </button>
+    {{-- Logout memakai POST dengan token CSRF karena mengubah sesi akun. --}}
+    <form method="POST" action="/logout">
+      @csrf
+      <button type="submit" class="account-logout"><i data-lucide="log-out" aria-hidden="true"></i>Keluar</button>
+    </form>
+  </div>
+</details>
