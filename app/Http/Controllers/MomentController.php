@@ -44,13 +44,12 @@ class MomentController extends Controller
             'caption' => 'required|string|max:500',
             'photo' => 'required|file|mimes:jpg,jpeg,png,webp|max:5120',
             'audience' => ['required', Rule::in(['public', 'friends', 'circle', 'self'])],
-            'circle_id' => 'nullable|integer|exists:circles,id',
+            'circle_id' => 'exclude_unless:audience,circle|required|integer|exists:circles,id',
             'place_name' => 'nullable|string|max:80',
             'latitude' => 'nullable|numeric|between:-90,90|required_with:longitude',
             'longitude' => 'nullable|numeric|between:-180,180|required_with:latitude',
-        ]);
+        ], ['circle_id.required' => 'Pilih circle.']);
         if ($data['audience'] === 'circle') {
-            abort_unless(! empty($data['circle_id']), 422, 'Pilih circle.');
             $this->visibility->requireMember($request->user()->id, (int) $data['circle_id']);
         }
         if ($data['audience'] === 'public') {
@@ -63,7 +62,7 @@ class MomentController extends Controller
             DB::table('moments')->insert([
                 ...$data,
                 'image_path' => $path,
-                'circle_id' => $data['audience'] === 'circle' ? $data['circle_id'] : null,
+                'circle_id' => $data['circle_id'] ?? null,
                 'user_id' => $request->user()->id,
                 'created_at' => now(),
                 'updated_at' => now(),

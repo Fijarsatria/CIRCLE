@@ -81,6 +81,8 @@ Route::middleware('active')->group(function () {
         Route::middleware('admin')->group(function () {
             Route::get('/admin', [AdminController::class, 'index']);
             Route::post('/admin/reports/{report}', [AdminController::class, 'resolve']);
+            Route::post('/admin/moments/{moment}/hide', [AdminController::class, 'hideMoment']);
+            Route::patch('/admin/users/{user}', [AdminController::class, 'updateUser']);
             Route::post('/admin/users/{user}', [AdminController::class, 'status']);
         });
     });

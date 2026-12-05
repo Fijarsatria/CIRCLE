@@ -22,9 +22,20 @@ class PageController extends Controller
     // GET /map. Blade menerima momen yang boleh dilihat; posisi live diminta terpisah.
     public function map(Request $request, Visibility $visibility)
     {
+        // Tautan Tempat tersimpan membawa ID. Ambil koordinat hanya jika tempat ini milik akun.
+        $savedPlace = null;
+        if ($request->has('place')) {
+            $savedPlace = DB::table('places')
+                ->where('user_id', $request->user()->id)
+                ->where('id', $request->integer('place'))
+                ->first(['name', 'note', 'latitude', 'longitude']);
+            abort_unless($savedPlace, 404);
+        }
+
         return view('pages.map', [
             ...$this->layoutData('map', $request),
             'moments' => $visibility->recentMoments($request->user()),
+            'savedPlace' => $savedPlace,
         ]);
     }
 

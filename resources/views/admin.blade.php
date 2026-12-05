@@ -7,7 +7,8 @@
       <nav aria-label="Navigasi admin"><a href="#overview" class="nav-link selected"><i
             data-lucide="layout-dashboard"></i>Ringkasan</a><a href="#reports" class="nav-link"><i
             data-lucide="flag"></i>Laporan konten <span class="count">{{ $stats['reports'] }}</span></a><a href="#users"
-          class="nav-link"><i data-lucide="users-round"></i>Pengguna</a><a href="#audit" class="nav-link"><i
+          class="nav-link"><i data-lucide="users-round"></i>Pengguna</a>
+        <a href="#public-moments" class="nav-link"><i data-lucide="images"></i>Momen publik</a><a href="#audit" class="nav-link"><i
             data-lucide="history"></i>Log tindakan</a></nav>
       <div class="rail-bottom">
         <div class="privacy-note"><i data-lucide="lock-keyhole"></i><strong>Moderasi yang terukur.</strong>
@@ -28,10 +29,13 @@
       <div class="admin-content">
         <section class="page-intro" id="overview">
           <div><span class="eyebrow">KELOLA DENGAN KEPEDULIAN</span>
-            <h1>Jaga circle tetap nyaman.</h1>
-            <p class="muted">Tinjau laporan, kelola akun, dan telusuri setiap tindakan.</p>
+            <h1>Panel Admin CIRCLE</h1>
+            <p class="muted">Kelola pengguna, moderasi momen, dan tinjau riwayat tindakan.</p>
           </div><span class="badge-soft">{{ now()->locale('id')->translatedFormat('d F Y') }}</span>
         </section>
+        @if ($errors->any())
+          <div class="form-error" role="alert">{{ $errors->first() }}</div>
+        @endif
         <div class="stats-grid">
           {{-- Kartu ringkasan membaca hitungan tabel yang dibuat controller. --}}
           @foreach ([['users', 'users-round', 'Pengguna terdaftar'], ['circles', 'orbit', 'Circle dibuat'], ['moments', 'images', 'Momen terbit'], ['reports', 'flag', 'Laporan terbuka']] as [$key, $icon, $label])
@@ -42,8 +46,7 @@
         </div>
         <div class="admin-notice"><i data-lucide="shield-check"></i>
           <div><strong>Privasi tetap jadi batas.</strong>
-            <p>Panel menampilkan ringkasan dan teks momen yang dilaporkan. Lokasi presisi, foto privat, dan isi
-              chat tidak ditampilkan.</p>
+            <p>Admin dapat meninjau momen publik dan teks momen yang dilaporkan.</p>
           </div>
         </div>
         <section class="admin-panel" id="reports">
@@ -96,7 +99,7 @@
           <div class="section-heading">
             <div>
               <h2>Pengguna</h2>
-              <p class="muted small-text">Batasi akun dengan alasan yang jelas.</p>
+              <p class="muted small-text">Edit profil dasar, batasi akses, atau hapus akses akun.</p>
             </div>
             <label class="table-search"><i data-lucide="search"></i>
               <input id="admin-search" placeholder="Cari nama pengguna…" aria-label="Cari nama pengguna"></label>
@@ -112,21 +115,33 @@
                 </tr>
               </thead>
               <tbody>
-                {{-- admin.ts membaca ID akun dan tujuan status dari tombol di tiap baris. --}}
+                {{-- admin.ts membuka dialog edit atau perubahan status sesuai tombol pada baris. --}}
                 @foreach ($users as $user)
                   <tr data-user-row="{{ strtolower($user->name) }}">
                     <td><span class="user-cell"><span
                           class="avatar small tone-{{ $user->id % 3 }}">{{ mb_substr($user->name, 0, 1) }}</span><strong>{{ $user->name }}</strong></span>
                     </td>
                     <td>{{ $user->role === 'admin' ? 'Admin' : 'User' }}</td>
-                    <td><span
-                        class="badge-soft {{ $user->status === 'active' ? 'success' : 'warning' }}">{{ $user->status === 'active' ? 'Aktif' : 'Dibatasi' }}</span>
+                    <td><span class="badge-soft {{ $user->status === 'active' ? 'success' : 'warning' }}">
+                        {{ ['active' => 'Aktif', 'suspended' => 'Dibatasi', 'deleted' => 'Akses dihapus'][$user->status] ?? $user->status }}
+                      </span>
                     </td>
                     <td>
                       @if ($user->role !== 'admin')
-                        <button class="btn-light small-btn" data-admin-user="{{ $user->id }}"
-                          data-name="{{ $user->name }}"
-                          data-status="{{ $user->status === 'active' ? 'suspended' : 'active' }}">{{ $user->status === 'active' ? 'Batasi akun' : 'Aktifkan kembali' }}</button>
+                        <div class="button-row">
+                          @if ($user->status !== 'deleted')
+                            <button type="button" class="btn-light small-btn" data-admin-edit="{{ $user->id }}"
+                              data-name="{{ $user->name }}" data-bio="{{ $user->bio }}">Edit profil</button>
+                          @endif
+                          <button type="button" class="btn-light small-btn" data-admin-user="{{ $user->id }}"
+                            data-name="{{ $user->name }}" data-status="{{ $user->status === 'active' ? 'suspended' : 'active' }}">
+                            {{ $user->status === 'active' ? 'Batasi akun' : 'Aktifkan kembali' }}
+                          </button>
+                          @if ($user->status !== 'deleted')
+                            <button type="button" class="danger-link small-btn" data-admin-user="{{ $user->id }}"
+                              data-name="{{ $user->name }}" data-status="deleted">Hapus akses</button>
+                          @endif
+                        </div>
                       @else<span class="muted small-text">Akun pengelola</span>
                       @endif
                     </td>
@@ -135,6 +150,38 @@
               </tbody>
             </table>
           </div>
+        </section>
+        {{-- Aksi langsung memakai daftar momen yang dapat dilihat pengunjung umum. --}}
+        <section class="admin-panel" id="public-moments">
+          <div class="section-heading">
+            <div>
+              <h2>Momen publik</h2>
+              <p class="muted small-text">Sembunyikan momen dari feed dan peta dengan alasan tercatat.</p>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table admin-table">
+              <thead>
+                <tr><th>Pengguna</th><th>Momen</th><th>Tindakan</th></tr>
+              </thead>
+              <tbody>
+                @forelse ($publicMoments as $moment)
+                  <tr>
+                    <td>{{ $moment->author }}</td>
+                    <td>{{ \Illuminate\Support\Str::limit($moment->caption, 120) }}</td>
+                    <td>
+                      <button type="button" class="btn-light small-btn" data-admin-moment="{{ $moment->id }}">
+                        Sembunyikan momen
+                      </button>
+                    </td>
+                  </tr>
+                @empty
+                  <tr><td colspan="3">Belum ada momen publik yang terbit.</td></tr>
+                @endforelse
+              </tbody>
+            </table>
+          </div>
+          {{ $publicMoments->links('pagination::bootstrap-5') }}
         </section>
         <section class="admin-panel" id="audit">
           <div class="section-heading">
@@ -158,6 +205,20 @@
       </div>
     </main>
   </div>
+  <dialog id="admin-user-edit" class="sheet">
+    <div class="dialog-heading">
+      <h2>Edit profil pengguna</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Tutup"><i data-lucide="x"></i></button>
+    </div>
+    <form method="POST" id="admin-edit-form">
+      @csrf
+      @method('PATCH')
+      <label>Nama pengguna<input name="name" required maxlength="60"></label>
+      <label>Bio<textarea name="bio" maxlength="160"></textarea></label>
+      <label>Alasan perubahan<textarea name="reason" minlength="5" maxlength="500" required></textarea></label>
+      <button class="btn-primary full">Simpan profil</button>
+    </form>
+  </dialog>
   {{-- admin.ts menetapkan URL form ini berdasarkan tombol laporan atau akun yang dipilih. --}}
   <dialog id="admin-action" class="sheet">
     <div class="dialog-heading">

@@ -4,6 +4,25 @@ import { $, onActions, openDialog, toast, userId } from '../ui';
 // PIC Roby (FR08/FR09) dan Azizah (FR16 untuk laporan).
 const photo = $<HTMLInputElement>('#photo-input');
 let previewUrl: string | undefined;
+
+const audience = $<HTMLSelectElement>('#moment-audience');
+const circleField = $('#moment-circle-field');
+const circleSelect = $<HTMLSelectElement>('#moment-circle-field select');
+
+// FormData melewati kolom yang disabled. Kosongkan pilihan lama saat audiens berubah.
+function updateCircleField() {
+  if (!circleField || !circleSelect) return;
+  const chooseCircle = audience?.value === 'circle';
+  circleField.hidden = !chooseCircle;
+  circleSelect.disabled = !chooseCircle;
+  circleSelect.required = chooseCircle;
+  if (!chooseCircle) circleSelect.value = '';
+}
+
+audience?.addEventListener('change', updateCircleField);
+window.addEventListener('pageshow', updateCircleField);
+updateCircleField();
+
 // Buat pratinjau dari file yang dipilih. Form di dialogs.blade.php yang mengunggahnya.
 photo?.addEventListener('change', () => {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -31,6 +50,7 @@ onActions({
       location.href = '/login';
       return;
     }
+    updateCircleField();
     openDialog('create-moment');
   },
   // Isikan ID momen tersembunyi sebelum laporan dikirim.

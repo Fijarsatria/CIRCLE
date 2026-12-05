@@ -1050,6 +1050,9 @@ small,
   grid-template-columns: 1fr;
   gap: 0;
 }
+#moment-circle-field[hidden] {
+  display: none;
+}
 label {
   display: block;
   font-size: 12px;

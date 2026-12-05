@@ -17,8 +17,8 @@
       momenmu
       <textarea name="caption" rows="3" maxlength="500" placeholder="Apa yang membuat hari ini berkesan?" required></textarea>
     </label>
-    <div class="form-columns">
-      <label>Siapa yang boleh melihat?<select name="audience">
+    <div>
+      <label>Siapa yang boleh melihat?<select name="audience" id="moment-audience">
           <option value="friends">Teman</option>
           <option value="circle">Circle pilihan</option>
           <option value="self">Hanya saya</option>
@@ -27,7 +27,8 @@
           @endif
         </select>
       </label>
-      <label>Circle<select name="circle_id" data-circle-select>
+      {{-- moments.ts menampilkan dan mewajibkan kolom ini hanya saat audiens Circle dipilih. --}}
+      <label id="moment-circle-field" hidden>Circle<select name="circle_id" data-circle-select disabled>
           <option value="">Pilih untuk audiens circle</option>
           @foreach ($circles->where('state', 'accepted') as $circle)
             <option value="{{ $circle->id }}">{{ $circle->name }}</option>

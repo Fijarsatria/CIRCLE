@@ -57,4 +57,8 @@
   {{-- map.ts membaca JSON ini sebagai pin momen. Visibility sudah menyaring datanya. --}}
   {{-- Opsi JSON_HEX melindungi tag script saat isi momen memuat karakter HTML. --}}
   <script id="map-moments" type="application/json">{!! json_encode($moments, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+  @isset($savedPlace)
+    {{-- Koordinat tempat privat dikirim setelah PageController memeriksa pemiliknya. --}}
+    <script id="map-saved-place" type="application/json">{!! json_encode($savedPlace, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+  @endisset
 @endsection

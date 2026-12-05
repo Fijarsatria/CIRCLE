@@ -6,6 +6,9 @@
     <i data-lucide="chevron-down" aria-hidden="true"></i>
   </summary>
   <div class="account-dropdown">
+    @if (auth()->user()->role === 'admin')
+      <a href="/admin"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Panel Admin</a>
+    @endif
     <a href="/profile"><i data-lucide="user-round" aria-hidden="true"></i>Profil</a>
     <a href="/friends"><i data-lucide="user-round-plus" aria-hidden="true"></i>Temukan teman</a>
     <a href="/places"><i data-lucide="bookmark" aria-hidden="true"></i>Tempat tersimpan</a>

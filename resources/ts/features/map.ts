@@ -22,11 +22,18 @@ type PositionRow = {
   observed_at: string;
   expires_at: string;
 };
+type SavedPlace = {
+  name: string;
+  note: string;
+  latitude: number | string;
+  longitude: number | string;
+};
 
 /* Peta hanya menerima data yang sudah disaring server. Marker momen dan orang berbeda bentuk. */
 let map: L.Map | undefined;
 let momentLayer: L.LayerGroup | undefined;
 let personLayer: L.LayerGroup | undefined;
+let savedPlaceMarker: L.Marker | undefined;
 let filter = 'moments';
 let previousPositions = new Map<number, L.Marker>();
 let focusPositions = true;
@@ -35,6 +42,31 @@ let locationRequest = 0;
 const center: L.LatLngTuple = [-6.9732, 107.6325];
 // Blade menulis data awal ke #map-moments. JSON.parse mengubahnya menjadi array.
 const moments: Moment[] = JSON.parse($('#map-moments')?.textContent || '[]');
+
+// Buka pin tempat privat dari /map?place=ID tanpa meninggalkan aplikasi.
+function showSavedPlace(targetMap: L.Map, place: SavedPlace) {
+  const point = L.latLng(Number(place.latitude), Number(place.longitude));
+  const popup = document.createElement('div');
+  popup.className = 'map-popup';
+  const name = document.createElement('strong');
+  name.textContent = place.name;
+  const note = document.createElement('p');
+  note.textContent = place.note;
+  popup.append(name, note);
+  savedPlaceMarker = L.marker(point, {
+    title: place.name,
+    icon: L.divIcon({
+      className: 'map-avatar',
+      html: '<span aria-hidden="true">★</span>',
+      iconSize: [42, 42],
+    }),
+  })
+    .addTo(targetMap)
+    .bindPopup(popup);
+  targetMap.setView(point, 17);
+  savedPlaceMarker.openPopup();
+}
+
 // Buat pin untuk momen yang punya koordinat. Foto dimuat melalui MomentController::media.
 function drawMoments(rows: Moment[]) {
   if (!map || !momentLayer) return;
@@ -65,7 +97,7 @@ if (mapElement) {
     center,
     zoom: 16,
     zoomControl: false,
-    scrollWheelZoom: false,
+    scrollWheelZoom: true,
   });
   // Pisahkan pin momen dari pin GPS agar filter dapat mengganti lapisan secara utuh.
   momentLayer = L.layerGroup().addTo(map);
@@ -102,6 +134,8 @@ if (mapElement) {
   const m = moments.find((x) => x.id === momentId);
   if (m && m.latitude !== null && m.longitude !== null)
     map.setView([Number(m.latitude), Number(m.longitude)], 17);
+  const placeData = $('#map-saved-place')?.textContent;
+  if (placeData) showSavedPlace(map, JSON.parse(placeData) as SavedPlace);
 }
 // Ambil titik GPS dari LocationController::locations untuk lapisan Lokasi circle.
 async function refreshLocations() {
@@ -109,7 +143,8 @@ async function refreshLocations() {
     !map?.getContainer().isConnected ||
     !personLayer ||
     !userId ||
-    document.hidden
+    document.hidden ||
+    filter !== 'locations'
   )
     return;
   const request = ++locationRequest;
@@ -151,9 +186,12 @@ async function refreshLocations() {
       if (!markers.has(id)) personLayer.removeLayer(marker);
     }
     previousPositions = markers;
-    $('#map-layer-status')!.textContent = rows.length
+    const hasCircle = $('#share-form option:not([value=""])');
+    $('#map-layer-status')!.textContent = markers.size
       ? `${markers.size} anggota sedang berbagi`
-      : 'Belum ada lokasi anggota yang aktif.';
+      : hasCircle
+        ? 'Belum ada posisi terbaru. Anggota perlu mengaktifkan Bagikan lokasi.'
+        : 'Gabung circle untuk melihat lokasi yang dibagikan anggota.';
     if (focusPositions && markers.size) {
       focusPositions = false;
       map.fitBounds(L.featureGroup([...markers.values()]).getBounds(), {
@@ -162,7 +200,12 @@ async function refreshLocations() {
       });
     }
   } catch {
-    if (request !== locationRequest || !map.getContainer().isConnected) return;
+    if (
+      request !== locationRequest ||
+      !map.getContainer().isConnected ||
+      filter !== 'locations'
+    )
+      return;
     previousPositions.clear();
     personLayer.clearLayers();
     $('#map-layer-status')!.textContent = 'Lokasi anggota belum dapat dimuat.';
@@ -179,6 +222,7 @@ for (const btn of $$<HTMLButtonElement>('[data-map-filter]'))
     if (!map) return;
     if (filter === 'locations') {
       focusPositions = true;
+      $('#map-layer-status')!.textContent = 'Memeriksa lokasi yang dibagikan…';
       momentLayer?.remove();
       personLayer?.addTo(map);
       await refreshLocations();
@@ -207,7 +251,10 @@ onActions({
       personLayer && L.featureGroup(personLayer.getLayers()).getBounds();
     if (filter === 'locations' && bounds?.isValid())
       map?.fitBounds(bounds, { maxZoom: 16, padding: [40, 48] });
-    else
+    else if (savedPlaceMarker) {
+      map?.setView(savedPlaceMarker.getLatLng(), 17);
+      savedPlaceMarker.openPopup();
+    } else
       map?.setView(center, 16, {
         animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
       });

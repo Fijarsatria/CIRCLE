@@ -35,7 +35,7 @@ function renderSharing() {
     ? '<i data-lucide="pause" aria-hidden="true"></i>Hentikan berbagi'
     : '<i data-lucide="navigation" aria-hidden="true"></i>Bagikan lokasi';
   status.textContent = liveToken
-    ? 'Berbagi lokasi aktif'
+    ? 'Menunggu posisi perangkat'
     : 'Lokasi kamu privat';
   iconify();
 }
@@ -128,12 +128,16 @@ $<HTMLFormElement>('#share-form')?.addEventListener('submit', async (event) => {
   if (form.getAttribute('aria-busy') === 'true') return;
   busy(form, true);
   try {
+    if (!window.isSecureContext || !navigator.geolocation)
+      throw new Error(
+        'Buka CIRCLE melalui HTTPS atau localhost untuk berbagi lokasi.',
+      );
     let position: GeolocationPosition;
     try {
       position = await readPosition();
     } catch {
       throw new Error(
-        'Lokasi belum tersedia. Periksa izin lokasi perangkat dan coba lagi.',
+        'Posisi belum ditemukan. Pastikan izin lokasi browser dan perangkat sudah aktif, lalu coba lagi.',
       );
     }
     const circleId = Number(new FormData(form).get('circle_id'));

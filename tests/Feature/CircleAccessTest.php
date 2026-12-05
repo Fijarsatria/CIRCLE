@@ -34,9 +34,51 @@ class CircleAccessTest extends TestCase
         $this->assertDatabaseHas('places', ['name' => 'Meeting point', 'note' => '']);
     }
 
+    public function test_only_the_owner_can_open_a_saved_place_on_the_map(): void
+    {
+        $owner = $this->user();
+        $this->actingAs($owner)->postJson('/api/places', [
+            'name' => 'Titik temu privat', 'latitude' => -6.97, 'longitude' => 107.63,
+        ])->assertOk();
+        $place = DB::table('places')->where('user_id', $owner->id)->value('id');
+
+        $this->get('/map?place='.$place)->assertOk()
+            ->assertViewHas('savedPlace', fn ($pin) => $pin->name === 'Titik temu privat')
+            ->assertSee('map-saved-place');
+        $this->actingAs($this->user())->get('/map?place='.$place)->assertNotFound();
+    }
+
+    public function test_a_moment_only_uses_a_circle_for_the_circle_audience(): void
+    {
+        Storage::fake('local');
+        $owner = $this->user(['visibility' => 'public']);
+        $circle = $this->circle($owner);
+        $otherCircle = $this->circle($this->user());
+        $this->actingAs($owner);
+        $moment = ['caption' => 'Momen uji audiens', 'photo' => $this->fakeMomentPhoto()];
+
+        $this->postJson('/api/moments', [...$moment, 'audience' => 'public', 'circle_id' => 'old-value'])
+            ->assertOk();
+        $this->assertDatabaseHas('moments', ['caption' => $moment['caption'], 'audience' => 'public', 'circle_id' => null]);
+        $this->postJson('/api/moments', [...$moment, 'audience' => 'circle'])
+            ->assertUnprocessable()->assertJsonValidationErrors('circle_id');
+        $this->postJson('/api/moments', [...$moment, 'audience' => 'circle', 'circle_id' => $otherCircle])
+            ->assertForbidden();
+        $this->postJson('/api/moments', [...$moment, 'audience' => 'circle', 'circle_id' => $circle])
+            ->assertOk();
+        $this->assertDatabaseHas('moments', ['caption' => $moment['caption'], 'audience' => 'circle', 'circle_id' => $circle]);
+    }
+
     private function user(array $extra = []): User
     {
         return User::factory()->create($extra);
+    }
+
+    private function fakeMomentPhoto(): UploadedFile
+    {
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7xkAAAAASUVORK5CYII=');
+
+        return UploadedFile::fake()->createWithContent('moment.png', $png);
     }
 
     private function circle(User $owner, User ...$members): int
@@ -200,8 +242,7 @@ class CircleAccessTest extends TestCase
     {
         Storage::fake('local');
         $u = $this->user();
-        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7xkAAAAASUVORK5CYII=');
-        $file = UploadedFile::fake()->createWithContent('moment.png', $png);
+        $file = $this->fakeMomentPhoto();
         $this->actingAs($u)->postJson('/api/moments', ['caption' => 'A real upload test', 'audience' => 'self', 'photo' => $file])->assertOk();
         $m = DB::table('moments')->first();
         Storage::disk('local')->assertExists($m->image_path);
@@ -225,6 +266,41 @@ class CircleAccessTest extends TestCase
         $this->actingAs($a)->post('/admin/reports/'.$id, ['action' => 'hide', 'reason' => 'Confirmed unsuitable content'])->assertRedirect();
         $this->assertDatabaseHas('moments', ['id' => $m, 'status' => 'hidden']);
         $this->assertDatabaseHas('audit_logs', ['actor_id' => $a->id, 'action' => 'report.hide', 'target_id' => $id]);
+    }
+
+    public function test_admin_can_edit_and_remove_user_access_without_deleting_the_record(): void
+    {
+        $admin = $this->user(['role' => 'admin']);
+        $person = $this->user();
+        $route = '/admin/users/'.$person->id;
+        $changes = ['name' => 'Profil diperbarui', 'bio' => 'Bio baru', 'reason' => 'Koreksi data profil'];
+        $this->actingAs($person)->patchJson($route, $changes)->assertForbidden();
+        $this->actingAs($admin)->patch($route, $changes)->assertRedirect('/admin#users');
+        $this->assertDatabaseHas('users', ['id' => $person->id, 'name' => $changes['name'], 'bio' => $changes['bio']]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'user.edit', 'target_id' => $person->id]);
+        $this->post($route, ['status' => 'deleted', 'reason' => 'Hapus akses akun uji'])
+            ->assertRedirect('/admin#users');
+        $this->assertDatabaseHas('users', ['id' => $person->id, 'status' => 'deleted']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'user.deleted', 'target_id' => $person->id]);
+        $this->actingAs($person->fresh())->get('/map')->assertForbidden();
+    }
+
+    public function test_admin_can_hide_public_moments_directly_and_private_moments_remain_scoped(): void
+    {
+        $admin = $this->user(['role' => 'admin']);
+        $author = $this->user(['visibility' => 'public']);
+        $public = $this->moment($author, 'public');
+        $private = $this->moment($author, 'self');
+        $data = ['reason' => 'Alasan tindakan admin'];
+        $this->actingAs($author)->postJson('/admin/moments/'.$public.'/hide', $data)->assertForbidden();
+        $this->actingAs($admin)->get('/admin')->assertOk()
+            ->assertSee('data-admin-moment="'.$public.'"', false)
+            ->assertDontSee('data-admin-moment="'.$private.'"', false);
+        $this->post('/admin/moments/'.$private.'/hide', $data)->assertNotFound();
+        $this->post('/admin/moments/'.$public.'/hide', $data)->assertRedirect('/admin#public-moments');
+        $this->assertDatabaseHas('moments', ['id' => $public, 'status' => 'hidden']);
+        $this->assertDatabaseHas('moments', ['id' => $private, 'status' => 'published']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moment.hide', 'target_id' => $public]);
     }
 
     public function test_logout_revokes_all_location_sessions(): void
