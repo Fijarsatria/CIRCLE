@@ -2990,3 +2990,223 @@ h3 {
     animation: none;
   }
 }
+
+/* Tema CIRCLE. Bentuk kapsul untuk aksi, lingkaran untuk ikon, dan sudut lembut untuk konten. */
+:root {
+  --circle-radius: 28px;
+  --circle-icon: #ede7ff;
+  --circle-icon-ink: #5038ad;
+  --circle-canvas: #f4f1fb;
+  --circle-card-shadow: 0 12px 34px #33285f10, 0 2px 6px #33285f09;
+  --circle-action: linear-gradient(145deg, #694bd5, #5137be);
+  --circle-nav: #ece6ff;
+}
+
+:root[data-theme='dark'] {
+  --circle-icon: #392f59;
+  --circle-icon-ink: #e2d5ff;
+  --circle-canvas: #181724;
+  --circle-card-shadow: 0 12px 34px #0706105c, 0 2px 6px #07061038;
+  --circle-action: linear-gradient(145deg, #704ed8, #5136b5);
+  --circle-nav: #403363;
+}
+
+body {
+  background:
+    radial-gradient(
+      ellipse at 88% -10%,
+      var(--circle-icon) 0%,
+      transparent 52%
+    ),
+    var(--circle-canvas);
+}
+
+:root[data-theme='dark'] body {
+  background:
+    radial-gradient(ellipse at 85% -10%, #33264d 0%, transparent 54%),
+    var(--circle-canvas);
+}
+
+:is(.app-header, .admin-header) {
+  border-bottom: 1px solid var(--glass-rim);
+  box-shadow: var(--circle-card-shadow);
+}
+
+:is(
+  .btn-primary,
+  .btn-light,
+  .btn-danger,
+  .chip,
+  .badge-soft,
+  .count,
+  .nav-link
+) {
+  border-radius: 999px;
+}
+
+.btn-primary {
+  background: var(--circle-action);
+  box-shadow: 0 5px 14px #5029b72e;
+}
+
+.btn-primary:hover {
+  background: var(--circle-action);
+  box-shadow: 0 8px 20px #5029b748;
+}
+
+:is(.icon-btn, .map-marker, .map-avatar, .avatar, .brand img) {
+  border-radius: 50%;
+}
+
+.theme-control {
+  aspect-ratio: 1;
+}
+
+/* SVG memakai lingkaran berwarna sebagai wadah tanpa mengubah label atau area klik. */
+:is(.sidebar, .admin-sidebar) .nav-link > svg,
+.bottom-nav a > svg,
+.map-main .map-title > svg,
+.stat-card > svg,
+.circle-art > svg {
+  box-sizing: border-box;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--circle-icon);
+  color: var(--circle-icon-ink);
+}
+
+:is(.sidebar, .admin-sidebar) .nav-link {
+  padding: 6px 10px;
+  gap: 9px;
+}
+
+:is(.sidebar, .admin-sidebar) .nav-link.selected,
+.bottom-nav a.selected {
+  background: var(--circle-nav);
+}
+
+:root[data-theme='dark'] :is(.sidebar, .admin-sidebar) .nav-link:hover {
+  background-color: var(--circle-nav);
+  color: var(--ink);
+}
+
+:is(.sidebar, .admin-sidebar) .nav-link.selected > svg,
+.bottom-nav a.selected > svg {
+  background: var(--circle-action);
+  color: #fff;
+}
+
+.bottom-nav {
+  border-radius: 999px;
+  box-shadow: var(--circle-card-shadow);
+}
+
+.bottom-nav a {
+  border-radius: 999px;
+}
+
+.bottom-nav a > svg {
+  width: 30px;
+  height: 30px;
+  padding: 7px;
+}
+
+:is(
+  .circle-card,
+  .moment-card,
+  .panel,
+  .chat-list,
+  .chat-window,
+  .stat-card,
+  .admin-panel,
+  .auth-form .auth-card,
+  .sheet
+) {
+  border-radius: var(--circle-radius);
+  box-shadow: var(--circle-card-shadow);
+}
+
+:is(
+  .circle-art,
+  .empty-state,
+  .people-card,
+  .search-form,
+  .upload-zone,
+  .inline-note
+) {
+  border-radius: 20px;
+}
+
+.moment-image {
+  border-radius: var(--circle-radius) var(--circle-radius) 0 0;
+}
+
+:is(.map-main .map-card, .map-main .map-bottom, .map-main .map-title) {
+  border-radius: var(--circle-radius);
+}
+
+.map-main .map-card {
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--circle-card-shadow);
+}
+
+.map-card .leaflet-control-zoom.leaflet-bar {
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .app-shell.sidebar-collapsed {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+
+  .sidebar-collapsed > .sidebar {
+    visibility: hidden;
+    overflow: hidden;
+  }
+
+  :is(.app-header, .admin-header) {
+    margin: 12px 16px 0;
+    border: 1px solid var(--glass-rim);
+    border-radius: 999px;
+  }
+
+  .app-shell-map .map-main {
+    padding: 12px 16px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(
+    .btn-primary,
+    .btn-light,
+    .btn-danger,
+    .icon-btn,
+    .nav-link,
+    .bottom-nav a,
+    .chip
+  ) {
+    transition:
+      background-color 180ms ease,
+      color 180ms ease,
+      box-shadow 240ms var(--glide),
+      translate 240ms var(--glide),
+      scale 180ms var(--glide);
+  }
+
+  @media (hover: hover) {
+    :is(.btn-primary, .btn-light, .icon-btn):not(:disabled):hover {
+      translate: 0 -2px;
+    }
+  }
+
+  :is(.btn-primary, .btn-light, .btn-danger, .icon-btn, .bottom-nav a):not(
+      :disabled
+    ):active {
+    translate: 0 0;
+    scale: 0.97;
+  }
+}

@@ -36,6 +36,13 @@
         </select>
       </label>
     </div>
+    <div class="button-row">
+      <button type="button" class="btn-light" id="moment-use-location">
+        <i data-lucide="locate-fixed" aria-hidden="true"></i>Gunakan lokasi saya
+      </button>
+      <button type="button" class="text-link" id="moment-clear-location">Hapus lokasi</button>
+    </div>
+    <p class="muted small-text" id="moment-location-status" role="status">Lokasi opsional dan hanya disimpan untuk momen ini.</p>
     <details>
       <summary>Tambahkan lokasi posting secara manual</summary>
       <p class="muted small-text">Opsional. Lokasi ini tetap pada momen dan tidak mengikuti perangkatmu.</p>

@@ -43,7 +43,7 @@ function renderSharing() {
 }
 
 // Minta posisi perangkat melalui API browser. Browser menampilkan dialog izin jika diperlukan.
-function readPosition(): Promise<GeolocationPosition> {
+export function readPosition(): Promise<GeolocationPosition> {
   if (!window.isSecureContext || !navigator.geolocation) {
     return Promise.reject(
       new Error('Lokasi perangkat memerlukan HTTPS atau localhost.'),

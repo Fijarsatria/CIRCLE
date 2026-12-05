@@ -16,9 +16,9 @@
     </div>
     <p>{{ $moment->caption }}</p>
     {{-- Parameter moment mengarahkan map.ts untuk fokus ke pin momen ini. --}}
-    @if ($moment->place_name)
+    @if ($moment->place_name || ($moment->latitude !== null && $moment->longitude !== null))
       <a class="place-link" href="{{ auth()->check() ? '/map' : '/discover' }}?moment={{ $moment->id }}"><i
-          data-lucide="map-pin"></i>{{ $moment->place_name }}<i data-lucide="arrow-up-right"></i></a>
+          data-lucide="map-pin"></i>{{ $moment->place_name ?: 'Lihat lokasi di peta' }}<i data-lucide="arrow-up-right"></i></a>
     @endif
   </div>
 </article>

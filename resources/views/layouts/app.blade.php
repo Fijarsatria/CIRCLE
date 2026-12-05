@@ -25,7 +25,7 @@
 @section('body')
   {{-- PIC Abdul (FR11): satu navigasi untuk desktop dan dock untuk layar kecil. --}}
   <div class="app-shell{{ $isMap ? ' app-shell-map' : '' }}">
-    <aside class="sidebar">
+    <aside class="sidebar" id="circle-sidebar">
       <x-logo />
       <nav aria-label="Navigasi utama">
         @foreach ($nav as [$key, $icon, $label])
@@ -49,7 +49,13 @@
     <div class="workspace">
       <header class="app-header">
         <div class="mobile-brand"><x-logo /></div>
-        <div class="desktop-breadcrumb"><strong>{{ $title }}</strong></div>
+        <div class="desktop-breadcrumb">
+          <button class="icon-btn" type="button" id="sidebar-toggle" aria-controls="circle-sidebar"
+            aria-expanded="true" aria-label="Tutup sidebar" title="Tutup sidebar">
+            <i data-lucide="panel-left" aria-hidden="true"></i>
+          </button>
+          <strong>{{ $title }}</strong>
+        </div>
         <div class="header-actions">
           @auth
             <button class="btn-primary small-btn create-moment-button" type="button" data-action="open-create">
