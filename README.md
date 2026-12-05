@@ -1,3 +1,5 @@
+> **[Buka CIRCLE versi Laravel terbaru](https://github.com/Fijarsatria/CIRCLE/tree/laravel).** Versi tugas besar menggunakan Laravel 12, MySQL XAMPP, dan `php artisan serve`. Dokumentasi di bawah ini untuk versi awal PHP sederhana.
+
 <p align="center">
   <img src="assets/circle-banner.svg" alt="CIRCLE — Saling jaga, tetap terhubung" width="100%">
 </p>
