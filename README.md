@@ -19,6 +19,8 @@
 
 CIRCLE memungkinkan pengguna membuat grup privat, mengundang teman, dan berbagi posisi ke circle pilihan selama tab aplikasi aktif. Peta membedakan **pin tempat suatu momen diposting** dan **posisi anggota yang sedang berbagi**. Pengunjung dapat melihat momen publik, sedangkan admin meninjau laporan dan mencatat tindakan moderasi.
 
+**Versi tugas besar ini menggunakan Laravel 12 dan MySQL XAMPP.** Kode terbaru berada di branch [`laravel`](https://github.com/Fijarsatria/CIRCLE/tree/laravel).
+
 ## Pratinjau
 
 <p align="center">
@@ -108,8 +110,8 @@ Email dan kata sandi demo tersedia di [DatabaseSeeder.php](database/seeders/Data
 | Momen, feed, dan foto | `/moments` | [MomentController](app/Http/Controllers/MomentController.php) | `moments` |
 | Pertemanan dan blokir | `/friends` | [FriendController](app/Http/Controllers/FriendController.php) | `friendships`, `blocks` |
 | Chat pribadi | `/chat` | [ChatController](app/Http/Controllers/ChatController.php) | `messages` |
-| Tempat favorit dan titik temu | `/places` | [PlaceController](app/Http/Controllers/PlaceController.php) | `places` |
-| Laporan, moderasi, dan audit | `/admin` | [AdminController](app/Http/Controllers/AdminController.php) | `reports`, `audit_logs` |
+| Tempat favorit dan titik temu di peta | `/places`, `/map?place=ID` | [PlaceController](app/Http/Controllers/PlaceController.php), [PageController](app/Http/Controllers/PageController.php) | `places` |
+| Kelola pengguna, moderasi momen, dan audit | `/admin` | [AdminController](app/Http/Controllers/AdminController.php) | `users`, `moments`, `reports`, `audit_logs` |
 
 ## Alur sistem
 
@@ -162,4 +164,4 @@ npm run build
 
 Tes otomatis memakai SQLite dalam memori agar data MySQL lokal tetap terpisah dari data tes.
 
-[PRD dan pembagian PIC](docs/PRD_CIRCLE.md) · [Arsitektur dan skenario presentasi](docs/ARSITEKTUR.md) · [Status implementasi dan hasil pengujian](docs/STATUS_IMPLEMENTASI.md)
+[PRD dan pembagian PIC](docs/PRD_CIRCLE.md) · [Arsitektur dan skenario presentasi](docs/ARSITEKTUR.md)
