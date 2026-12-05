@@ -1,4 +1,5 @@
-{{-- PIC Fijar (FR04): bagian ini juga dipakai saat daftar diperbarui lewat fetch. --}}
+{{-- PIC Fijar (FR04). PageController mengirim status keanggotaan akun saat ini dalam $circles. --}}
+{{-- Partial ini juga dikirim ulang setelah perubahan anggota untuk memperbarui layar tanpa reload. --}}
 <div id="circle-list" class="circle-grid">
   @forelse($circles as $circle)
     <article class="circle-card">
@@ -10,6 +11,7 @@
       <p class="privacy-line"><i data-lucide="shield-check"></i>Bergabung tidak membagikan
         lokasi.</p>
       @if ($circle->state === 'invited')
+        {{-- circles.ts menerjemahkan data-accept ke boolean untuk CircleController::respond(). --}}
         <div class="button-row">
           <button class="btn-primary" data-action="respond-circle" data-id="{{ $circle->id }}" data-accept="1">Terima
             undangan</button>
@@ -22,6 +24,7 @@
             data-name="{{ $circle->name }}">Lihat
             anggota</button>
           @if ($circle->owner_id === auth()->id())
+            {{-- Tombol mengikuti peran pada Circle ini. Pemeriksaan pemilik juga dilakukan di server. --}}
             <button class="btn-primary" data-action="invite" data-id="{{ $circle->id }}">Undang teman</button>
           @else<button class="danger-link" data-action="leave" data-id="{{ $circle->id }}">Keluar</button>
           @endif
@@ -36,7 +39,8 @@
     </div>
   @endforelse
 </div>
-{{-- circles.ts menyalin opsi ini ke dropdown berbagi lokasi dan audiens momen. --}}
+{{-- Dropdown berbagi lokasi dan audiens momen menerima Circle berstatus accepted. --}}
+{{-- circles.ts menyalin opsi ini setelah pengguna menerima undangan atau keluar dari Circle. --}}
 <template id="circle-choices">
   @foreach ($circles->where('state', 'accepted') as $circle)
     <option value="{{ $circle->id }}">{{ $circle->name }}</option>

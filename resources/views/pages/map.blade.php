@@ -15,7 +15,8 @@
         </div>
       </div>
       @auth
-        {{-- map.ts memakai nilai data-map-filter untuk mengganti lapisan pin. --}}
+        {{-- map.ts membaca data-map-filter dan memasang lapisan yang dipilih. --}}
+        {{-- Pin momen memakai koordinat posting. Lokasi Circle dimuat lewat GET /api/locations. --}}
         <div class="map-filters" role="group" aria-label="Lapisan peta">
           <button type="button" data-map-filter="moments" aria-pressed="true" class="chip active">
             Momen
@@ -41,7 +42,8 @@
             <small>Berbagi hanya ke circle pilihanmu.</small>
           </div>
         </div>
-        {{-- location.ts membuka dialog share-location atau menghentikan sesi yang aktif. --}}
+        {{-- ui.ts mengarahkan data-action="share" ke location.ts. --}}
+        {{-- location.ts membuka dialog persetujuan atau menghentikan sesi aktif. --}}
         <button type="button" class="btn-primary" id="share-button" data-action="share">
           <i data-lucide="navigation" aria-hidden="true"></i>Bagikan lokasi
         </button>
@@ -54,7 +56,8 @@
     </div>
   </section>
 
-  {{-- map.ts membaca JSON ini sebagai pin momen. Visibility sudah menyaring datanya. --}}
+  {{-- PageController mengirim $moments setelah Visibility menyaring akses pengguna. --}}
+  {{-- map.ts membaca isi elemen JSON dan membuat pin untuk momen yang punya koordinat. --}}
   {{-- Opsi JSON_HEX melindungi tag script saat isi momen memuat karakter HTML. --}}
   <script id="map-moments" type="application/json">{!! json_encode($moments, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
   @isset($savedPlace)

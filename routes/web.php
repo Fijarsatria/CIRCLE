@@ -47,14 +47,16 @@ Route::middleware('active')->group(function () {
         Route::delete('/api/moments/{moment}', [MomentController::class, 'deleteMoment']);
         Route::post('/api/reports', [MomentController::class, 'report'])->middleware('throttle:10,1');
 
-        // Circle (Fijar). {circle} menjadi ID circle di parameter controller.
+        // Circle (FR04, Fijar). {circle} adalah ID dari kartu yang dipilih.
+        // Rute memerlukan login. Controller memeriksa apakah akun berhak melakukan aksi pada ID itu.
         Route::get('/api/circles/{circle}', [CircleController::class, 'members']);
         Route::post('/api/circles', [CircleController::class, 'createCircle']);
         Route::post('/api/circles/{circle}/invite', [CircleController::class, 'invite']);
         Route::post('/api/circles/{circle}/respond', [CircleController::class, 'respond']);
         Route::post('/api/circles/{circle}/leave', [CircleController::class, 'leave']);
 
-        // Peta live (Fijar). map.ts membaca titik; location.ts mengelola izin dan kirim posisi.
+        // Peta live (FR05–FR07, Fijar). map.ts meminta posisi yang boleh dilihat oleh akun.
+        // location.ts memakai start, update, dan stop untuk mengirim posisi atas persetujuan pemilik.
         Route::get('/api/locations', [LocationController::class, 'locations']);
         Route::post('/api/location/start', [LocationController::class, 'startShare']);
         Route::post('/api/location/update', [LocationController::class, 'updateLocation'])->middleware('throttle:20,1');

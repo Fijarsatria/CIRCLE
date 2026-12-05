@@ -14,10 +14,12 @@ import {
   userId,
 } from '../ui';
 
-// PIC Fijar (FR04): perbarui daftar dan pilihan circle tanpa mengganti halaman.
+// PIC Fijar (FR04). Tombol pada circle-list.blade.php memberi ID lewat data-id.
+// ui.ts meneruskan klik ke handler di bawah berdasarkan nama data-action.
 type Member = { name: string; state: string };
 let inviteCircle = 0;
 
+// Nomor ini bertambah tiap refresh agar respons lama tidak menimpa daftar yang lebih baru.
 let refreshVersion = 0;
 // Ambil potongan Blade yang baru dan isi ulang kartu serta daftar opsi pada dialog.
 async function refreshCircleList() {
@@ -25,6 +27,7 @@ async function refreshCircleList() {
   if (!list) return;
   const version = ++refreshVersion;
   try {
+    // PageController::circles merender partial Blade. Ambil daftar kartu dan template opsi dari HTML itu.
     const response = await fetch('/circles?fragment=1', { cache: 'no-store' });
     const incoming = new DOMParser().parseFromString(
       await response.text(),
@@ -35,9 +38,11 @@ async function refreshCircleList() {
       incoming.querySelector<HTMLTemplateElement>('#circle-choices');
     if (!response.ok || !nextList || !choices) throw new Error();
     if (version !== refreshVersion) return;
+    // Ganti isi daftar di lokasi yang sama. Dialog berbagi dan momen berada di luar daftar.
     const restoreFocus = list.contains(document.activeElement);
     list.replaceChildren(...nextList.childNodes);
     for (const select of $$<HTMLSelectElement>('[data-circle-select]')) {
+      // Pertahankan placeholder dan pilihan lama jika pengguna masih menjadi anggota Circle itu.
       const value = select.value;
       select.replaceChildren(
         select.options[0].cloneNode(true),
@@ -49,6 +54,7 @@ async function refreshCircleList() {
     iconify();
     if (restoreFocus) $('[data-open="create-circle"]')?.focus();
   } catch {
+    // Aksi server sudah berhasil. Jika daftar gagal diperbarui, refresh halaman mengambil hasil terbaru.
     if (version === refreshVersion)
       toast(
         'Perubahan tersimpan. Muat ulang halaman untuk melihat daftar terbaru.',
@@ -56,6 +62,7 @@ async function refreshCircleList() {
   }
 }
 
+// http.ts mengirim event ini setelah form Buat Circle berhasil disimpan.
 document.addEventListener(
   'circle:memberships-changed',
   () => void refreshCircleList(),
@@ -81,6 +88,7 @@ if (userId && shell && originalMain && originalPath !== '/circles') {
     const onCircle = main !== originalMain;
     const displayed = $('#main', shell!);
     if (displayed === main) return;
+    // Simpan elemen utama yang lama agar tombol Kembali bisa memulihkannya beserta state tampilannya.
     displayed?.replaceWith(main);
     shell!.classList.toggle(
       'app-shell-map',
@@ -118,6 +126,7 @@ if (userId && shell && originalMain && originalPath !== '/circles') {
       if (location.pathname === '/circles' || pending) return;
       pending = true;
       try {
+        // Ambil halaman hasil render Laravel, lalu pasang hanya bagian main pada dokumen aktif.
         const response = await fetch(link.href, { cache: 'no-store' });
         const page = new DOMParser().parseFromString(
           await response.text(),
@@ -128,10 +137,12 @@ if (userId && shell && originalMain && originalPath !== '/circles') {
         );
         if (!response.ok || !content) throw new Error();
         originalScroll = window.scrollY;
+        // Tambahkan URL ke riwayat browser agar tombol Kembali mengarah ke halaman sebelumnya.
         history.pushState(null, '', link.href);
         circleMain = content;
         show(content);
       } catch {
+        // Navigasi biasa tetap tersedia bila server tidak mengembalikan potongan yang diharapkan.
         location.assign(link.href);
       } finally {
         pending = false;
@@ -161,6 +172,7 @@ onActions({
   },
   // Muat anggota circle dari server sebelum mengisi dialog anggota.
   async members(button, id) {
+    // Nama anggota berasal dari data pengguna, jadi escape sebelum memasukkannya ke HTML.
     const members = await api<Member[]>(`/api/circles/${id}`);
     $('#members-title')!.textContent = button.dataset.name || 'Anggota circle';
     $('#members-list')!.innerHTML = members
@@ -190,6 +202,7 @@ $<HTMLFormElement>('#invite-form')?.addEventListener('submit', async (e) => {
   const f = e.currentTarget as HTMLFormElement;
   busy(f, true);
   try {
+    // ID grup berasal dari tombol Undang. Email berasal dari input pada dialog.
     const r = await api(
       `/api/circles/${inviteCircle}/invite`,
       'POST',

@@ -11,7 +11,8 @@ import {
   userId,
 } from '../ui';
 
-// PIC Fijar (FR06): satu persetujuan untuk tab ini, termasuk ketika pindah halaman CIRCLE.
+// PIC Fijar (FR06). Token terakhir disimpan per akun dalam sessionStorage tab ini.
+// Koordinat dikirim ke Laravel setelah pengguna memilih Circle dan mengizinkan lokasi perangkat.
 const storageKey = `circle.live.${userId}`;
 let liveToken = userId ? sessionStorage.getItem(storageKey) : null;
 let updating = false;
@@ -29,6 +30,7 @@ function renderSharing() {
   const button = $<HTMLButtonElement>('#share-button');
   const status = $('#share-state');
   const menuStop = $<HTMLButtonElement>('[data-account-stop]');
+  // Menu akun bisa menghentikan sesi dari halaman lain. Tombol utama hanya ada di halaman peta.
   if (menuStop) menuStop.hidden = !liveToken;
   if (!button || !status) return;
   button.innerHTML = liveToken
@@ -48,6 +50,7 @@ function readPosition(): Promise<GeolocationPosition> {
     );
   }
   return new Promise((resolve, reject) => {
+    // maximumAge 0 meminta bacaan baru. timeout membatasi waktu tunggu satu kali pembacaan.
     navigator.geolocation.getCurrentPosition(resolve, reject, {
       enableHighAccuracy: true,
       maximumAge: 0,
@@ -58,6 +61,7 @@ function readPosition(): Promise<GeolocationPosition> {
 
 // POST token, latitude, longitude, dan akurasi ke LocationController::updateLocation.
 async function sendPosition(token: string, { coords }: GeolocationPosition) {
+  // Izin atau sesi bisa berubah selama browser mencari lokasi. Cek ulang sebelum mengirim.
   if (document.hidden || liveToken !== token) return;
   await api('/api/location/update', 'POST', {
     live_token: token,
@@ -71,6 +75,7 @@ async function sendPosition(token: string, { coords }: GeolocationPosition) {
       coords.accuracy <= 100
         ? 'Berbagi lokasi aktif'
         : 'Menunggu lokasi lebih akurat';
+  // Peta bisa langsung meminta data terbaru jika lapisan Lokasi Circle sedang terbuka.
   document.dispatchEvent(new Event('circle:location'));
 }
 
@@ -83,6 +88,8 @@ async function refreshPosition() {
     await sendPosition(token, await readPosition());
   } catch (error) {
     if (liveToken !== token) return;
+    // Respons sesi atau akses yang sudah tidak valid mengakhiri berbagi dari tab ini.
+    // Gangguan sementara meninggalkan token agar percobaan berikutnya dapat berjalan.
     if (
       error instanceof RequestError &&
       [401, 403, 409, 419].includes(error.status)
@@ -114,6 +121,7 @@ async function stopSharing() {
     await api('/api/location/stop', 'POST', { live_token: token });
     toast('Berbagi lokasi dihentikan.');
   } catch {
+    // Saat server belum mengonfirmasi penghentian, batas kesegaran tetap menyembunyikan pin.
     toast(
       'Perangkat berhenti mengirim. Posisi terakhir akan segera disembunyikan.',
     );
@@ -133,6 +141,7 @@ $<HTMLFormElement>('#share-form')?.addEventListener('submit', async (event) => {
         'Buka CIRCLE melalui HTTPS atau localhost untuk berbagi lokasi.',
       );
     let position: GeolocationPosition;
+    // Minta posisi lebih dulu. Server mencatat sesi aktif setelah perangkat memberi respons.
     try {
       position = await readPosition();
     } catch {
@@ -149,6 +158,7 @@ $<HTMLFormElement>('#share-form')?.addEventListener('submit', async (event) => {
         circle_id: circleId,
       },
     );
+    // Token dari start dipakai dalam request update dan stop. Kirim bacaan pertama langsung.
     setLiveToken(result.live_token);
     closeDialog(form.closest('dialog')!);
     document
@@ -182,6 +192,7 @@ document.addEventListener('circle:page-changed', renderSharing);
 if (userId) {
   void refreshPosition();
   window.setInterval(() => void refreshPosition(), 15000);
+  // Tombol Kembali dapat memulihkan dokumen dari cache browser. Baca ulang token yang tersimpan.
   window.addEventListener('pageshow', (event) => {
     if (!event.persisted) return;
     liveToken = sessionStorage.getItem(storageKey);

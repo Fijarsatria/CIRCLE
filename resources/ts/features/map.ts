@@ -2,7 +2,8 @@ import L from 'leaflet';
 import { api } from '../http';
 import { $, $$, escapeHtml, onActions, parseDate, userId } from '../ui';
 
-// PIC Fijar (FR05): gambar pin momen dan lokasi anggota pada lapisan terpisah.
+// PIC Fijar (FR05). Leaflet menampilkan tile OpenStreetMap sebagai dasar.
+// Data pin momen datang dari Blade, sedangkan posisi anggota diminta lewat API Laravel.
 // Bentuk data momen dari JSON pada map.blade.php.
 type Moment = {
   id: number;
@@ -14,6 +15,7 @@ type Moment = {
   longitude: number | null;
   place_name: string | null;
 };
+// Bentuk respons GET /api/locations dari LocationController::locations().
 type PositionRow = {
   user_id: number;
   name: string;
@@ -35,6 +37,7 @@ let momentLayer: L.LayerGroup | undefined;
 let personLayer: L.LayerGroup | undefined;
 let savedPlaceMarker: L.Marker | undefined;
 let filter = 'moments';
+// Indeks berdasarkan user_id agar pembaruan posisi dapat menggeser pin yang sudah ada.
 let previousPositions = new Map<number, L.Marker>();
 let focusPositions = true;
 let locationRequest = 0;
@@ -45,10 +48,12 @@ const moments: Moment[] = JSON.parse($('#map-moments')?.textContent || '[]');
 
 // Buka pin tempat privat dari /map?place=ID tanpa meninggalkan aplikasi.
 function showSavedPlace(targetMap: L.Map, place: SavedPlace) {
+  // PageController hanya mengirim tempat tersimpan yang dimiliki akun yang sedang login.
   const point = L.latLng(Number(place.latitude), Number(place.longitude));
   const popup = document.createElement('div');
   popup.className = 'map-popup';
   const name = document.createElement('strong');
+  // Gunakan textContent agar nama dan catatan dibaca sebagai teks di popup.
   name.textContent = place.name;
   const note = document.createElement('p');
   note.textContent = place.note;
@@ -72,10 +77,12 @@ function drawMoments(rows: Moment[]) {
   if (!map || !momentLayer) return;
   momentLayer.clearLayers();
   for (const m of rows) {
+    // Koordinat momen bersifat opsional. Momen tanpa koordinat masih dapat tampil di feed.
     if (m.latitude === null || m.longitude === null) continue;
     const popup = document.createElement('div');
     popup.className = 'map-popup';
     popup.innerHTML = `<strong>${escapeHtml(m.name)}</strong><p>${escapeHtml(m.caption)}</p><small>${escapeHtml(m.place_name)} · Lokasi posting</small><br><a href="/moments">Lihat momen →</a>`;
+    // Database dapat mengirim angka desimal sebagai string. Leaflet menerima angka dari Number().
     L.marker([Number(m.latitude), Number(m.longitude)], {
       icon: L.divIcon({
         className: 'map-marker',
@@ -93,13 +100,15 @@ function drawMoments(rows: Moment[]) {
 const mapElement = $('#social-map');
 const mapFeedback = $('#map-feedback');
 if (mapElement) {
+  // Di baris ini Leaflet mengubah div kosong dari Blade menjadi peta interaktif.
   map = L.map(mapElement, {
     center,
     zoom: 16,
     zoomControl: false,
     scrollWheelZoom: true,
   });
-  // Pisahkan pin momen dari pin GPS agar filter dapat mengganti lapisan secara utuh.
+  // Momen langsung ditambahkan ke peta sebagai tampilan awal. Lapisan posisi anggota
+  // baru dipasang saat pengguna memilih Lokasi Circle.
   momentLayer = L.layerGroup().addTo(map);
   personLayer = L.layerGroup();
   let tileErrors = 0;
@@ -139,6 +148,7 @@ if (mapElement) {
 }
 // Ambil titik GPS dari LocationController::locations untuk lapisan Lokasi circle.
 async function refreshLocations() {
+  // Jalankan polling hanya saat peta ada, pengguna login, dan lapisan Lokasi Circle terlihat.
   if (
     !map?.getContainer().isConnected ||
     !personLayer ||
@@ -150,6 +160,8 @@ async function refreshLocations() {
   const request = ++locationRequest;
   try {
     const rows = await api<PositionRow[]>('/api/locations');
+    // Pengguna bisa pindah halaman atau filter saat request berjalan. Nomor request
+    // dan kondisi layar memastikan respons lama tidak digambar pada tampilan yang baru.
     if (
       request !== locationRequest ||
       !map.getContainer().isConnected ||
@@ -157,7 +169,8 @@ async function refreshLocations() {
       filter !== 'locations'
     )
       return;
-    // Pakai ulang marker yang masih tampil. Hapus hanya orang yang sudah tidak berbagi.
+    // Pakai ulang marker yang masih tampil. Jika satu orang muncul dari beberapa Circle,
+    // tampilkan satu pin berdasarkan baris pertama yang diterima.
     const markers = new Map<number, L.Marker>();
     for (const row of rows) {
       if (markers.has(row.user_id)) continue;
@@ -182,6 +195,7 @@ async function refreshLocations() {
       markers.set(row.user_id, marker);
     }
 
+    // Respons server menentukan daftar saat ini. Posisi yang hilang dari respons dihapus dari peta.
     for (const [id, marker] of previousPositions) {
       if (!markers.has(id)) personLayer.removeLayer(marker);
     }
@@ -193,6 +207,7 @@ async function refreshLocations() {
         ? 'Belum ada posisi terbaru. Anggota perlu mengaktifkan Bagikan lokasi.'
         : 'Gabung circle untuk melihat lokasi yang dibagikan anggota.';
     if (focusPositions && markers.size) {
+      // Sesuaikan zoom saat posisi pertama muncul, lalu biarkan pengguna mengendalikan peta.
       focusPositions = false;
       map.fitBounds(L.featureGroup([...markers.values()]).getBounds(), {
         maxZoom: 16,
@@ -206,6 +221,7 @@ async function refreshLocations() {
       filter !== 'locations'
     )
       return;
+    // Jika data baru gagal dimuat, kosongkan posisi lama agar tidak terlihat masih aktif.
     previousPositions.clear();
     personLayer.clearLayers();
     $('#map-layer-status')!.textContent = 'Lokasi anggota belum dapat dimuat.';

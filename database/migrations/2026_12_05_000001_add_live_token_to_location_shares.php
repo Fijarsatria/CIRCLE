@@ -10,7 +10,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('location_shares', function (Blueprint $table) {
-            // PIC Fijar: hubungkan sesi live ke tab yang memperoleh persetujuan.
+            // PIC Fijar (FR06). Token dibuat oleh startShare() dan diperiksa pada kiriman live.
+            // Kolom nullable agar sesi berbatas durasi dan data lama tetap dapat dibaca.
             $table->uuid('live_token')->nullable();
         });
     }

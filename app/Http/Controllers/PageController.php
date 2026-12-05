@@ -32,6 +32,7 @@ class PageController extends Controller
             abort_unless($savedPlace, 404);
         }
 
+        // Key moments menjadi $moments di map.blade.php. Blade memasukkannya sebagai JSON.
         return view('pages.map', [
             ...$this->layoutData('map', $request),
             'moments' => $visibility->recentMoments($request->user()),
@@ -51,6 +52,8 @@ class PageController extends Controller
     // GET /circles. circles.ts meminta fragment=1 setelah perubahan keanggotaan.
     public function circles(Request $request)
     {
+        // Navigasi awal meminta seluruh halaman. Setelah aksi undangan atau keluar,
+        // circles.ts cukup mengganti daftar kartu dan pilihan Circle dari partial ini.
         $view = $request->boolean('fragment') ? 'partials.circle-list' : 'pages.circles';
 
         return view($view, $this->layoutData('circles', $request));
@@ -91,6 +94,8 @@ class PageController extends Controller
     private function layoutData(string $page, Request $request): array
     {
         $viewerId = $request->user()?->id;
+        // Ambil status keanggotaan bersama nama Circle. Halaman menampilkan undangan,
+        // sedangkan dropdown dialog mengambil bagian yang berstatus accepted.
         $circles = $viewerId
             ? DB::table('circles as c')
                 ->join('circle_members as cm', 'cm.circle_id', '=', 'c.id')
