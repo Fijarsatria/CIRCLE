@@ -1,12 +1,22 @@
 import { $, $$, openDialog } from '../ui';
 
 // PIC Azizah (FR16). Pakai dialog keputusan untuk laporan, akun, dan momen publik.
-function openModeration(path: string, title: string, status?: string) {
+function openModeration(
+  path: string,
+  title: string,
+  status?: string,
+  reportAction?: string,
+) {
   const form = $<HTMLFormElement>('#admin-action-form')!;
   form.reset();
   form.action = path;
   $('#admin-action-title')!.textContent = title;
-  $('#admin-decision')!.hidden = !path.startsWith('/admin/reports/');
+  const isReport = path.startsWith('/admin/reports/');
+  $('#admin-decision')!.hidden = !isReport;
+  for (const option of $$<HTMLOptionElement>('#admin-decision option')) {
+    option.hidden = option.disabled =
+      option.value !== 'dismiss' && option.value !== reportAction;
+  }
   const statusField = $<HTMLInputElement>('#admin-status')!;
   statusField.disabled = !status;
   statusField.value = status ?? '';
@@ -18,6 +28,8 @@ for (const b of $$('[data-admin-report]'))
     openModeration(
       '/admin/reports/' + b.dataset.adminReport,
       'Tinjau laporan #' + b.dataset.adminReport,
+      undefined,
+      b.dataset.reportAction,
     );
   });
 

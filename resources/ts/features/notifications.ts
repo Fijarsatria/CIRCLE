@@ -1,0 +1,197 @@
+import { api, RequestError } from '../http';
+import { iconify } from '../icons';
+import { $, $$, escapeHtml, onActions, parseDate, toast } from '../ui';
+
+type Notice = {
+  id: number;
+  type: string;
+  title: string;
+  message: string;
+  reason: string | null;
+  url: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+
+type InboxResponse = {
+  unread: number;
+  account_status: string;
+  items?: Notice[];
+  next_before?: number | null;
+};
+
+const dialog = $<HTMLDialogElement>('#notifications');
+const list = $('#inbox-list');
+const feedback = $('#inbox-feedback');
+const readAll = $<HTMLButtonElement>('[data-action="inbox-read-all"]');
+const more = $<HTMLButtonElement>('[data-action="inbox-more"]');
+const icons: Record<string, string> = {
+  account: 'shield-alert',
+  report: 'flag',
+  moderation: 'shield-check',
+  circle: 'users-round',
+  friend: 'user-round-plus',
+  block: 'ban',
+  comment: 'message-circle',
+};
+const formatter = new Intl.DateTimeFormat('id-ID', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+let unread: number | undefined;
+let latest = 0;
+let nextBefore: number | null = null;
+let request = 0;
+let pending = false;
+let writing = false;
+
+function updateCount(count: number) {
+  const label = count ? `${count} belum dibaca` : 'Semua sudah dibaca';
+  for (const badge of $$('[data-notification-count]')) {
+    badge.hidden = !count;
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.parentElement!.setAttribute(
+      'aria-label',
+      count ? `Notifikasi, ${label}` : 'Notifikasi',
+    );
+  }
+  const announcement = $('#notification-announcement');
+  if (announcement && unread !== count && (count || unread !== undefined))
+    announcement.textContent = `Notifikasi. ${label}.`;
+  $('#inbox-unread')!.textContent = label;
+  unread = count;
+  readAll!.disabled = !count || !latest || writing;
+}
+
+function drawNotice(item: Notice) {
+  const time = parseDate(item.created_at);
+  const url =
+    item.url?.startsWith('/') && !item.url.startsWith('//') ? item.url : null;
+  return `<article class="inbox-item${item.read_at ? '' : ' unread'}" data-notice-id="${item.id}">
+    <span class="inbox-icon"><i data-lucide="${icons[item.type] || 'bell'}" aria-hidden="true"></i></span>
+    <div>
+      <h3 tabindex="-1">${escapeHtml(item.title)}</h3>
+      <p>${escapeHtml(item.message)}</p>
+      ${item.reason ? `<p class="inbox-reason"><strong>Alasan</strong> ${escapeHtml(item.reason)}</p>` : ''}
+      <time datetime="${time.toISOString()}">${formatter.format(time)}</time>
+      ${
+        url || !item.read_at
+          ? `<div class="inbox-item-actions">
+        ${url ? `<a class="text-link" href="${escapeHtml(url)}">Buka <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>` : ''}
+        ${!item.read_at ? `<button type="button" class="text-link" data-action="inbox-read" data-id="${item.id}" aria-label="Tandai ${escapeHtml(item.title)} dibaca">Tandai dibaca</button>` : ''}
+      </div>`
+          : ''
+      }
+    </div>
+  </article>`;
+}
+
+async function refresh(inbox = false, before?: number) {
+  if (document.hidden || writing || (pending && !inbox)) return;
+  const current = ++request;
+  pending = true;
+  try {
+    const query = inbox ? (before ? `?before=${before}` : '') : '?summary=1';
+    const result = await api<InboxResponse>(`/api/notifications${query}`);
+    if (current !== request) return;
+    if (result.account_status !== document.body.dataset.accountStatus) {
+      location.assign(
+        result.account_status === 'active' ? '/map' : '/account-status',
+      );
+      return;
+    }
+    const changed = result.unread !== unread;
+    if (result.items && dialog?.open) {
+      if (before)
+        list!.insertAdjacentHTML(
+          'beforeend',
+          result.items.map(drawNotice).join(''),
+        );
+      else {
+        latest = result.items[0]?.id ?? 0;
+        list!.innerHTML = result.items.map(drawNotice).join('');
+      }
+      nextBefore = result.next_before ?? null;
+      more!.hidden = nextBefore === null;
+      feedback!.textContent = latest ? '' : 'Belum ada notifikasi.';
+      iconify();
+    }
+    updateCount(result.unread);
+    if (
+      changed &&
+      !inbox &&
+      dialog?.open &&
+      !document.activeElement?.closest('#inbox-list .inbox-item')
+    ) {
+      await refresh(true);
+    }
+  } catch (error) {
+    if (current !== request) return;
+    if (error instanceof RequestError && error.status === 401) {
+      location.replace('/login');
+      return;
+    }
+    if (inbox && dialog?.open) {
+      feedback!.textContent =
+        'Notifikasi belum dapat dimuat. Tutup dan buka kembali untuk mencoba lagi.';
+    }
+  } finally {
+    if (current === request) pending = false;
+  }
+}
+
+async function markRead(id?: number) {
+  if (writing || !latest) return;
+  writing = true;
+  request++;
+  pending = false;
+  readAll!.disabled = true;
+  try {
+    const result = await api<{ unread: number }>(
+      '/api/notifications/read',
+      'POST',
+      id ? { id } : { through: latest },
+    );
+    for (const item of $$('.inbox-item.unread', list!)) {
+      if (id && Number(item.dataset.noticeId) !== id) continue;
+      item.classList.remove('unread');
+      const button = $('[data-action="inbox-read"]', item);
+      if (button === document.activeElement)
+        $('h3', item)?.focus({ preventScroll: true });
+      button?.remove();
+    }
+    updateCount(result.unread);
+  } catch (error) {
+    toast((error as Error).message);
+  } finally {
+    writing = false;
+    readAll!.disabled = !unread;
+  }
+}
+
+if (dialog) {
+  dialog.addEventListener('circle:dialog-opened', () => {
+    feedback!.textContent = list!.hasChildNodes() ? '' : 'Memuat notifikasi…';
+    void refresh(true);
+  });
+  onActions({
+    'inbox-read-all': () => markRead(),
+    'inbox-read': (_button, id) => markRead(id),
+    async 'inbox-more'() {
+      if (!nextBefore || more!.disabled) return;
+      more!.disabled = true;
+      await refresh(true, nextBefore);
+      more!.disabled = false;
+    },
+  });
+  void refresh();
+  window.setInterval(() => void refresh(), 5000);
+  window.addEventListener('online', () => void refresh(dialog.open));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void refresh(dialog.open);
+  });
+  document.addEventListener(
+    'circle:notifications-changed',
+    () => void refresh(dialog.open),
+  );
+}

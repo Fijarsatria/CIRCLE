@@ -1,283 +1,268 @@
 import L from 'leaflet';
-import { api } from '../http';
-import { $, $$, escapeHtml, onActions, parseDate, userId } from '../ui';
+import { iconify } from '../icons';
+import { $, $$, escapeHtml, onActions, toast, userId } from '../ui';
+import { badgeMarkup, mountLivePeople, type CircleBadge } from './live-map';
+import { readPosition } from './location';
 
-// PIC Fijar (FR05). Leaflet menampilkan tile OpenStreetMap sebagai dasar.
-// Data pin momen datang dari Blade, sedangkan posisi anggota diminta lewat API Laravel.
-// Bentuk data momen dari JSON pada map.blade.php.
-type Moment = {
+type MapMoment = {
   id: number;
-  user_id: number;
   name: string;
   caption: string;
-  image_path: string;
-  latitude: number | null;
-  longitude: number | null;
+  media_type: 'image' | 'video';
+  is_public: boolean;
+  circle_badge: CircleBadge | null;
+  latitude: number | string;
+  longitude: number | string;
   place_name: string | null;
-};
-// Bentuk respons GET /api/locations dari LocationController::locations().
-type PositionRow = {
-  user_id: number;
-  name: string;
-  latitude: number;
-  longitude: number;
-  observed_at: string;
-  expires_at: string;
 };
 type SavedPlace = {
   name: string;
   note: string;
-  latitude: number | string;
-  longitude: number | string;
+  latitude: string;
+  longitude: string;
 };
 
-/* Peta hanya menerima data yang sudah disaring server. Marker momen dan orang berbeda bentuk. */
-let map: L.Map | undefined;
-let momentLayer: L.LayerGroup | undefined;
-let personLayer: L.LayerGroup | undefined;
-let savedPlaceMarker: L.Marker | undefined;
-let filter = 'moments';
-// Indeks berdasarkan user_id agar pembaruan posisi dapat menggeser pin yang sudah ada.
-let previousPositions = new Map<number, L.Marker>();
-let focusPositions = true;
-let locationRequest = 0;
-// Titik awal untuk membuka peta sebelum pengguna memilih sebuah lokasi.
-const center: L.LatLngTuple = [-6.9732, 107.6325];
-// Blade menulis data awal ke #map-moments. JSON.parse mengubahnya menjadi array.
-const moments: Moment[] = JSON.parse($('#map-moments')?.textContent || '[]');
+const element = $('#social-map');
+if (element) initializeMap(element);
 
-// Buka pin tempat privat dari /map?place=ID tanpa meninggalkan aplikasi.
-function showSavedPlace(targetMap: L.Map, place: SavedPlace) {
-  // PageController hanya mengirim tempat tersimpan yang dimiliki akun yang sedang login.
-  const point = L.latLng(Number(place.latitude), Number(place.longitude));
-  const popup = document.createElement('div');
-  popup.className = 'map-popup';
-  const name = document.createElement('strong');
-  // Gunakan textContent agar nama dan catatan dibaca sebagai teks di popup.
-  name.textContent = place.name;
-  const note = document.createElement('p');
-  note.textContent = place.note;
-  popup.append(name, note);
-  savedPlaceMarker = L.marker(point, {
-    title: place.name,
-    icon: L.divIcon({
-      className: 'map-avatar',
-      html: '<span aria-hidden="true">★</span>',
-      iconSize: [42, 42],
-    }),
-  })
-    .addTo(targetMap)
-    .bindPopup(popup);
-  targetMap.setView(point, 17);
-  savedPlaceMarker.openPopup();
-}
-
-// Buat pin untuk momen yang punya koordinat. Foto dimuat melalui MomentController::media.
-function drawMoments(rows: Moment[]) {
-  if (!map || !momentLayer) return;
-  momentLayer.clearLayers();
-  for (const m of rows) {
-    // Koordinat momen bersifat opsional. Momen tanpa koordinat masih dapat tampil di feed.
-    if (m.latitude === null || m.longitude === null) continue;
-    const popup = document.createElement('div');
-    popup.className = 'map-popup';
-    popup.innerHTML = `<strong>${escapeHtml(m.name)}</strong><p>${escapeHtml(m.caption)}</p><small>${escapeHtml(m.place_name)} · Lokasi posting</small><br><a href="/moments">Lihat momen →</a>`;
-    // Database dapat mengirim angka desimal sebagai string. Leaflet menerima angka dari Number().
-    L.marker([Number(m.latitude), Number(m.longitude)], {
-      icon: L.divIcon({
-        className: 'map-marker',
-        html: `<img alt="" src="/media/${m.id}">`,
-        iconSize: [45, 45],
-        iconAnchor: [22, 45],
-      }),
-      title: `Momen ${m.name}: ${m.place_name || 'lokasi posting'}`,
-    })
-      .bindPopup(popup)
-      .addTo(momentLayer);
-  }
-}
-// Modul ini ikut dimuat di semua halaman. Inisialisasi Leaflet hanya jika wadah peta ada.
-const mapElement = $('#social-map');
-const mapFeedback = $('#map-feedback');
-if (mapElement) {
-  // Di baris ini Leaflet mengubah div kosong dari Blade menjadi peta interaktif.
-  map = L.map(mapElement, {
+function initializeMap(element: HTMLElement) {
+  const center: L.LatLngTuple = [-6.9732, 107.6325];
+  const map = L.map(element, {
     center,
     zoom: 16,
     zoomControl: false,
+    minZoom: 3,
+    maxZoom: 19,
     scrollWheelZoom: true,
   });
-  // Momen langsung ditambahkan ke peta sebagai tampilan awal. Lapisan posisi anggota
-  // baru dipasang saat pengguna memilih Lokasi Circle.
-  momentLayer = L.layerGroup().addTo(map);
-  personLayer = L.layerGroup();
+  map.attributionControl.setPrefix(false);
+  const moments: MapMoment[] = JSON.parse(
+    $('#map-moments')?.textContent || '[]',
+  );
+  const momentLayer = L.layerGroup().addTo(map);
+  const markers = new Map<number, L.Marker>();
+  const modeButtons = $$<HTMLButtonElement>('[data-map-view]');
+  const storyButtons = $$<HTMLButtonElement>('[data-action="focus-moment"]');
+  const feedback = $('#map-feedback')!;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let savedMarker: L.Marker | undefined;
+  let localAccuracy: L.Circle | undefined;
+  let localPoint: L.CircleMarker | undefined;
+  let selectedMoment = 0;
+  let publicOnly = false;
+  let mapMoved = false;
   let tileErrors = 0;
-  L.control
-    .zoom({
-      position: 'bottomright',
-      zoomInTitle: 'Perbesar peta',
-      zoomOutTitle: 'Perkecil peta',
-    })
-    .addTo(map);
-  // OpenStreetMap mengirim gambar per petak. z adalah zoom, x dan y adalah indeks petak.
+
   const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     maxZoom: 19,
   });
   tiles.on('tileerror', () => {
-    if (++tileErrors > 3 && mapFeedback) mapFeedback.hidden = false;
+    if (++tileErrors >= 3) feedback.hidden = false;
   });
   tiles.on('tileload', () => {
     tileErrors = 0;
-    if (mapFeedback) mapFeedback.hidden = true;
+    feedback.hidden = true;
   });
   tiles.addTo(map);
-  // Hitung ulang ukuran Leaflet ketika layar berubah atau peta terpasang kembali.
-  new ResizeObserver(() => map?.invalidateSize({ pan: false })).observe(
-    mapElement,
-  );
-  drawMoments(moments);
-  // Tautan dari kartu momen membawa ?moment=ID untuk memfokuskan peta.
-  const momentId = Number(new URLSearchParams(location.search).get('moment'));
-  const m = moments.find((x) => x.id === momentId);
-  if (m && m.latitude !== null && m.longitude !== null)
-    map.setView([Number(m.latitude), Number(m.longitude)], 17);
-  const placeData = $('#map-saved-place')?.textContent;
-  if (placeData) showSavedPlace(map, JSON.parse(placeData) as SavedPlace);
-}
-// Ambil titik GPS dari LocationController::locations untuk lapisan Lokasi circle.
-async function refreshLocations() {
-  // Jalankan polling hanya saat peta ada, pengguna login, dan lapisan Lokasi Circle terlihat.
-  if (
-    !map?.getContainer().isConnected ||
-    !personLayer ||
-    !userId ||
-    document.hidden ||
-    filter !== 'locations'
-  )
-    return;
-  const request = ++locationRequest;
-  try {
-    const rows = await api<PositionRow[]>('/api/locations');
-    // Pengguna bisa pindah halaman atau filter saat request berjalan. Nomor request
-    // dan kondisi layar memastikan respons lama tidak digambar pada tampilan yang baru.
-    if (
-      request !== locationRequest ||
-      !map.getContainer().isConnected ||
-      document.hidden ||
-      filter !== 'locations'
-    )
-      return;
-    // Pakai ulang marker yang masih tampil. Jika satu orang muncul dari beberapa Circle,
-    // tampilkan satu pin berdasarkan baris pertama yang diterima.
-    const markers = new Map<number, L.Marker>();
-    for (const row of rows) {
-      if (markers.has(row.user_id)) continue;
-      const popup = document.createElement('div');
-      popup.className = 'map-popup';
-      popup.innerHTML = `<strong>${escapeHtml(row.name)}</strong><p>Diperbarui ${escapeHtml(parseDate(row.observed_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }))}</p>`;
-      const point = L.latLng(Number(row.latitude), Number(row.longitude));
-      const existing = previousPositions.get(row.user_id);
-      const marker =
-        existing ??
-        L.marker(point, {
-          icon: L.divIcon({
-            className: 'map-avatar',
-            html: escapeHtml(row.name.charAt(0)),
-            iconSize: [42, 42],
-          }),
-          title: `Lokasi ${row.name}, dibagikan dengan izin`,
-        })
-          .bindPopup(popup)
-          .addTo(personLayer);
-      if (existing) marker.setLatLng(point).setPopupContent(popup);
-      markers.set(row.user_id, marker);
-    }
-
-    // Respons server menentukan daftar saat ini. Posisi yang hilang dari respons dihapus dari peta.
-    for (const [id, marker] of previousPositions) {
-      if (!markers.has(id)) personLayer.removeLayer(marker);
-    }
-    previousPositions = markers;
-    const hasCircle = $('#share-form option:not([value=""])');
-    $('#map-layer-status')!.textContent = markers.size
-      ? `${markers.size} anggota sedang berbagi`
-      : hasCircle
-        ? 'Belum ada posisi terbaru. Anggota perlu mengaktifkan Bagikan lokasi.'
-        : 'Gabung circle untuk melihat lokasi yang dibagikan anggota.';
-    if (focusPositions && markers.size) {
-      // Sesuaikan zoom saat posisi pertama muncul, lalu biarkan pengguna mengendalikan peta.
-      focusPositions = false;
-      map.fitBounds(L.featureGroup([...markers.values()]).getBounds(), {
-        maxZoom: 16,
-        padding: [40, 48],
-      });
-    }
-  } catch {
-    if (
-      request !== locationRequest ||
-      !map.getContainer().isConnected ||
-      filter !== 'locations'
-    )
-      return;
-    // Jika data baru gagal dimuat, kosongkan posisi lama agar tidak terlihat masih aktif.
-    previousPositions.clear();
-    personLayer.clearLayers();
-    $('#map-layer-status')!.textContent = 'Lokasi anggota belum dapat dimuat.';
-  }
-}
-// Cocokkan klik tombol Blade dengan lapisan Leaflet yang sesuai.
-for (const btn of $$<HTMLButtonElement>('[data-map-filter]'))
-  btn.addEventListener('click', async () => {
-    filter = btn.dataset.mapFilter!;
-    for (const x of $$('[data-map-filter]')) {
-      x.classList.toggle('active', x === btn);
-      x.setAttribute('aria-pressed', String(x === btn));
-    }
-    if (!map) return;
-    if (filter === 'locations') {
-      focusPositions = true;
-      $('#map-layer-status')!.textContent = 'Memeriksa lokasi yang dibagikan…';
-      momentLayer?.remove();
-      personLayer?.addTo(map);
-      await refreshLocations();
-    } else {
-      $('#map-layer-status')!.textContent = 'Menampilkan titik momen.';
-      personLayer?.remove();
-      momentLayer?.addTo(map);
-    }
+  new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(element);
+  map.on('dragstart zoomstart', () => {
+    mapMoved = true;
   });
 
-// Peta hanya menampilkan posisi yang diperbolehkan server.
-document.addEventListener('circle:location', () => {
-  if (filter === 'locations') void refreshLocations();
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    previousPositions.clear();
-    personLayer?.clearLayers();
-  } else if (filter === 'locations') void refreshLocations();
-});
+  for (const moment of moments) {
+    const badge = moment.circle_badge;
+    const place = moment.place_name || 'Lokasi posting';
+    const popup = document.createElement('div');
+    popup.className = 'map-popup';
+    popup.innerHTML = `<strong>${escapeHtml(moment.name)}</strong>${badge ? badgeMarkup(badge) : ''}
+      <p>${escapeHtml(moment.caption.length > 130 ? moment.caption.slice(0, 127) + '…' : moment.caption)}</p>
+      <small>${escapeHtml(place)} · Lokasi momen</small>
+      <a class="text-link" href="/moments?moment=${moment.id}">Buka momen</a>`;
+    const thumb =
+      moment.media_type === 'video'
+        ? '<span class="map-video-marker"><i data-lucide="play" aria-hidden="true"></i></span>'
+        : `<img src="/media/${moment.id}" width="42" height="42" alt="">`;
+    const icon = L.divIcon({
+      className: 'map-photo-icon',
+      html: `<span class="map-photo-face" ${badge ? `style="--circle-color:${escapeHtml(badge.color)}"` : ''}>${thumb}</span>`,
+      iconSize: [46, 46],
+      iconAnchor: [23, 42],
+      popupAnchor: [0, -39],
+    });
+    const marker = L.marker(
+      [Number(moment.latitude), Number(moment.longitude)],
+      {
+        icon,
+        title: `Momen ${moment.name} · ${place}${badge ? ` · ${badge.name}` : ''}`,
+      },
+    )
+      .bindPopup(popup, {
+        autoPanPaddingTopLeft: [35, 148],
+        autoPanPaddingBottomRight: [35, 142],
+      })
+      .addTo(momentLayer);
+    marker.on('popupopen', () => setSelectedMoment(moment.id));
+    marker.on('popupclose', () => {
+      if (selectedMoment === moment.id) setSelectedMoment(0);
+    });
+    markers.set(moment.id, marker);
+  }
+  iconify();
 
-onActions({
-  // Klik Pusatkan peta. Jika tidak ada posisi untuk difokuskan, gunakan titik awal.
-  recenter() {
-    const bounds =
-      personLayer && L.featureGroup(personLayer.getLayers()).getBounds();
-    if (filter === 'locations' && bounds?.isValid())
-      map?.fitBounds(bounds, { maxZoom: 16, padding: [40, 48] });
-    else if (savedPlaceMarker) {
-      map?.setView(savedPlaceMarker.getLatLng(), 17);
-      savedPlaceMarker.openPopup();
-    } else
-      map?.setView(center, 16, {
-        animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
-      });
-  },
-});
+  const saved = $('#map-saved-place')?.textContent;
+  if (saved) {
+    const place = JSON.parse(saved) as SavedPlace;
+    const popup = document.createElement('div');
+    popup.className = 'map-popup';
+    popup.innerHTML = `<strong>${escapeHtml(place.name)}</strong><p>${escapeHtml(place.note)}</p><small>Tempat tersimpan</small>`;
+    savedMarker = L.marker([Number(place.latitude), Number(place.longitude)], {
+      title: place.name,
+      icon: L.divIcon({
+        className: 'map-avatar saved-pin',
+        html: '<span aria-hidden="true">★</span>',
+        iconSize: [44, 44],
+        iconAnchor: [22, 22],
+      }),
+    })
+      .bindPopup(popup)
+      .addTo(map);
+    focusPin(savedMarker);
+  }
 
-// Penyegar posisi penerima berjalan tiap 10 detik ketika lapisan Lokasi dipilih.
-window.setInterval(() => {
-  if (filter === 'locations') void refreshLocations();
-}, 10000);
+  const initialId = Number(new URLSearchParams(location.search).get('moment'));
+  const initialPin = markers.get(initialId);
+  if (initialPin && !savedMarker) focusPin(initialPin);
+
+  const live = userId
+    ? mountLivePeople(map, (point) => {
+        if (!mapMoved && !initialPin && !savedMarker)
+          map.setView(point, Math.max(16, map.getZoom()), { animate: false });
+      })
+    : undefined;
+
+  function setSelectedMoment(id: number) {
+    selectedMoment = id;
+    storyButtons.forEach((button) =>
+      button.setAttribute(
+        'aria-pressed',
+        String(Number(button.dataset.id) === id),
+      ),
+    );
+  }
+
+  function focusPin(marker: L.Marker) {
+    mapMoved = true;
+    map.setView(marker.getLatLng(), Math.max(16, map.getZoom()), {
+      animate: false,
+    });
+    marker.openPopup();
+  }
+
+  for (const button of modeButtons) {
+    button.addEventListener('click', () => {
+      publicOnly = button.dataset.mapView === 'public';
+      modeButtons.forEach((mode) =>
+        mode.setAttribute('aria-pressed', String(mode === button)),
+      );
+      let count = 0;
+      for (const moment of moments) {
+        const marker = markers.get(moment.id)!;
+        if (!publicOnly || moment.is_public) {
+          momentLayer.addLayer(marker);
+          count++;
+        } else momentLayer.removeLayer(marker);
+      }
+      for (const item of storyButtons)
+        item.hidden = publicOnly && item.dataset.public !== '1';
+      $('#map-moment-count')!.textContent = String(count);
+      const empty = $('#map-moments-empty')!;
+      empty.hidden = count > 0;
+      empty.textContent = publicOnly
+        ? 'Belum ada momen publik dengan lokasi.'
+        : 'Belum ada momen dengan lokasi.';
+      iconify();
+    });
+  }
+
+  function updateZoomButtons() {
+    const zoom = map.getZoom();
+    $<HTMLButtonElement>('[data-action="map-zoom-in"]')!.disabled =
+      zoom >= map.getMaxZoom();
+    $<HTMLButtonElement>('[data-action="map-zoom-out"]')!.disabled =
+      zoom <= map.getMinZoom();
+  }
+  map.on('zoomend', updateZoomButtons);
+  updateZoomButtons();
+
+  onActions({
+    'focus-moment'(_button, id) {
+      const marker = markers.get(id);
+      if (!marker || !momentLayer.hasLayer(marker)) return;
+      live?.unfollow();
+      focusPin(marker);
+    },
+    recenter() {
+      live?.unfollow();
+      const bounds = L.featureGroup(
+        momentLayer.getLayers() as L.Marker[],
+      ).getBounds();
+      const people = live?.getBounds();
+      if (people?.isValid()) bounds.extend(people);
+      if (savedMarker) bounds.extend(savedMarker.getLatLng());
+      if (localPoint) bounds.extend(localPoint.getLatLng());
+      if (bounds.isValid()) {
+        const compact = element.clientWidth < 700;
+        map.fitBounds(bounds, {
+          maxZoom: 16,
+          paddingTopLeft: [compact ? 24 : 135, 105],
+          paddingBottomRight: [55, 145],
+          animate: !reduceMotion.matches,
+        });
+      } else map.setView(center, 16, { animate: !reduceMotion.matches });
+    },
+    async 'locate-me'(control) {
+      const button = control as HTMLButtonElement;
+      button.disabled = true;
+      try {
+        const { coords } = await readPosition();
+        if (!element.isConnected || document.hidden) return;
+        live?.unfollow();
+        const point = L.latLng(coords.latitude, coords.longitude);
+        localPoint?.remove();
+        localAccuracy?.remove();
+        localPoint = L.circleMarker(point, {
+          color: '#fff',
+          fillColor: '#2464cb',
+          fillOpacity: 1,
+          weight: 3,
+          radius: 8,
+        }).addTo(map);
+        localAccuracy = L.circle(point, {
+          color: '#3677d3',
+          weight: 1,
+          radius: coords.accuracy,
+          fillOpacity: 0.11,
+          interactive: false,
+        }).addTo(map);
+        mapMoved = true;
+        map.setView(point, 17, { animate: !reduceMotion.matches });
+      } catch (error) {
+        toast(
+          error instanceof Error
+            ? error.message
+            : 'Posisi belum tersedia. Periksa izin lokasi perangkat.',
+        );
+      } finally {
+        button.disabled = false;
+      }
+    },
+    'map-zoom-in': () => {
+      map.zoomIn(1, { animate: !reduceMotion.matches });
+    },
+    'map-zoom-out': () => {
+      map.zoomOut(1, { animate: !reduceMotion.matches });
+    },
+  });
+}

@@ -1,6 +1,7 @@
 import { api } from '../http';
 import { iconify } from '../icons';
-import { $, confirmAction, escapeHtml, onActions, toast } from '../ui';
+import { $, busy, confirmAction, escapeHtml, onActions, toast } from '../ui';
+import { readPosition } from './location';
 
 // PIC Azizah (FR12). Bentuk data tempat yang dikembalikan PlaceController.
 type Place = {
@@ -30,6 +31,29 @@ async function loadPlaces() {
   }
 }
 void loadPlaces();
+
+const useLocation = $<HTMLButtonElement>('#place-use-location');
+useLocation?.addEventListener('click', async () => {
+  const form = useLocation.form!;
+  const feedback = $('#place-location-feedback', form)!;
+  useLocation.disabled = true;
+  busy(form, true);
+  feedback.textContent = 'Mengambil lokasi perangkat…';
+  try {
+    const { coords } = await readPosition();
+    $<HTMLInputElement>('[name="latitude"]', form)!.value =
+      coords.latitude.toFixed(7);
+    $<HTMLInputElement>('[name="longitude"]', form)!.value =
+      coords.longitude.toFixed(7);
+    feedback.textContent = `Koordinat terisi. Perkiraan akurasi ±${Math.round(coords.accuracy)} m.`;
+  } catch {
+    feedback.textContent =
+      'Lokasi belum tersedia. Periksa izin browser atau isi koordinat secara manual.';
+  } finally {
+    useLocation.disabled = false;
+    busy(form, false);
+  }
+});
 
 onActions({
   // Setelah konfirmasi, hapus tempat melalui API dan perbarui kartu.

@@ -1,70 +1,154 @@
 import { api } from '../http';
 import { iconify } from '../icons';
-import { $, confirmAction, escapeHtml, onActions, toast } from '../ui';
+import {
+  $,
+  busy,
+  closeDialog,
+  confirmAction,
+  escapeHtml,
+  formError,
+  onActions,
+  openDialog,
+  toast,
+} from '../ui';
 
-// Daftar hasil pencarian dan permintaan pertemanan berasal dari server.
-// PIC Abdul (FR03). Person dan People menjelaskan bentuk respons dari FriendController.
 type Person = { id: number; name: string; bio: string };
-type People = { users: Person[]; requests: Pick<Person, 'id' | 'name'>[] };
+type People = {
+  users: Person[];
+  requests: Pick<Person, 'id' | 'name'>[];
+  blocked: (Pick<Person, 'id' | 'name'> & { reason: string | null })[];
+};
 
-// Ambil hasil pencarian sekaligus permintaan masuk, lalu gambar kartu untuk keduanya.
+const searchForm = $<HTMLFormElement>('#people-search');
+const blockForm = $<HTMLFormElement>('#block-form');
+let request = 0;
+
+function personDetails(name: string, description?: string | null) {
+  return `<span class="avatar" aria-hidden="true">${escapeHtml([...name][0])}</span><div class="person-details"><strong>${escapeHtml(name)}</strong>${description ? `<small>${escapeHtml(description)}</small>` : ''}</div>`;
+}
+
 async function loadPeople() {
-  if (!$('#people-results')) return;
+  if (!searchForm) return;
+  const current = ++request;
+  const results = $('#people-results')!;
+  busy(searchForm, true);
   try {
     const q = $<HTMLInputElement>('#people-q')!.value;
     const data = await api<People>('/api/people?q=' + encodeURIComponent(q));
-    $('#people-results')!.innerHTML = data.users.length
+    if (current !== request) return;
+    results.innerHTML = data.users.length
       ? data.users
           .map(
-            (u) =>
-              `<article class="people-card"><span class="avatar">${escapeHtml(u.name.charAt(0))}</span><span><strong>${escapeHtml(u.name)}</strong><small>${escapeHtml(u.bio)}</small></span><button class="icon-btn" data-action="add-friend" data-id="${u.id}" aria-label="Tambahkan ${escapeHtml(u.name)}"><i data-lucide="user-round-plus"></i></button><button class="icon-btn" data-action="block" data-id="${u.id}" aria-label="Blokir ${escapeHtml(u.name)}"><i data-lucide="ban"></i></button></article>`,
+            (person) => `<article class="people-card">
+          ${personDetails(person.name, person.bio)}
+          <div class="person-actions">
+            <button type="button" class="btn-light small-btn" data-action="add-friend" data-id="${person.id}" aria-label="Tambahkan ${escapeHtml(person.name)}"><i data-lucide="user-round-plus"></i>Tambah</button>
+            <button type="button" class="icon-btn" data-action="report-user" data-id="${person.id}" data-name="${escapeHtml(person.name)}" aria-label="Laporkan ${escapeHtml(person.name)}" title="Laporkan"><i data-lucide="flag"></i></button>
+            <button type="button" class="icon-btn" data-action="block" data-id="${person.id}" data-name="${escapeHtml(person.name)}" aria-label="Blokir ${escapeHtml(person.name)}" title="Blokir"><i data-lucide="ban"></i></button>
+          </div></article>`,
           )
           .join('')
       : '<p class="muted">Belum ada pengguna yang cocok.</p>';
     $('#friend-requests')!.innerHTML = data.requests.length
       ? data.requests
           .map(
-            (r) =>
-              `<article class="people-card"><span><strong>${escapeHtml(r.name)}</strong></span><button class="btn-primary small-btn" data-action="friend-respond" data-id="${r.id}" data-accept="1">Terima</button><button class="btn-light small-btn" data-action="friend-respond" data-id="${r.id}" data-accept="0">Tolak</button></article>`,
+            (invite) => `<article class="people-card">
+          ${personDetails(invite.name)}
+          <div class="person-actions">
+            <button type="button" class="btn-primary small-btn" data-action="friend-respond" data-id="${invite.id}" data-accept="1">Terima</button>
+            <button type="button" class="btn-light small-btn" data-action="friend-respond" data-id="${invite.id}" data-accept="0">Tolak</button>
+          </div></article>`,
           )
           .join('')
       : '<p class="muted">Belum ada permintaan masuk.</p>';
+    $('#blocked-people')!.innerHTML = data.blocked.length
+      ? data.blocked
+          .map(
+            (person) => `<article class="people-card">
+          ${personDetails(person.name, person.reason)}
+          <button type="button" class="btn-light small-btn" data-action="unblock" data-id="${person.id}" data-name="${escapeHtml(person.name)}">Buka blokir</button>
+        </article>`,
+          )
+          .join('')
+      : '<p class="muted">Kamu belum memblokir akun apa pun.</p>';
     iconify();
   } catch (error) {
-    $('#people-results')!.textContent = (error as Error).message;
+    if (current === request) results.textContent = (error as Error).message;
+  } finally {
+    if (current === request) busy(searchForm, false);
   }
 }
-// Kirim kata kunci dari Blade tanpa membuka halaman baru.
-$<HTMLFormElement>('#people-search')?.addEventListener('submit', (e) => {
-  e.preventDefault();
+
+searchForm?.addEventListener('submit', (event) => {
+  event.preventDefault();
   void loadPeople();
 });
 void loadPeople();
 
-onActions({
-  // Kirim permintaan. Nonaktifkan tombol setelah disimpan server.
-  async 'add-friend'(button, id) {
-    await api('/api/friends', 'POST', { user_id: id });
-    button.textContent = 'Terkirim';
-    (button as HTMLButtonElement).disabled = true;
-    toast('Permintaan pertemanan terkirim.');
-  },
-  // Terima atau tolak permintaan bawaan data-accept, lalu segarkan daftar.
-  async 'friend-respond'(button, id) {
-    await api(`/api/friends/${id}/respond`, 'POST', {
-      accept: button.dataset.accept === '1',
-    });
+blockForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (blockForm.getAttribute('aria-busy') === 'true') return;
+  const id = blockForm.dataset.user;
+  const reason = new FormData(blockForm).get('reason');
+  $('.form-error', blockForm)!.hidden = true;
+  busy(blockForm, true);
+  try {
+    const result = await api(`/api/block/${id}`, 'POST', { reason });
+    closeDialog(blockForm.closest('dialog')!);
+    toast(result.message);
     await loadPeople();
-    toast('Permintaan diperbarui.');
+    document.dispatchEvent(new Event('circle:notifications-changed'));
+  } catch (error) {
+    formError(blockForm, error);
+  } finally {
+    busy(blockForm, false);
+  }
+});
+
+onActions({
+  async 'add-friend'(el, id) {
+    const button = el as HTMLButtonElement;
+    button.disabled = true;
+    try {
+      const result = await api('/api/friends', 'POST', { user_id: id });
+      button.textContent = 'Terkirim';
+      button.setAttribute('aria-label', 'Permintaan terkirim');
+      toast(result.message);
+    } catch (error) {
+      button.disabled = false;
+      throw error;
+    }
   },
-  // Tanyakan konfirmasi sebelum mengirim perubahan blokir.
-  block(_button, id) {
+  async 'friend-respond'(el, id) {
+    const button = el as HTMLButtonElement;
+    button.disabled = true;
+    try {
+      const result = await api(`/api/friends/${id}/respond`, 'POST', {
+        accept: button.dataset.accept === '1',
+      });
+      await loadPeople();
+      toast(result.message);
+    } finally {
+      button.disabled = false;
+    }
+  },
+  block(button, id) {
+    if (!blockForm || blockForm.getAttribute('aria-busy') === 'true') return;
+    blockForm.reset();
+    blockForm.dataset.user = String(id);
+    $('.form-error', blockForm)!.hidden = true;
+    $('#block-title')!.textContent =
+      `Blokir ${button.dataset.name || 'pengguna'}?`;
+    openDialog('block-dialog');
+  },
+  unblock(button, id) {
     confirmAction(
-      'Blokir pengguna ini? Akses chat, lokasi, dan momen akan dibatasi dua arah.',
+      `Buka blokir untuk ${button.dataset.name}? Kamu bisa mengirim permintaan pertemanan baru setelahnya.`,
       async () => {
-        await api(`/api/block/${id}`, 'POST', {});
+        const result = await api(`/api/block/${id}`, 'DELETE');
+        toast(result.message);
         await loadPeople();
-        toast('Pengguna diblokir.');
+        document.dispatchEvent(new Event('circle:notifications-changed'));
       },
     );
   },

@@ -1,5 +1,4 @@
 @extends('layouts.base')
-{{-- PageController mengirim $page. Array menu ini dipakai bersama di desktop dan mobile. --}}
 @php
   $isMap = in_array($page, ['map', 'discover'], true);
   $activePage = $isMap ? 'map' : $page;
@@ -10,74 +9,84 @@
       ['chat', 'messages-square', 'Chat'],
       ['profile', 'user-round', 'Profil'],
   ];
-  $title =
-      [
-          'map' => 'Peta',
-          'moments' => 'Momen',
-          'circles' => 'Circle',
-          'chat' => 'Chat',
-          'profile' => 'Profil',
-          'places' => 'Tempat tersimpan',
-          'friends' => 'Temukan teman',
-      ][$activePage] ?? 'CIRCLE';
+  if (!auth()->check()) {
+      $nav = array_slice($nav, 0, 2);
+  }
+  $secondary = [['friends', 'user-round-plus', 'Teman'], ['places', 'bookmark', 'Tempat tersimpan']];
+  $title = ['map' => 'Peta', 'moments' => 'Momen', 'circles' => 'Circle', 'chat' => 'Chat', 'profile' => 'Profil',
+      'places' => 'Tempat tersimpan', 'friends' => 'Teman'][$activePage];
 @endphp
 
+@section('title', $title . ' · CIRCLE')
+
 @section('body')
-  {{-- PIC Abdul (FR11): satu navigasi untuk desktop dan dock untuk layar kecil. --}}
   <div class="app-shell{{ $isMap ? ' app-shell-map' : '' }}">
-    <aside class="sidebar">
-      <button class="icon-btn sidebar-toggle" type="button" id="sidebar-toggle" aria-controls="circle-sidebar"
-        aria-expanded="true" aria-label="Tutup sidebar" title="Tutup sidebar">
-        <i data-lucide="panel-left" aria-hidden="true"></i>
-      </button>
-      <div class="sidebar-content" id="circle-sidebar">
+    <aside class="sidebar" aria-label="Sidebar">
+      <div class="sidebar-brand">
         <x-logo />
+        <button class="icon-btn sidebar-toggle" type="button" id="sidebar-toggle" aria-controls="circle-sidebar"
+          aria-expanded="true" aria-label="Perkecil sidebar" title="Perkecil sidebar">
+          <i data-lucide="panel-left" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="sidebar-content" id="circle-sidebar">
         <nav aria-label="Navigasi utama">
+          <p class="nav-label">Jelajahi</p>
           @foreach ($nav as [$key, $icon, $label])
-            <a class="nav-link {{ $activePage === $key ? 'selected' : '' }}"
+            <a class="nav-link {{ $activePage === $key ? 'selected' : '' }}" title="{{ $label }}"
               href="{{ !auth()->check() && $key === 'map' ? '/' : '/' . $key }}"
               @if ($activePage === $key) aria-current="page" @endif>
-              <i data-lucide="{{ $icon }}" aria-hidden="true"></i>{{ $label }}
+              <i data-lucide="{{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span>
             </a>
           @endforeach
-          <div class="rail-divider"></div>
-          <a class="nav-link {{ $page === 'places' ? 'selected' : '' }}" href="/places"
-            @if ($page === 'places') aria-current="page" @endif>
-            <i data-lucide="bookmark" aria-hidden="true"></i>Tempat tersimpan
-          </a>
-          <a class="nav-link {{ $page === 'friends' ? 'selected' : '' }}" href="/friends"
-            @if ($page === 'friends') aria-current="page" @endif>
-            <i data-lucide="user-round-plus" aria-hidden="true"></i>Temukan teman
-          </a>
+          @auth
+            <p class="nav-label">Ruangmu</p>
+            @foreach ($secondary as [$key, $icon, $label])
+              <a class="nav-link {{ $activePage === $key ? 'selected' : '' }}" title="{{ $label }}" href="/{{ $key }}"
+                @if ($activePage === $key) aria-current="page" @endif>
+                <i data-lucide="{{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span>
+              </a>
+            @endforeach
+          @endauth
         </nav>
+        <div class="rail-bottom">
+          <div class="privacy-note">
+            <span class="privacy-icon"><i data-lucide="shield-check" aria-hidden="true"></i></span>
+            <strong>Lokasi di tanganmu</strong>
+            <p>Hanya circle yang kamu pilih yang bisa melihat posisimu.</p>
+            @auth<a class="text-link" href="/profile#privacy">Atur privasi <i data-lucide="arrow-right" aria-hidden="true"></i></a>@endauth
+          </div>
+        </div>
       </div>
     </aside>
     <div class="workspace">
       <header class="app-header">
         <div class="mobile-brand"><x-logo /></div>
-        <div class="desktop-breadcrumb"><strong>{{ $title }}</strong></div>
+        <div class="desktop-breadcrumb"><span>CIRCLE</span><i data-lucide="chevron-right" aria-hidden="true"></i><strong>{{ $title }}</strong></div>
         <div class="header-actions">
           @auth
-            <button class="btn-primary small-btn create-moment-button" type="button" data-action="open-create">
-              <i data-lucide="image-plus" aria-hidden="true"></i>Buat momen
-            </button>
+            @if ($page !== 'moments')
+              <button class="btn-light create-moment-button" type="button" data-action="open-create">
+                <i data-lucide="image-plus" aria-hidden="true"></i>Buat momen
+              </button>
+            @endif
+            @include('partials.notification-trigger')
           @endauth
           @include('partials.theme-control')
           @auth
             @include('partials.account-menu')
           @else
             <a class="btn-light small-btn" href="/login">Masuk</a>
-            <a class="btn-primary small-btn" href="/register">Daftar</a>
+            <a class="btn-primary small-btn guest-register" href="/register">Daftar</a>
           @endauth
         </div>
       </header>
-      {{-- @section content dari pages/*.blade.php masuk ke blok ini. --}}
-      <main id="main" class="main-content {{ $isMap ? 'map-main' : '' }}">
+      <main id="main" class="main-content {{ $isMap ? 'map-main' : '' }}" tabindex="-1">
         @yield('content')
       </main>
     </div>
   </div>
-  <nav class="bottom-nav" aria-label="Navigasi mobile">
+  <nav class="bottom-nav{{ auth()->check() ? '' : ' guest-nav' }}" aria-label="Navigasi ponsel">
     @foreach ($nav as [$key, $icon, $label])
       <a href="{{ !auth()->check() && $key === 'map' ? '/' : '/' . $key }}"
         class="{{ $activePage === $key ? 'selected' : '' }}"
@@ -87,7 +96,6 @@
     @endforeach
   </nav>
   @auth
-    {{-- Form dialog diletakkan sekali di layout supaya tersedia dari tiap halaman akun. --}}
     @include('partials.dialogs')
   @endauth
 @endsection

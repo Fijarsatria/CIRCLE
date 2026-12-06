@@ -24,17 +24,23 @@ class MomentController extends Controller
     // GET /media/{moment}. Periksa audiens terlebih dahulu, kemudian kirim foto dari disk yang sesuai.
     public function media(Request $request, int $moment)
     {
-        $record = $this->visibility->moments($request->user())->where('m.id', $moment)->first(['m.image_path']);
+        $record = $this->visibility->moments($request->user())->where('m.id', $moment)->first(['m.image_path', 'm.media_type']);
         abort_unless($record, 404);
         $disk = str_starts_with($record->image_path, 'demo/')
             ? Storage::build(['driver' => 'local', 'root' => public_path('media')])
             : Storage::disk('local');
         abort_unless($disk->exists($record->image_path), 404);
 
-        return $disk->response($record->image_path, headers: [
+        $headers = [
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
-        ]);
+        ];
+        if ($record->media_type === 'video') {
+            // BinaryFileResponse mengirim byte range untuk seek dan pemutaran video.
+            return response()->file($disk->path($record->image_path), $headers)->setPrivate();
+        }
+
+        return $disk->response($record->image_path, headers: $headers);
     }
 
     // POST /api/moments. Validasi foto, teks, audiens, dan pasangan koordinat sebelum menyimpan.
@@ -42,7 +48,8 @@ class MomentController extends Controller
     {
         $data = $request->validate([
             'caption' => 'required|string|max:500',
-            'photo' => 'required|file|mimes:jpg,jpeg,png,webp|max:5120',
+            'photo' => 'required_without:media|prohibits:media|file|mimes:jpg,jpeg,png,webp|max:'.config('circle.photo_limit_kb'),
+            'media' => 'required_without:photo|prohibits:photo|file|mimes:jpg,jpeg,png,webp,mp4,webm|max:'.config('circle.video_limit_kb'),
             'audience' => ['required', Rule::in(['public', 'friends', 'circle', 'self'])],
             'circle_id' => 'exclude_unless:audience,circle|required|integer|exists:circles,id',
             'place_name' => 'nullable|string|max:80',
@@ -55,13 +62,17 @@ class MomentController extends Controller
         if ($data['audience'] === 'public') {
             abort_unless($request->user()->visibility === 'public', 422, 'Profil privat tidak dapat menerbitkan momen publik. Ubah audiens menjadi Teman, Circle, atau Hanya saya.');
         }
-        // Foto disimpan di disk privat. Rute media() memeriksa audiens sebelum mengirim file.
-        $path = $request->file('photo')->store('moments', 'local');
-        unset($data['photo']);
+        $file = $request->file('media') ?? $request->file('photo');
+        $video = in_array($file->getMimeType(), ['video/mp4', 'video/webm', 'application/mp4'], true);
+        abort_if(! $video && $file->getSize() > config('circle.photo_limit_kb') * 1024, 422, 'Ukuran foto maksimal 5 MB.');
+        $path = $file->store('moments', 'local');
+        abort_unless($path, 503, 'Media belum dapat disimpan. Coba lagi.');
+        unset($data['photo'], $data['media']);
         try {
-            DB::table('moments')->insert([
+            $id = DB::table('moments')->insertGetId([
                 ...$data,
                 'image_path' => $path,
+                'media_type' => $video ? 'video' : 'image',
                 'circle_id' => $data['circle_id'] ?? null,
                 'user_id' => $request->user()->id,
                 'created_at' => now(),
@@ -72,7 +83,7 @@ class MomentController extends Controller
             throw $e;
         }
 
-        return response()->json(['message' => 'Momen berhasil dibagikan.']);
+        return response()->json(['id' => $id, 'message' => 'Momen berhasil dibagikan.']);
     }
 
     // DELETE /api/moments/{moment}. Pemilik momen dapat menyembunyikannya dari feed.
@@ -83,18 +94,5 @@ class MomentController extends Controller
         DB::table('moments')->where('id', $moment)->update(['status' => 'deleted', 'updated_at' => now()]);
 
         return response()->json(['message' => 'Momen dihapus dari tampilan.']);
-    }
-
-    // POST /api/reports. Buat laporan hanya untuk momen yang dapat dilihat pelapor.
-    public function report(Request $request)
-    {
-        $data = $request->validate([
-            'moment_id' => 'required|integer',
-            'reason' => 'required|string|min:5|max:200',
-        ]);
-        abort_unless($this->visibility->moments($request->user())->where('m.id', $data['moment_id'])->exists(), 404);
-        DB::table('reports')->insert([...$data, 'reporter_id' => $request->user()->id, 'state' => 'open', 'created_at' => now(), 'updated_at' => now()]);
-
-        return response()->json(['message' => 'Laporan diterima. Admin hanya meninjau konten yang dilaporkan.']);
     }
 }

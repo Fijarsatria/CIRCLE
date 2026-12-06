@@ -1,7 +1,7 @@
 {{-- PIC Abdul (FR01/FR02): pengaturan akun dan logout selalu tersedia dari header. --}}
 <details class="account-menu" data-account-menu>
   <summary class="account-trigger" aria-label="Menu akun {{ auth()->user()->name }}">
-    <span class="avatar small" aria-hidden="true">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>
+    <x-avatar :user-id="auth()->id()" :name="auth()->user()->name" :photo="(bool) auth()->user()->avatar_path" size="small" />
     <span class="account-name">{{ auth()->user()->name }}</span>
     <i data-lucide="chevron-down" aria-hidden="true"></i>
   </summary>

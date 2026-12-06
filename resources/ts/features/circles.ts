@@ -18,6 +18,7 @@ import {
 // ui.ts meneruskan klik ke handler di bawah berdasarkan nama data-action.
 type Member = { name: string; state: string };
 let inviteCircle = 0;
+const badgeForm = $<HTMLFormElement>('#circle-badge-form');
 
 // Nomor ini bertambah tiap refresh agar respons lama tidak menimpa daftar yang lebih baru.
 let refreshVersion = 0;
@@ -170,6 +171,16 @@ onActions({
     inviteCircle = id;
     openDialog('invite-dialog');
   },
+  'edit-circle-badge'(button, id) {
+    if (!badgeForm) return;
+    badgeForm.dataset.circle = String(id);
+    $<HTMLSelectElement>('[name="accent"]', badgeForm)!.value =
+      button.dataset.accent || '';
+    $('.form-error', badgeForm)!.hidden = true;
+    $('#circle-badge-title')!.textContent =
+      `Badge ${button.dataset.name || 'circle'}`;
+    openDialog('circle-badge-dialog');
+  },
   // Muat anggota circle dari server sebelum mengisi dialog anggota.
   async members(button, id) {
     // Nama anggota berasal dari data pengguna, jadi escape sebelum memasukkannya ke HTML.
@@ -194,6 +205,27 @@ onActions({
       },
     );
   },
+});
+
+badgeForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (badgeForm.getAttribute('aria-busy') === 'true') return;
+  const accent = new FormData(badgeForm).get('accent');
+  busy(badgeForm, true);
+  try {
+    const result = await api(
+      `/api/circles/${badgeForm.dataset.circle}/badge`,
+      'PATCH',
+      { accent },
+    );
+    closeDialog(badgeForm.closest('dialog')!);
+    await refreshCircleList();
+    toast(result.message);
+  } catch (error) {
+    formError(badgeForm, error);
+  } finally {
+    busy(badgeForm, false);
+  }
 });
 
 // Form mengirim email dan ID circle ke endpoint undangan.

@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\CircleBadge;
+use App\Services\Inbox;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 // PIC Fijar (FR04). routes/web.php menghubungkan tombol dan form Circle ke method di sini.
 // Tabel circles menyimpan grup. circle_members menyimpan hubungan akun dengan grup beserta statusnya.
@@ -20,6 +23,7 @@ class CircleController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:60',
             'description' => 'nullable|string|max:160',
+            'accent' => ['nullable', Rule::in(array_keys(CircleBadge::COLORS))],
         ]);
         // Deskripsi boleh kosong. ID pemilik selalu diambil dari akun yang login di Laravel.
         $data['description'] ??= '';
@@ -47,6 +51,16 @@ class CircleController extends Controller
         return response()->json(['message' => 'Circle dibuat. Lokasi tetap nonaktif.']);
     }
 
+    public function updateBadge(Request $request, int $circle)
+    {
+        $group = DB::table('circles')->where(['id' => $circle, 'owner_id' => $request->user()->id]);
+        abort_unless($group->exists(), 403, 'Hanya pemilik yang dapat mengubah penanda circle.');
+        $data = $request->validate(['accent' => ['nullable', Rule::in(array_keys(CircleBadge::COLORS))]]);
+        $group->update(['accent' => $data['accent'] ?? null, 'updated_at' => now()]);
+
+        return response()->json(['message' => 'Penanda circle diperbarui.']);
+    }
+
     // GET /api/circles/{circle}. Hanya anggota accepted boleh membaca daftar anggota aktif.
     public function members(Request $request, int $circle)
     {
@@ -58,11 +72,12 @@ class CircleController extends Controller
             ->join('users as u', 'u.id', '=', 'cm.user_id')
             ->where('cm.circle_id', $circle)
             ->where('u.status', 'active')
-            ->get(['u.id', 'u.name', 'cm.state']);
+            ->get(['u.id', 'u.name', 'cm.state'])
+            ->filter(fn ($peer) => ! $this->visibility->blocked($request->user()->id, $peer->id))->values();
     }
 
     // POST /api/circles/{circle}/invite. Pemilik memilih akun lewat email. Status awal invited.
-    public function invite(Request $request, int $circle)
+    public function invite(Request $request, int $circle, Inbox $inbox)
     {
         // Parameter $circle berasal dari URL. Cocokkan dengan owner_id dari sesi sebelum mencari email.
         abort_unless(DB::table('circles')->where(['id' => $circle, 'owner_id' => $request->user()->id])->exists(), 403);
@@ -72,10 +87,16 @@ class CircleController extends Controller
         $invitee = User::where('email', $data['email'])->firstOrFail();
         // Periksa kondisi akun dan blokir dua arah. Keanggotaan yang sudah diterima tetap dipertahankan.
         abort_if($invitee->id === $request->user()->id || $invitee->status !== 'active' || $this->visibility->blocked($invitee->id, $request->user()->id), 422, 'Pengguna tidak dapat diundang.');
-        abort_if(DB::table('circle_members')->where(['circle_id' => $circle, 'user_id' => $invitee->id, 'state' => 'accepted'])->exists(), 422, 'Pengguna sudah bergabung.');
-        // Undangan tampil sebagai baris invited saat penerima membuka halaman Circle.
-        // Pasangan circle_id dan user_id menentukan baris yang dipakai ulang saat undangan dikirim lagi.
-        DB::table('circle_members')->updateOrInsert(['circle_id' => $circle, 'user_id' => $invitee->id], ['state' => 'invited', 'created_at' => now(), 'updated_at' => now()]);
+        DB::transaction(function () use ($circle, $invitee, $request, $inbox) {
+            $group = DB::table('circles')->where('id', $circle)->lockForUpdate()->first();
+            abort_unless($group, 404);
+            $key = ['circle_id' => $circle, 'user_id' => $invitee->id];
+            $member = DB::table('circle_members')->where($key)->lockForUpdate()->first();
+            abort_if($member?->state === 'accepted', 422, 'Pengguna sudah bergabung.');
+            abort_if($member?->state === 'invited', 422, 'Undangan sebelumnya masih menunggu jawaban.');
+            DB::table('circle_members')->updateOrInsert($key, ['state' => 'invited', 'created_at' => now(), 'updated_at' => now()]);
+            $inbox->send($invitee->id, 'circle', 'Undangan Circle', $request->user()->name." mengundangmu ke {$group->name}.", url: '/circles');
+        }, 3);
 
         return response()->json(['message' => 'Undangan terkirim.']);
     }

@@ -4,8 +4,7 @@
 @section('content')
   <section class="page-intro">
     <div>
-      <span class="eyebrow">LANJUTKAN OBROLAN</span>
-      <h1>Sapa dari dekat.</h1>
+      <h1>Chat</h1>
       <p class="muted">Percakapan pribadi dengan teman yang disetujui.</p>
     </div>
   </section>
@@ -17,10 +16,9 @@
       @forelse ($friends as $friend)
         <button class="person-row chat-person" type="button" data-chat-user="{{ $friend->id }}"
           data-name="{{ $friend->name }}">
-          <span class="avatar tone-{{ $loop->index % 3 }}">{{ mb_substr($friend->name, 0, 1) }}</span>
+          <x-avatar :user-id="$friend->id" :name="$friend->name" :photo="(bool) $friend->avatar_path" class="tone-{{ $loop->index % 3 }}" />
           <span>
             <strong>{{ $friend->name }}</strong>
-            <small>Ketuk untuk membuka obrolan</small>
           </span>
           <i data-lucide="chevron-right"></i>
         </button>
@@ -41,13 +39,15 @@
           <h2 id="chat-name">Pilih percakapan</h2>
           <small class="muted">Hanya kamu dan temanmu</small>
         </div>
+        <button type="button" id="chat-report" class="icon-btn report-trigger" data-action="report-user"
+          aria-label="Laporkan pengguna" title="Laporkan pengguna" hidden><i data-lucide="flag" aria-hidden="true"></i></button>
       </header>
 
       {{-- loadMessages() mengisi #messages dari GET /api/messages/{user}. --}}
       <div id="messages" class="messages" aria-live="polite">
         <div class="chat-empty">
           <i data-lucide="messages-square"></i>
-          <p>Satu sapaan bisa memulai cerita.</p>
+          <p>Pilih teman dari daftar untuk membaca atau mengirim pesan.</p>
         </div>
       </div>
 

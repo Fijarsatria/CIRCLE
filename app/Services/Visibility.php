@@ -49,6 +49,33 @@ class Visibility
         abort_unless($this->member($user, $circle), 403, 'Kamu belum menjadi anggota circle ini.');
     }
 
+    public function sharedCircles(int $viewer): Builder
+    {
+        return DB::table('circle_members as peer')
+            ->join('circle_members as reader', 'reader.circle_id', '=', 'peer.circle_id')
+            ->join('circles as c', 'c.id', '=', 'peer.circle_id')
+            ->where(['reader.user_id' => $viewer, 'reader.state' => 'accepted', 'peer.state' => 'accepted']);
+    }
+
+    public function canSeeAvatar(?User $viewer, User $subject): bool
+    {
+        if ($subject->status !== 'active') {
+            return false;
+        }
+        if (! $viewer) {
+            return $subject->visibility === 'public';
+        }
+        if ($viewer->id === $subject->id) {
+            return true;
+        }
+        if ($this->blocked($viewer->id, $subject->id)) {
+            return false;
+        }
+
+        return $subject->visibility === 'public' || $this->friends($viewer->id, $subject->id)
+            || $this->sharedCircles($viewer->id)->where('peer.user_id', $subject->id)->exists();
+    }
+
     // Susun query audiens. Feed dan rute foto menambahkan filter masing-masing ke query ini.
     public function moments(?User $viewer): Builder
     {
@@ -98,12 +125,32 @@ class Visibility
     }
 
     // Ambil maksimal 30 momen terbaru untuk feed dan pin momen pada halaman peta.
-    public function recentMoments(?User $viewer): Collection
+    public function recentMoments(?User $viewer, ?int $focus = null): Collection
     {
-        // Jalankan query setelah batas jumlah, urutan, dan kolom yang dibutuhkan ditentukan.
-        return $this->moments($viewer)->orderByDesc('m.created_at')->limit(30)->get([
-            'm.id', 'm.user_id', 'm.circle_id', 'm.caption', 'm.audience', 'm.image_path',
-            'm.place_name', 'm.latitude', 'm.longitude', 'm.created_at', 'u.name',
-        ]);
+        $query = $this->moments($viewer)->select([
+            'm.id', 'm.user_id', 'm.circle_id', 'm.caption', 'm.audience', 'm.image_path', 'm.media_type',
+            'm.place_name', 'm.latitude', 'm.longitude', 'm.created_at', 'u.name', 'u.visibility as author_visibility',
+        ])->selectRaw('case when u.avatar_path is null then 0 else 1 end as has_avatar');
+        $rows = (clone $query)->orderByDesc('m.created_at')->orderByDesc('m.id')->limit(30)->get();
+
+        if ($focus && ! $rows->contains('id', $focus)) {
+            $focused = $query->where('m.id', $focus)->first();
+            if ($focused) {
+                $rows->prepend($focused);
+            }
+        }
+
+        $badges = $viewer && $rows->isNotEmpty()
+            ? $this->sharedCircles($viewer->id)->whereIn('peer.user_id', $rows->pluck('user_id')->unique())
+                ->orderBy('c.id')->get(['peer.user_id', 'c.id', 'c.name', 'c.accent'])->groupBy('user_id')
+            : collect();
+
+        return $rows->each(function ($moment) use ($badges) {
+            $groups = $badges->get($moment->user_id);
+            $group = $groups?->firstWhere('id', $moment->circle_id) ?? $groups?->first();
+            $moment->circle_badge = $group ? CircleBadge::make($group->id, $group->name, $group->accent) : null;
+            $moment->is_public = $moment->audience === 'public' && $moment->author_visibility === 'public';
+            unset($moment->author_visibility);
+        });
     }
 }

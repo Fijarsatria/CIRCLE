@@ -2,22 +2,22 @@
 @section('title', ($register ? 'Daftar' : 'Masuk') . ' · CIRCLE')
 {{-- PIC Abdul (FR01). AuthController::form memilih mode masuk atau daftar. --}}
 @section('body')
-  <main id="main" class="auth-layout">
+  <main id="main" class="auth-layout" tabindex="-1">
     <section class="auth-art"><x-logo />
-      <div><span class="eyebrow">TEMPAT · MOMEN · ORANG TERDEKAT</span>
-        <h1>Cerita kecil.<br>Koneksi yang<br>berarti.</h1>
-        <p>Satu tempat untuk tahu kabar, berbagi momen,<br>dan merencanakan pertemuan berikutnya.</p>
+      <div class="auth-art-copy">
+        <h2>Terhubung dalam circle privat.</h2>
+        <p>Bagikan lokasi, simpan momen, dan tentukan titik temu bersama orang pilihanmu.</p>
       </div>
-      <div class="orbit-art"><span>A</span><span>F</span><span>R</span><i></i><i></i></div><small>Lokasimu, pilihanmu.
-        Berbagi hanya saat kamu mengizinkan.</small>
+      <div class="orbit-art" aria-hidden="true"><span></span><span></span><span></span><div class="orbit-core"><i data-lucide="map-pin"></i></div></div>
+      <div class="auth-privacy"><i data-lucide="shield-check" aria-hidden="true"></i>Berbagi lokasi hanya dimulai dengan izinmu.</div>
     </section>
     <section class="auth-form">
       <div class="auth-topbar">
-        <a class="back-link" href="/">Kembali ke peta</a>
+        <a class="back-link" href="/"><i data-lucide="arrow-left" aria-hidden="true"></i>Kembali ke peta</a>
         @include('partials.theme-control')
       </div>
-      <div class="auth-card"><x-logo /><span class="eyebrow">SELAMAT DATANG DI CIRCLE</span>
-        <h1>{{ $register ? 'Mulai cerita barumu.' : 'Senang bertemu lagi.' }}</h1>
+      <div class="auth-card"><x-logo />
+        <h1>{{ $register ? 'Buat akun' : 'Masuk ke CIRCLE' }}</h1>
         <p class="muted">
           {{ $register ? 'Buat akun. Lokasimu tetap privat sejak awal.' : 'Masuk dan lihat kabar orang terdekatmu.' }}
         </p>

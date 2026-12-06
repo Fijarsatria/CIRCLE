@@ -47,6 +47,7 @@ export function openDialog(id: string) {
     dialogTriggers.set(d, document.activeElement);
   d.showModal();
   iconify();
+  d.dispatchEvent(new Event('circle:dialog-opened'));
 }
 
 // Jalankan animasi sebelum dialog ditutup dan pengelolaan fokus dipulihkan.
@@ -59,7 +60,8 @@ export function closeDialog(d: HTMLDialogElement) {
     .getAnimations()
     .find(
       (effect) =>
-        effect instanceof CSSAnimation && effect.animationName === 'sheet-out',
+        effect instanceof CSSAnimation &&
+        effect.animationName.startsWith('sheet-out'),
     );
   const finish = () => {
     d.close();

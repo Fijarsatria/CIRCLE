@@ -6,10 +6,13 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CircleController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\MomentCommentController;
 use App\Http\Controllers\MomentController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReportController;
 use Illuminate\Support\Facades\Route;
 
 // PIC integrasi Fijar. Mulai dari file ini untuk mengetahui URL dan fungsi yang dipanggil.
@@ -24,6 +27,14 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
 });
 
+// Akun yang dibatasi masih bisa membaca keputusan moderasi miliknya dan keluar.
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/account-status', [AuthController::class, 'accountStatus']);
+    Route::get('/api/notifications', [NotificationController::class, 'index']);
+    Route::post('/api/notifications/read', [NotificationController::class, 'read']);
+});
+
 Route::middleware('active')->group(function () {
     // Peta publik dan feed. Visibility.php memutuskan momen yang dapat dibuka guest.
     Route::get('/', [PageController::class, 'discover']);
@@ -31,9 +42,10 @@ Route::middleware('active')->group(function () {
     Route::get('/moments', [PageController::class, 'moments']);
     Route::get('/api/moments', [MomentController::class, 'feed']);
     Route::get('/media/{moment}', [MomentController::class, 'media'])->whereNumber('moment');
+    Route::get('/avatar/{user}', [ProfileController::class, 'avatar'])->whereNumber('user');
+    Route::get('/api/moments/{moment}/comments', [MomentCommentController::class, 'index'])->whereNumber('moment');
 
     Route::middleware('auth')->group(function () {
-        Route::post('/logout', [AuthController::class, 'logout']);
         // Rute halaman. PageController mengirim HTML dari resources/views/pages.
         Route::get('/map', [PageController::class, 'map']);
         Route::get('/circles', [PageController::class, 'circles']);
@@ -45,12 +57,15 @@ Route::middleware('active')->group(function () {
         // Momen (Roby) dan laporan (Azizah). moments.ts menyiapkan dialog yang mengirim form ini.
         Route::post('/api/moments', [MomentController::class, 'postMoment'])->middleware('throttle:20,1');
         Route::delete('/api/moments/{moment}', [MomentController::class, 'deleteMoment']);
-        Route::post('/api/reports', [MomentController::class, 'report'])->middleware('throttle:10,1');
+        Route::post('/api/moments/{moment}/comments', [MomentCommentController::class, 'store'])->whereNumber('moment')->middleware('throttle:20,1,comments.');
+        Route::delete('/api/moments/{moment}/comments/{comment}', [MomentCommentController::class, 'destroy'])->whereNumber(['moment', 'comment']);
+        Route::post('/api/reports', [ReportController::class, 'store'])->middleware('throttle:10,1,report.');
 
         // Circle (FR04, Fijar). {circle} adalah ID dari kartu yang dipilih.
         // Rute memerlukan login. Controller memeriksa apakah akun berhak melakukan aksi pada ID itu.
         Route::get('/api/circles/{circle}', [CircleController::class, 'members']);
         Route::post('/api/circles', [CircleController::class, 'createCircle']);
+        Route::patch('/api/circles/{circle}/badge', [CircleController::class, 'updateBadge'])->whereNumber('circle');
         Route::post('/api/circles/{circle}/invite', [CircleController::class, 'invite']);
         Route::post('/api/circles/{circle}/respond', [CircleController::class, 'respond']);
         Route::post('/api/circles/{circle}/leave', [CircleController::class, 'leave']);
@@ -58,8 +73,9 @@ Route::middleware('active')->group(function () {
         // Peta live (FR05–FR07, Fijar). map.ts meminta posisi yang boleh dilihat oleh akun.
         // location.ts memakai start, update, dan stop untuk mengirim posisi atas persetujuan pemilik.
         Route::get('/api/locations', [LocationController::class, 'locations']);
+        Route::get('/api/locations/stream', [LocationController::class, 'stream']);
         Route::post('/api/location/start', [LocationController::class, 'startShare']);
-        Route::post('/api/location/update', [LocationController::class, 'updateLocation'])->middleware('throttle:20,1');
+        Route::post('/api/location/update', [LocationController::class, 'updateLocation'])->middleware('throttle:40,1,location.');
         Route::post('/api/location/stop', [LocationController::class, 'stopShare']);
 
         // Chat (Roby). {user} adalah lawan bicara. GET membaca pesan, POST mengirim pesan.
@@ -71,6 +87,7 @@ Route::middleware('active')->group(function () {
         Route::post('/api/friends', [FriendController::class, 'friendRequest']);
         Route::post('/api/friends/{friendship}/respond', [FriendController::class, 'friendRespond']);
         Route::post('/api/block/{user}', [FriendController::class, 'block']);
+        Route::delete('/api/block/{user}', [FriendController::class, 'unblock']);
 
         // Tempat tersimpan (Azizah). Controller membatasi data berdasarkan pemilik tempat.
         Route::get('/api/places', [PlaceController::class, 'places']);
@@ -78,6 +95,8 @@ Route::middleware('active')->group(function () {
         Route::delete('/api/places/{place}', [PlaceController::class, 'deletePlace']);
         // Profil (Abdul). PATCH menyimpan perubahan akun yang sedang login.
         Route::patch('/api/profile', [ProfileController::class, 'profile']);
+        Route::post('/api/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:12,1,avatar.');
+        Route::delete('/api/profile/avatar', [ProfileController::class, 'deleteAvatar']);
 
         // Status akun dan keputusan laporan hanya bisa diubah oleh admin.
         Route::middleware('admin')->group(function () {

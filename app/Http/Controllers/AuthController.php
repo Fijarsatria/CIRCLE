@@ -17,16 +17,37 @@ class AuthController extends Controller
         return view('auth', ['register' => $request->is('register')]);
     }
 
-    // POST /login. Cek kredensial akun aktif, buat ulang ID sesi, lalu arahkan ke halaman tujuan.
+    // POST /login. Alasan keputusan akun hanya diberikan setelah kredensial benar.
     public function login(Request $request)
     {
         $data = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
-        if (! Auth::attempt([...$data, 'status' => 'active'])) {
-            throw ValidationException::withMessages(['email' => 'Email atau kata sandi tidak sesuai, atau akun sedang dibatasi.']);
+        if (! Auth::attempt($data)) {
+            throw ValidationException::withMessages(['email' => 'Email atau kata sandi tidak sesuai.']);
         }
         $request->session()->regenerate();
 
+        if (Auth::user()->status !== 'active') {
+            $request->session()->forget('url.intended');
+
+            return redirect('/account-status');
+        }
+
         return redirect()->intended(Auth::user()->role === 'admin' ? '/admin' : '/map');
+    }
+
+    public function accountStatus(Request $request)
+    {
+        $user = $request->user();
+        if ($user->status === 'active') {
+            return redirect('/map');
+        }
+
+        // Audit lama tetap menjelaskan pembatasan yang terjadi sebelum pusat notifikasi tersedia.
+        $decision = DB::table('audit_logs')->where(['target_id' => $user->id, 'action' => 'user.'.$user->status])
+            ->orderByDesc('id')->first(['reason', 'created_at']);
+
+        return response()->view('account-status', ['user' => $user, 'decision' => $decision])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     // POST /register. Validasi email unik dan konfirmasi kata sandi. Model User melakukan hashing.
@@ -44,7 +65,7 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         // Cabut juga izin di server, sehingga koordinat lama tidak tetap terlihat penerima.
-        DB::table('location_shares')->where('user_id', $request->user()->id)->update(['state' => 'paused', 'latitude' => null, 'longitude' => null, 'observed_at' => null]);
+        DB::table('location_shares')->where('user_id', $request->user()->id)->update(['state' => 'paused', 'live_token' => null, 'latitude' => null, 'longitude' => null, 'accuracy' => null, 'observed_at' => null]);
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

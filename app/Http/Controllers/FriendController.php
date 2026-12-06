@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Inbox;
 use App\Services\Visibility;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 class FriendController extends Controller
 {
     // Pemeriksaan blokir menggunakan aturan dua arah dari Visibility.
-    public function __construct(private Visibility $visibility) {}
+    public function __construct(private Visibility $visibility, private Inbox $inbox) {}
 
     // GET /api/people. Kembalikan hasil pencarian akun dan permintaan masuk untuk friends.ts.
     public function people(Request $request)
@@ -23,9 +25,14 @@ class FriendController extends Controller
             ->when($search, fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
             ->limit(30)->get(['id', 'name', 'bio'])
             ->filter(fn ($person) => ! $this->visibility->blocked($id, $person->id))->values();
-        $requests = DB::table('friendships as f')->join('users as u', 'u.id', '=', 'f.sender_id')->where(['f.receiver_id' => $id, 'f.state' => 'pending'])->get(['f.id', 'u.name']);
+        $requests = DB::table('friendships as f')->join('users as u', 'u.id', '=', 'f.sender_id')
+            ->where(['f.receiver_id' => $id, 'f.state' => 'pending', 'u.status' => 'active'])
+            ->get(['f.id', 'u.id as user_id', 'u.name'])
+            ->filter(fn ($person) => ! $this->visibility->blocked($id, $person->user_id))->values();
+        $blocked = DB::table('blocks as b')->join('users as u', 'u.id', '=', 'b.blocked_id')
+            ->where('b.user_id', $id)->orderByDesc('b.id')->get(['u.id', 'u.name', 'b.reason']);
 
-        return ['users' => $users, 'requests' => $requests];
+        return ['users' => $users, 'requests' => $requests, 'blocked' => $blocked];
     }
 
     // POST /api/friends. Periksa pasangan yang sama di dua arah sebelum menyimpan status pending.
@@ -36,14 +43,14 @@ class FriendController extends Controller
         ]);
         $id = $request->user()->id;
         $other = (int) $data['user_id'];
-        abort_if($id === $other || $this->visibility->blocked($id, $other), 422);
-        $existing = DB::table('friendships')->whereIn('state', ['pending', 'accepted'])
-            ->where(fn ($pair) => $pair
-                ->where(['sender_id' => $id, 'receiver_id' => $other])
-                ->orWhere(fn ($reverse) => $reverse->where(['sender_id' => $other, 'receiver_id' => $id])))
-            ->exists();
-        abort_if($existing, 422, 'Permintaan sudah ada atau kalian sudah berteman.');
-        DB::table('friendships')->updateOrInsert(['sender_id' => $id, 'receiver_id' => $other], ['state' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        abort_if($id === $other, 422);
+        DB::transaction(function () use ($id, $other, $request) {
+            $target = User::whereKey([$id, $other])->orderBy('id')->lockForUpdate()->get()->find($other);
+            abort_unless($target && $target->status === 'active' && $target->role === 'user' && ! $this->visibility->blocked($id, $other), 422, 'Pengguna ini belum dapat ditambahkan.');
+            abort_if($this->friendshipPair($id, $other)->whereIn('state', ['pending', 'accepted'])->exists(), 422, 'Permintaan sudah ada atau kalian sudah berteman.');
+            DB::table('friendships')->updateOrInsert(['sender_id' => $id, 'receiver_id' => $other], ['state' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+            $this->inbox->send($other, 'friend', 'Permintaan pertemanan', $request->user()->name.' ingin berteman denganmu.', url: '/friends#friend-requests');
+        }, 3);
 
         return response()->json(['message' => 'Permintaan pertemanan terkirim.']);
     }
@@ -54,10 +61,15 @@ class FriendController extends Controller
         $data = $request->validate([
             'accept' => 'required|boolean',
         ]);
-        $updated = DB::table('friendships')
-            ->where(['id' => $friendship, 'receiver_id' => $request->user()->id, 'state' => 'pending'])
-            ->update(['state' => $data['accept'] ? 'accepted' : 'declined', 'updated_at' => now()]);
-        abort_unless($updated, 404);
+        DB::transaction(function () use ($request, $friendship, $data) {
+            $query = DB::table('friendships')->where(['id' => $friendship, 'receiver_id' => $request->user()->id, 'state' => 'pending']);
+            $invite = (clone $query)->lockForUpdate()->first();
+            abort_unless($invite && ! $this->visibility->blocked($invite->receiver_id, $invite->sender_id), 404, 'Permintaan sudah tidak tersedia.');
+            $query->update(['state' => $data['accept'] ? 'accepted' : 'declined', 'updated_at' => now()]);
+            if ($data['accept']) {
+                $this->inbox->send($invite->sender_id, 'friend', 'Permintaan diterima', $request->user()->name.' menerima permintaan pertemananmu.', url: '/chat');
+            }
+        }, 3);
 
         return response()->json(['message' => 'Permintaan diperbarui.']);
     }
@@ -65,10 +77,43 @@ class FriendController extends Controller
     // POST /api/block/{user}. Simpan siapa yang memblokir dan akun yang diblokir.
     public function block(Request $request, int $user)
     {
-        abort_if($user === $request->user()->id, 422);
-        abort_unless(User::whereKey($user)->exists(), 404);
-        DB::table('blocks')->updateOrInsert(['user_id' => $request->user()->id, 'blocked_id' => $user], []);
+        $data = $request->validate(['reason' => 'nullable|string|max:200']);
+        $id = $request->user()->id;
+        abort_if($user === $id, 422);
+        DB::transaction(function () use ($id, $user, $data) {
+            $target = User::whereKey([$id, $user])->orderBy('id')->lockForUpdate()->get()->find($user);
+            abort_unless($target, 404);
+            $key = ['user_id' => $id, 'blocked_id' => $user];
+            if (DB::table('blocks')->where($key)->exists()) {
+                return;
+            }
+
+            DB::table('blocks')->insert([...$key, 'reason' => $data['reason'] ?? null]);
+            $this->friendshipPair($id, $user)->whereIn('state', ['pending', 'accepted'])
+                ->update(['state' => 'declined', 'updated_at' => now()]);
+            $this->inbox->send($id, 'block', 'Pengguna diblokir', "Interaksi dengan {$target->name} dibatasi dua arah.", $data['reason'] ?? null, '/friends#blocked-people');
+        }, 3);
 
         return response()->json(['message' => 'Pengguna diblokir. Akses momen, chat, dan lokasi dibatasi dua arah.']);
+    }
+
+    public function unblock(Request $request, int $user)
+    {
+        DB::transaction(function () use ($request, $user) {
+            $target = User::whereKey($user)->first(['name']);
+            $removed = DB::table('blocks')->where(['user_id' => $request->user()->id, 'blocked_id' => $user])->delete();
+            if ($removed && $target) {
+                $this->inbox->send($request->user()->id, 'block', 'Blokir dibuka', "Blokir yang kamu pasang untuk {$target->name} telah dibuka.", url: '/friends');
+            }
+        }, 3);
+
+        return response()->json(['message' => 'Blokir dibuka. Untuk chat lagi, kirim permintaan pertemanan baru.']);
+    }
+
+    private function friendshipPair(int $user, int $other): Builder
+    {
+        return DB::table('friendships')->where(fn ($pair) => $pair
+            ->where(['sender_id' => $user, 'receiver_id' => $other])
+            ->orWhere(fn ($reverse) => $reverse->where(['sender_id' => $other, 'receiver_id' => $user])));
     }
 }

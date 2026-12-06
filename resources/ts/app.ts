@@ -7,7 +7,10 @@ import './features/friends';
 import './features/map';
 import './features/location';
 import './features/moments';
+import './features/moment-feed';
+import './features/notifications';
 import './features/places';
+import './features/profile';
 import './theme';
 import { iconify } from './icons';
 import { $, toast } from './ui';
@@ -21,8 +24,7 @@ if (sidebar && sidebarToggle && shell) {
 
   function setSidebar(collapsed: boolean) {
     shell!.classList.toggle('sidebar-collapsed', collapsed);
-    sidebar!.inert = collapsed;
-    const label = collapsed ? 'Buka sidebar' : 'Tutup sidebar';
+    const label = collapsed ? 'Perluas sidebar' : 'Perkecil sidebar';
     sidebarToggle!.setAttribute('aria-expanded', String(!collapsed));
     sidebarToggle!.setAttribute('aria-label', label);
     sidebarToggle!.title = label;
@@ -44,8 +46,31 @@ if (sidebar && sidebarToggle && shell) {
 if (!('onpagereveal' in window))
   document.documentElement.classList.add('page-motion-fallback');
 
+const root = document.documentElement;
+if (root.classList.contains('show-launch')) {
+  window.setTimeout(() => {
+    root.classList.add('launch-complete');
+    root.classList.remove('show-launch');
+    try {
+      sessionStorage.setItem('circle.entered', '1');
+    } catch {}
+  }, 650);
+}
+
 const notice = $('[data-notice]');
 if (notice) toast(notice.dataset.notice!);
 const authError = $<HTMLElement>('.auth-card>.form-error');
 authError?.focus();
+document.addEventListener(
+  'error',
+  (event) => {
+    if (
+      event.target instanceof HTMLImageElement &&
+      event.target.hasAttribute('data-avatar-image')
+    ) {
+      event.target.hidden = true;
+    }
+  },
+  true,
+);
 iconify();

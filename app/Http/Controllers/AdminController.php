@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Inbox;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,12 +12,19 @@ use Illuminate\Validation\Rule;
 // PIC Azizah (FR16): moderasi, pembatasan akun, dan riwayat tindakan.
 class AdminController extends Controller
 {
+    public function __construct(private Inbox $inbox) {}
+
     // GET /admin. Muat ringkasan, antrean laporan, akun, dan riwayat tindakan untuk admin.blade.php.
     public function index(Visibility $visibility)
     {
         // Dasbor tidak mengambil koordinat, pesan, atau seluruh momen privat.
-        $users = User::orderBy('id')->get(['id', 'name', 'role', 'status', 'created_at']);
-        $reports = DB::table('reports as r')->join('users as u', 'u.id', '=', 'r.reporter_id')->leftJoin('moments as m', 'm.id', '=', 'r.moment_id')->select('r.*', 'u.name as reporter', 'm.caption')->orderByDesc('r.id')->get();
+        $users = User::orderBy('id')->get(['id', 'name', 'bio', 'role', 'status', 'created_at']);
+        $reports = DB::table('reports as r')
+            ->join('users as u', 'u.id', '=', 'r.reporter_id')
+            ->leftJoin('users as target', 'target.id', '=', 'r.reported_user_id')
+            ->leftJoin('moments as m', 'm.id', '=', 'r.moment_id')
+            ->select('r.*', 'u.name as reporter', 'target.name as reported_name', 'target.status as reported_status', 'm.caption', 'm.status as moment_status')
+            ->orderByDesc('r.id')->get();
         $stats = ['users' => $users->count(), 'circles' => DB::table('circles')->count(), 'moments' => DB::table('moments')->where('status', 'published')->count(), 'reports' => $reports->where('state', 'open')->count()];
         $logs = DB::table('audit_logs as a')->leftJoin('users as u', 'u.id', '=', 'a.actor_id')->orderByDesc('a.id')->limit(20)->get(['a.*', 'u.name']);
         $publicMoments = $visibility->moments(null)
@@ -30,16 +38,28 @@ class AdminController extends Controller
     // POST /admin/reports/{report}. Simpan keputusan, alasan, dan audit dalam satu transaksi.
     public function resolve(Request $request, int $report)
     {
-        $data = $request->validate(['action' => ['required', Rule::in(['dismiss', 'hide'])], 'reason' => 'required|string|min:5|max:500']);
+        $data = $request->validate(['action' => ['required', Rule::in(['dismiss', 'hide', 'suspend'])], 'reason' => 'required|string|min:5|max:500']);
         DB::transaction(function () use ($report, $data, $request) {
             $row = DB::table('reports')->where('id', $report)->lockForUpdate()->first();
             abort_unless($row && $row->state === 'open', 409, 'Laporan sudah ditangani.');
             if ($data['action'] === 'hide') {
-                DB::table('moments')->where('id', $row->moment_id)->update(['status' => 'hidden', 'updated_at' => now()]);
+                $moment = DB::table('moments')->where('id', $row->moment_id)->lockForUpdate()->first();
+                abort_unless($moment && $moment->status === 'published', 422, 'Momen sudah tidak tersedia. Tutup laporan dengan alasan yang sesuai.');
+                $this->hide($moment->id, $moment->user_id, $data['reason']);
+            } elseif ($data['action'] === 'suspend') {
+                $target = User::whereKey($row->reported_user_id)->lockForUpdate()->first();
+                abort_unless($target && $target->role === 'user' && $target->status === 'active', 422, 'Akun sudah tidak aktif. Tutup laporan dengan alasan yang sesuai.');
+                $this->changeStatus($request, $target, 'suspended', $data['reason']);
             }
             DB::table('reports')->where('id', $report)->update(['state' => 'resolved', 'resolution' => $data['reason'], 'updated_at' => now()]);
-            DB::table('audit_logs')->insert(['actor_id' => $request->user()->id, 'action' => 'report.'.$data['action'], 'target_id' => $report, 'reason' => $data['reason'], 'created_at' => now()]);
-        });
+            $this->audit($request, 'report.'.$data['action'], $report, $data['reason']);
+            $outcome = match ($data['action']) {
+                'hide' => 'Momen disembunyikan.',
+                'suspend' => 'Akses akun yang dilaporkan dibatasi.',
+                default => 'Laporan ditutup setelah ditinjau.',
+            };
+            $this->inbox->send($row->reporter_id, 'report', 'Laporan selesai ditinjau', "Laporan #{$report}. {$outcome}", $data['reason']);
+        }, 3);
 
         return redirect('/admin#reports')->with('notice', 'Laporan diselesaikan dan tindakan dicatat.');
     }
@@ -58,6 +78,7 @@ class AdminController extends Controller
             abort_if($target->role === 'admin' || $target->status === 'deleted', 422);
             $target->update(['name' => $data['name'], 'bio' => $data['bio'] ?? '']);
             $this->audit($request, 'user.edit', $user, $data['reason']);
+            $this->inbox->send($user, 'account', 'Profil diperbarui admin', 'Admin memperbarui informasi profilmu.', $data['reason'], '/profile');
         });
 
         return redirect('/admin#users')->with('notice', 'Profil pengguna diperbarui.');
@@ -70,16 +91,10 @@ class AdminController extends Controller
         DB::transaction(function () use ($user, $data, $request) {
             $target = User::whereKey($user)->lockForUpdate()->firstOrFail();
             abort_if($target->role === 'admin', 422, 'Akun admin tidak dapat diubah melalui tindakan ini.');
-            $target->status = $data['status'];
-            $target->save();
-            if ($data['status'] !== 'active') {
-                DB::table('location_shares')->where('user_id', $target->id)->delete();
-                DB::table('sessions')->where('user_id', $target->id)->delete();
-            }
-            $this->audit($request, 'user.'.$data['status'], $user, $data['reason']);
-        });
+            $this->changeStatus($request, $target, $data['status'], $data['reason']);
+        }, 3);
 
-        return redirect('/admin#users')->with('notice','Status akun diperbarui.');
+        return redirect('/admin#users')->with('notice', 'Status akun diperbarui.');
     }
 
     // POST /admin/moments/{moment}/hide. Aksi langsung hanya berlaku untuk momen publik.
@@ -87,13 +102,43 @@ class AdminController extends Controller
     {
         $data = $request->validate(['reason' => 'required|string|min:5|max:500']);
         DB::transaction(function () use ($request, $moment, $visibility, $data) {
-            $record = $visibility->moments(null)->where('m.id', $moment)->lockForUpdate()->first(['m.id']);
+            $record = $visibility->moments(null)->where('m.id', $moment)->lockForUpdate()->first(['m.id', 'm.user_id']);
             abort_unless($record, 404);
-            DB::table('moments')->where('id', $moment)->update(['status' => 'hidden', 'updated_at' => now()]);
+            $this->hide($moment, $record->user_id, $data['reason']);
             $this->audit($request, 'moment.hide', $moment, $data['reason']);
-        });
+        }, 3);
 
         return redirect('/admin#public-moments')->with('notice', 'Momen disembunyikan dari feed dan peta.');
+    }
+
+    private function hide(int $moment, int $owner, string $reason): void
+    {
+        DB::table('moments')->where('id', $moment)->update(['status' => 'hidden', 'updated_at' => now()]);
+        $this->inbox->send($owner, 'moderation', 'Momen disembunyikan', "Momen #{$moment} dihapus dari tampilan feed dan peta.", $reason);
+    }
+
+    private function changeStatus(Request $request, User $target, string $status, string $reason): void
+    {
+        if ($target->status === $status) {
+            return;
+        }
+
+        $target->status = $status;
+        $target->save();
+        if ($status !== 'active') {
+            DB::table('location_shares')->where('user_id', $target->id)->delete();
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))->table(config('session.table'))->where('user_id', $target->id)->delete();
+            }
+        }
+
+        [$title, $message] = match ($status) {
+            'suspended' => ['Akun dibatasi', 'Chat, momen, dan berbagi lokasi dinonaktifkan untuk akunmu.'],
+            'deleted' => ['Akses akun dihapus', 'Admin mencabut akses akunmu ke fitur CIRCLE.'],
+            default => ['Akun aktif kembali', 'Kamu bisa menggunakan fitur CIRCLE lagi.'],
+        };
+        $this->audit($request, 'user.'.$status, $target->id, $reason);
+        $this->inbox->send($target->id, 'account', $title, $message, $reason);
     }
 
     // Simpan pelaku, sasaran, dan alasan dari tindakan pengelolaan.

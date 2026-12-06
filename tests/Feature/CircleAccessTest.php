@@ -282,7 +282,9 @@ class CircleAccessTest extends TestCase
             ->assertRedirect('/admin#users');
         $this->assertDatabaseHas('users', ['id' => $person->id, 'status' => 'deleted']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.deleted', 'target_id' => $person->id]);
-        $this->actingAs($person->fresh())->get('/map')->assertForbidden();
+        $this->actingAs($person->fresh())->get('/map')->assertRedirect('/account-status');
+        $this->getJson('/api/locations')->assertForbidden();
+        $this->get('/account-status')->assertOk()->assertSee('Hapus akses akun uji');
     }
 
     public function test_admin_can_hide_public_moments_directly_and_private_moments_remain_scoped(): void

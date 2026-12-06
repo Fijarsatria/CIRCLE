@@ -1,24 +1,43 @@
-{{-- PIC Roby. Partial menerima satu $moment. URL /media memeriksa izin sebelum mengirim foto. --}}
-<article class="moment-card" data-moment="{{ $moment->id }}">
-  <div class="moment-image"><img src="/media/{{ $moment->id }}"
-      alt="Ilustrasi momen {{ $moment->place_name ?: $moment->name }}" loading="lazy" width="600" height="400"><span
-      class="image-label"><i
-        data-lucide="{{ $moment->audience === 'public' ? 'globe-2' : 'lock-keyhole' }}"></i>{{ ['public' => 'Publik', 'friends' => 'Teman', 'circle' => 'Circle', 'self' => 'Hanya saya'][$moment->audience] }}</span>
+<article class="moment-card moment-slide" id="moment-{{ $moment->id }}" data-moment="{{ $moment->id }}" @unless ($selected) hidden @endunless>
+  <div class="moment-slide-media" data-media="{{ $moment->media_type }}">
+    @if ($moment->media_type === 'video')
+      <video controls playsinline preload="metadata" data-src="/media/{{ $moment->id }}"
+        @if ($selected) src="/media/{{ $moment->id }}" @endif aria-label="Video momen {{ $moment->name }}"></video>
+    @else
+      <img src="/media/{{ $moment->id }}" alt="Momen {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}"
+        width="650" height="650" loading="{{ $selected ? 'eager' : 'lazy' }}" decoding="async" draggable="false">
+    @endif
   </div>
-  <div class="moment-body">
-    <div class="moment-author"><span
-        class="avatar small tone-{{ $moment->user_id % 3 }}">{{ mb_substr($moment->name, 0, 1) }}</span>
+  <div class="moment-details">
+    <div class="moment-author">
+      <x-avatar :user-id="$moment->user_id" :name="$moment->name" :photo="(bool) $moment->has_avatar" />
       <div>
-        <strong>{{ $moment->name }}</strong><small>{{ \Carbon\Carbon::parse($moment->created_at)->diffForHumans() }}</small>
-      </div>@auth<button class="icon-btn report-trigger" data-action="report" data-id="{{ $moment->id }}"
-          aria-label="Laporkan momen {{ $moment->name }}"><i data-lucide="flag"></i></button>
+        <h2>{{ $moment->name }}</h2>
+        <small>{{ \Carbon\Carbon::parse($moment->created_at)->locale('id')->diffForHumans() }}</small>
+      </div>
+      @auth
+        @if (auth()->id() === (int) $moment->user_id)
+          <button type="button" class="icon-btn report-trigger" data-action="delete-moment" data-id="{{ $moment->id }}" aria-label="Hapus momen" title="Hapus momen"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+        @else
+          <button type="button" class="icon-btn report-trigger" data-action="report" data-id="{{ $moment->id }}" aria-label="Laporkan momen" title="Laporkan momen"><i data-lucide="flag" aria-hidden="true"></i></button>
+        @endif
       @endauth
     </div>
-    <p>{{ $moment->caption }}</p>
-    {{-- Parameter moment mengarahkan map.ts untuk fokus ke pin momen ini. --}}
-    @if ($moment->place_name || ($moment->latitude !== null && $moment->longitude !== null))
-      <a class="place-link" href="{{ auth()->check() ? '/map' : '/discover' }}?moment={{ $moment->id }}"><i
-          data-lucide="map-pin"></i>{{ $moment->place_name ?: 'Lihat lokasi di peta' }}<i data-lucide="arrow-up-right"></i></a>
-    @endif
+    <div class="moment-audience">
+      <i data-lucide="{{ $moment->is_public ? 'globe-2' : 'lock-keyhole' }}" aria-hidden="true"></i>
+      <span>{{ ['public' => 'Publik', 'friends' => 'Teman', 'circle' => 'Circle', 'self' => 'Hanya saya'][$moment->audience] }}</span>
+      @if ($moment->circle_badge)
+        <span class="circle-chip" style="--circle-color:{{ $moment->circle_badge['color'] }}"><span aria-hidden="true">{{ $moment->circle_badge['initials'] }}</span>{{ $moment->circle_badge['name'] }}</span>
+      @endif
+    </div>
+    <p class="moment-caption">{{ $moment->caption }}</p>
+    <div class="moment-slide-actions">
+      <button type="button" class="btn-light" data-action="comments" data-id="{{ $moment->id }}"><i data-lucide="message-circle" aria-hidden="true"></i>Komentar</button>
+      @if ($moment->latitude !== null && $moment->longitude !== null)
+        <a class="text-link" href="{{ auth()->check() ? '/map' : '/discover' }}?moment={{ $moment->id }}"><i data-lucide="map-pin" aria-hidden="true"></i>{{ $moment->place_name ?: 'Lihat di peta' }}</a>
+      @elseif ($moment->place_name)
+        <span class="moment-place-name muted small-text"><i data-lucide="map-pin" aria-hidden="true"></i>{{ $moment->place_name }}</span>
+      @endif
+    </div>
   </div>
 </article>

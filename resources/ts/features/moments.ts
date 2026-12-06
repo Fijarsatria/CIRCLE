@@ -1,9 +1,18 @@
-import { $, busy, onActions, openDialog, toast, userId } from '../ui';
+import { api } from '../http';
+import {
+  $,
+  busy,
+  confirmAction,
+  onActions,
+  openDialog,
+  toast,
+  userId,
+} from '../ui';
 import { readPosition } from './location';
 
 // Buka form momen atau laporan dan tampilkan pratinjau foto sebelum dikirim.
 // PIC Roby (FR08/FR09) dan Azizah (FR16 untuk laporan).
-const photo = $<HTMLInputElement>('#photo-input');
+const mediaInput = $<HTMLInputElement>('#moment-media-input');
 let previewUrl: string | undefined;
 
 const audience = $<HTMLSelectElement>('#moment-audience');
@@ -98,25 +107,37 @@ if (momentForm && useLocation && clearLocation && status) {
   });
 }
 
-// Buat pratinjau dari file yang dipilih. Form di dialogs.blade.php yang mengunggahnya.
-photo?.addEventListener('change', () => {
+mediaInput?.addEventListener('change', () => {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  const img = $<HTMLImageElement>('#photo-preview')!;
-  const file = photo.files?.[0];
-  if (!file) {
-    img.hidden = true;
-    return;
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    photo.value = '';
-    img.hidden = true;
-    toast('Pilih foto berukuran maksimal 5 MB.');
+  const image = $<HTMLImageElement>('#photo-preview')!;
+  const video = $<HTMLVideoElement>('#video-preview')!;
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  image.removeAttribute('src');
+  image.hidden = video.hidden = true;
+  const file = mediaInput.files?.[0];
+  if (!file) return;
+  const isVideo =
+    file.type.startsWith('video/') || /\.(mp4|webm)$/i.test(file.name);
+  const limit = Number(
+    isVideo ? mediaInput.dataset.videoLimit : mediaInput.dataset.photoLimit,
+  );
+  if (file.size > limit) {
+    mediaInput.value = '';
+    toast(
+      `Pilih ${isVideo ? 'video' : 'foto'} berukuran maksimal ${limit / 1024 / 1024} MB.`,
+    );
     return;
   }
   previewUrl = URL.createObjectURL(file);
-  img.src = previewUrl;
-  img.hidden = false;
+  const preview = isVideo ? video : image;
+  preview.src = previewUrl;
+  preview.hidden = false;
 });
+$('#create-moment')?.addEventListener('close', () =>
+  $<HTMLVideoElement>('#video-preview')?.pause(),
+);
 
 onActions({
   // Klik Buat momen di header membuka dialog atau mengarahkan guest untuk login.
@@ -130,8 +151,36 @@ onActions({
   },
   // Isikan ID momen tersembunyi sebelum laporan dikirim.
   report(_button, id) {
-    $<HTMLInputElement>('#report-dialog [name="moment_id"]')!.value =
-      String(id);
-    openDialog('report-dialog');
+    openReport(
+      'moment_id',
+      id,
+      'Laporkan momen',
+      'Admin akan meninjau teks momen yang kamu laporkan.',
+    );
+  },
+  'delete-moment'(_button, id) {
+    confirmAction('Hapus momen ini dari feed dan peta?', async () => {
+      const result = await api(`/api/moments/${id}`, 'DELETE');
+      toast(result.message);
+      location.assign('/moments');
+    });
+  },
+  'report-user'(button, id) {
+    openReport(
+      'reported_user_id',
+      id,
+      `Laporkan ${button.dataset.name || 'pengguna'}`,
+      'Laporan hanya dikirim ke admin. Pengguna ini tidak menerima identitas pelapor.',
+    );
   },
 });
+
+function openReport(field: string, id: number, title: string, help: string) {
+  const form = $<HTMLFormElement>('#report-dialog form')!;
+  form.reset();
+  $<HTMLInputElement>(`[name="${field}"]`, form)!.value = String(id);
+  $('.form-error', form)!.hidden = true;
+  $('#report-title')!.textContent = title;
+  $('#report-help')!.textContent = help;
+  openDialog('report-dialog');
+}

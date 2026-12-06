@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CircleBadge;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -30,9 +32,10 @@ class LocationController extends Controller
         $this->visibility->requireMember($user, (int) $data['circle_id']);
         // Token UUID menghubungkan pembaruan berikutnya dengan sesi live yang baru dibuat.
         $token = ($data['mode'] ?? null) === 'live' ? (string) Str::uuid() : null;
-        DB::table('location_shares')->updateOrInsert(
-            ['user_id' => $user, 'circle_id' => $data['circle_id']],
-            [
+        DB::table('location_shares')->upsert(
+            [[
+                'user_id' => $user,
+                'circle_id' => $data['circle_id'],
                 'state' => 'active',
                 'live_token' => $token,
                 // Hapus koordinat sesi sebelumnya. Pin baru muncul setelah endpoint update menerima posisi.
@@ -45,7 +48,9 @@ class LocationController extends Controller
                     : now()->addMinutes((int) $data['minutes']),
                 'created_at' => now(),
                 'updated_at' => now(),
-            ],
+            ]],
+            ['user_id', 'circle_id'],
+            ['state', 'live_token', 'latitude', 'longitude', 'accuracy', 'observed_at', 'expires_at', 'updated_at'],
         );
 
         return response()->json(['message' => 'Sesi berbagi aktif. Menunggu lokasi perangkat.', 'live_token' => $token]);
@@ -105,15 +110,67 @@ class LocationController extends Controller
         if (isset($data['live_token'])) {
             $query->where('live_token', $data['live_token']);
         }
-        $query->update(['state' => 'paused', 'live_token' => null, 'latitude' => null, 'longitude' => null, 'observed_at' => null, 'updated_at' => now()]);
+        $query->update(['state' => 'paused', 'live_token' => null, 'latitude' => null, 'longitude' => null, 'accuracy' => null, 'observed_at' => null, 'updated_at' => now()]);
 
-        return response()->json(['message' => 'Berbagi lokasi dijeda.']);
+        return response()->json(['message' => 'Berbagi lokasi dihentikan.']);
     }
 
     // GET /api/locations. Kirim posisi yang masih segar hanya ke anggota circle yang sudah diterima.
     public function locations(Request $request)
     {
+        return response()->json($this->visiblePositions($request->user()->id))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function stream(Request $request)
+    {
+        // Server bawaan PHP menangani satu permintaan sekaligus. Klien memakai snapshot singkat di sana.
+        if (PHP_SAPI === 'cli-server' || config('session.driver') !== 'database') {
+            return response()->noContent();
+        }
+
         $id = $request->user()->id;
+        $sessionId = $request->session()->getId();
+        ini_set('zlib.output_compression', '0');
+
+        return response()->stream(function () use ($id, $sessionId) {
+            while (ob_get_level() > 0 && @ob_end_flush()) {
+                // Teruskan setiap event tanpa menunggu buffer PHP terisi.
+            }
+
+            $previous = null;
+            $sessions = DB::connection(config('session.connection'))->table(config('session.table'));
+            // Putuskan berkala agar koneksi diperbarui lewat middleware dan tidak menahan worker tanpa batas.
+            $deadline = microtime(true) + 16;
+            for ($tick = 0; ! connection_aborted() && microtime(true) < $deadline; $tick++) {
+                $authorized = (clone $sessions)->where(['id' => $sessionId, 'user_id' => $id])
+                    ->where('last_activity', '>=', now()->subMinutes((int) config('session.lifetime'))->getTimestamp())
+                    ->exists() && DB::table('users')->where(['id' => $id, 'status' => 'active'])->exists();
+
+                if (! $authorized) {
+                    echo "event: revoked\ndata: {}\n\n";
+                    flush();
+
+                    return;
+                }
+
+                $snapshot = $this->visiblePositions($id)->toJson(JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+                if ($snapshot !== $previous) {
+                    echo "data: {$snapshot}\n\n";
+                    $previous = $snapshot;
+                    flush();
+                } elseif ($tick % 4 === 0) {
+                    echo "event: heartbeat\ndata: {}\n\n";
+                    flush();
+                }
+                usleep(1_000_000);
+            }
+        }, headers: ['Content-Type' => 'text/event-stream', 'Cache-Control' => 'private, no-store, no-transform', 'X-Accel-Buffering' => 'no']);
+    }
+
+    private function visiblePositions(int $id): Collection
+    {
+        $now = now();
         // Mulai dari Circle milik pembaca. Undangan berstatus invited belum memberi akses.
         $memberCircles = DB::table('circle_members')
             ->where(['user_id' => $id, 'state' => 'accepted'])
@@ -121,22 +178,26 @@ class LocationController extends Controller
 
         // Setelah menemukan Circle bersama, cek juga status akun dan keanggotaan pengirim.
         // Query hanya mengambil posisi aktif, belum kedaluwarsa, punya koordinat, dan akurasi <= 100 m.
-        $rows = DB::table('location_shares as l')
+        return DB::table('location_shares as l')
             ->join('users as u', 'u.id', '=', 'l.user_id')
+            ->join('circles as c', 'c.id', '=', 'l.circle_id')
             ->join('circle_members as cm', fn ($join) => $join
                 ->on('cm.circle_id', '=', 'l.circle_id')->on('cm.user_id', '=', 'l.user_id'))
             ->whereIn('l.circle_id', $memberCircles)
             ->where(['cm.state' => 'accepted', 'u.status' => 'active', 'l.state' => 'active'])
-            ->where('l.expires_at', '>', now())
+            ->where('l.expires_at', '>', $now)
             ->whereNotNull('l.latitude')
-            ->where('l.observed_at', '>', now()->subMinutes(2))
+            ->where('l.observed_at', '>', $now->copy()->subMinutes(2))
             ->where('l.accuracy', '<=', 100)
-            ->get(['l.user_id', 'l.circle_id', 'u.name', 'l.latitude', 'l.longitude', 'l.accuracy', 'l.observed_at', 'l.expires_at'])
-            // Saring blokir dua arah sebelum koordinat keluar sebagai JSON.
-            ->filter(fn ($position) => ! $this->visibility->blocked($id, $position->user_id))
-            ->values();
-
-        // Tandai respons sebagai privat dan minta browser atau proxy agar tidak menyimpannya.
-        return response()->json($rows)->header('Cache-Control', 'private, no-store');
+            ->whereNotExists(fn ($blocks) => $blocks->selectRaw('1')->from('blocks')
+                ->where(fn ($pair) => $pair->where('user_id', $id)->whereColumn('blocked_id', 'l.user_id'))
+                ->orWhere(fn ($pair) => $pair->where('blocked_id', $id)->whereColumn('user_id', 'l.user_id')))
+            ->orderByDesc('l.observed_at')->orderByDesc('l.id')
+            ->get(['l.user_id', 'l.circle_id', 'c.name as circle_name', 'c.accent', 'u.name', 'u.avatar_path', 'l.latitude', 'l.longitude', 'l.accuracy', 'l.observed_at', 'l.expires_at'])
+            ->each(function ($position) {
+                $position->circle_badge = CircleBadge::make($position->circle_id, $position->circle_name, $position->accent);
+                $position->avatar_url = $position->avatar_path ? '/avatar/'.$position->user_id : null;
+                unset($position->accent, $position->avatar_path);
+            });
     }
 }

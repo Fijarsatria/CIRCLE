@@ -14,7 +14,7 @@ class User extends Authenticatable
     protected $fillable = ['name', 'email', 'password', 'bio', 'visibility'];
 
     // Laravel menyembunyikan atribut ini saat model diubah menjadi JSON.
-    protected $hidden = ['password', 'remember_token', 'email'];
+    protected $hidden = ['password', 'remember_token', 'email', 'avatar_path'];
 
     // Akun yang baru mendaftar dimulai sebagai pengguna biasa dengan profil privat.
     protected $attributes = ['role' => 'user', 'status' => 'active', 'visibility' => 'private', 'bio' => ''];

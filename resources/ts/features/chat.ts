@@ -56,7 +56,17 @@ async function selectChat(button: HTMLElement) {
   // Saat pindah teman, bersihkan pesan dari percakapan sebelumnya sebelum respons tiba.
   $('#messages')?.replaceChildren();
   $('#chat-name')!.textContent = button.dataset.name!;
-  $('#chat-avatar')!.textContent = button.dataset.name!.charAt(0);
+  const sourceAvatar = $('.avatar', button);
+  const chatAvatar = $('#chat-avatar')!;
+  if (sourceAvatar)
+    chatAvatar.replaceChildren(
+      ...[...sourceAvatar.childNodes].map((node) => node.cloneNode(true)),
+    );
+  else chatAvatar.textContent = button.dataset.name!.charAt(0);
+  const report = $('#chat-report')!;
+  report.dataset.id = String(chatUser);
+  report.dataset.name = button.dataset.name;
+  report.hidden = false;
   $$('.chat-person').forEach((b) =>
     b.classList.toggle('selected', b === button),
   );

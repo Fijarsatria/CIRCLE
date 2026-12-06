@@ -14,6 +14,7 @@ export async function api<T = { message: string }>(
   path: string,
   method = 'GET',
   data?: FormData | Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -29,6 +30,7 @@ export async function api<T = { message: string }>(
       headers,
       credentials: 'same-origin',
       cache: 'no-store',
+      signal,
       body:
         data instanceof FormData
           ? data
@@ -72,17 +74,24 @@ for (const form of $$<HTMLFormElement>('form[data-api]'))
     const error = $<HTMLElement>('.form-error', form);
     if (error) error.hidden = true;
     try {
-      const result = await api(
+      const result = await api<{ message: string; id?: number }>(
         form.dataset.api!,
         form.dataset.method || 'POST',
         new FormData(form),
       );
       toast(result.message);
+      if (form.dataset.api === '/api/reports') {
+        document.dispatchEvent(new Event('circle:notifications-changed'));
+      }
       const dialog = form.closest('dialog');
       if (dialog) closeDialog(dialog);
       if (form.hasAttribute('data-circle-create')) {
         form.reset();
         document.dispatchEvent(new Event('circle:memberships-changed'));
+      }
+      if (form.hasAttribute('data-moment-create') && result.id) {
+        location.assign(`/moments?moment=${result.id}`);
+        return;
       }
       if (form.dataset.reload) window.setTimeout(() => location.reload(), 500);
     } catch (error) {

@@ -4,18 +4,34 @@
 {{-- PIC Abdul (FR02). Blade menampilkan atribut akun yang sedang login. --}}
 @section('content')
   <section class="page-intro">
-    <div><span class="eyebrow">DIRIMU, PILIHANMU</span>
-      <h1>Ruang untuk jadi kamu.</h1>
+    <div>
+      <h1>Profil</h1>
+      <p class="muted">Perbarui informasi akun dan atur privasi.</p>
     </div>
   </section>
   <div class="profile-layout">
     <section class="panel">
-      <div class="profile-heading"><span class="avatar large">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>
+      <div class="profile-heading">
+        <x-avatar :user-id="auth()->id()" :name="auth()->user()->name" :photo="(bool) auth()->user()->avatar_path" size="large" id="profile-avatar" />
         <div>
           <h2>{{ auth()->user()->name }}</h2>
           <p class="muted">{{ auth()->user()->email }}</p>
         </div>
       </div>
+      <form class="avatar-form" data-api="/api/profile/avatar" data-reload="1" enctype="multipart/form-data">
+        <label>Foto profil
+          <input type="file" name="avatar" id="avatar-input" accept="image/jpeg,image/png,image/webp" required
+            data-max-bytes="{{ config('circle.avatar_limit_kb') * 1024 }}" aria-describedby="avatar-help">
+        </label>
+        <p class="muted small-text" id="avatar-help">JPG, PNG, atau WebP, maksimal 4 MB.</p>
+        <div class="form-error" role="alert" hidden></div>
+        <div class="button-row">
+          <button type="submit" class="btn-light">Simpan foto</button>
+          @if (auth()->user()->avatar_path)
+            <button type="button" class="danger-link" data-action="avatar-remove">Hapus foto</button>
+          @endif
+        </div>
+      </form>
       {{-- http.ts mengirim PATCH ini ke ProfileController::profile. --}}
       <form data-api="/api/profile" data-method="PATCH">
         <label>Nama<input name="name" value="{{ auth()->user()->name }}" maxlength="60" required></label>
@@ -36,10 +52,10 @@
           perubahan</button>
       </form>
     </section>
-    <aside class="panel"><i data-lucide="shield-check" class="feature-icon"></i>
-      <h2>Privasi dalam genggaman.</h2>
-      <p class="muted">Jeda berbagi kapan saja. Sesi yang habis tidak dapat diakses penerima.</p>
-      <button class="btn-light full" data-action="stop-share">Jeda semua berbagi lokasi</button><a class="btn-light full"
+    <aside class="panel profile-privacy" id="privacy"><span class="feature-icon"><i data-lucide="shield-check" aria-hidden="true"></i></span>
+      <h2>Privasi dan keamanan</h2>
+      <p class="muted">Kamu bisa menghentikan sesi berbagi dari semua tab yang memakai akun ini.</p>
+      <button type="button" class="btn-light full" data-action="stop-all-shares">Hentikan semua berbagi lokasi</button><a class="btn-light full"
         href="/friends">Teman dan blokir</a>
       @if (auth()->user()->role === 'admin')
         <a class="btn-light full" href="/admin">Buka panel admin</a>

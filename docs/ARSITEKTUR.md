@@ -28,8 +28,11 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 | Daftar, masuk, keluar | `/register`, `/login`, `/logout` → `AuthController` | `auth.blade.php`. Menu akun dan tombol keluar di `partials/account-menu.blade.php` | `users`, `sessions`, `location_shares` saat keluar |
 | Peta guest dan user | `/` dan `/discover` → `PageController::discover()`. `/map` → `PageController::map()` | `map.blade.php` menyediakan `#social-map`. `map.ts` membuat peta di elemen itu dengan Leaflet | `moments`, `circle_members`, `location_shares` |
 | Buat circle, undang, terima, keluar | `/circles` → `PageController`. `/api/circles*` → `CircleController` | `circles.blade.php`, `partials/circle-list.blade.php`, `circles.ts` | `circles`, `circle_members` |
-| Berbagi dan hentikan lokasi | `/api/location/*`, `/api/locations` → `LocationController` | `map.blade.php`, dialog `share-location`, `location.ts` untuk GPS dan `map.ts` untuk pin | `location_shares`, `circle_members` |
-| Momen, foto, laporan | `/moments` → `PageController`. `/api/moments*`, `/media/{moment}`, `/api/reports` → `MomentController` | `moments.blade.php`, kartu dan dialog bersama, `moments.ts` | `moments`, `reports`, foto di `storage/app/private/moments/` |
+| Berbagi dan hentikan lokasi | `/api/location/*`, `/api/locations`, `/api/locations/stream` → `LocationController` | `map.blade.php`, dialog `share-location`, `location.ts` untuk GPS dan `map.ts` untuk pin | `location_shares`, `circle_members` |
+| Momen dan media | `/moments` → `PageController`. `/api/moments`, `/media/{moment}` → `MomentController` | `moments.blade.php`, `moment-feed.ts`, dialog unggahan | `moments`, foto dan video di `storage/app/private/moments/` |
+| Komentar momen | `/api/moments/{moment}/comments` → `MomentCommentController` | Dialog komentar dan `moment-feed.ts` | `moment_comments`, `user_notifications` |
+| Foto profil | `/api/profile/avatar`, `/avatar/{user}` → `ProfileController` | `profile.blade.php`, komponen Avatar | `users`, foto di `storage/app/private/avatars/` |
+| Laporan dan notifikasi | `/api/reports` → `ReportController`. `/api/notifications*` → `NotificationController`. `/account-status` → `AuthController` | Dialog laporan, pusat notifikasi, dan halaman status akun | `reports`, `audit_logs`, `user_notifications` |
 | Cari teman, terima permintaan, blokir | `/friends` → `PageController`. `/api/people`, `/api/friends*`, `/api/block/{user}` → `FriendController` | `friends.blade.php`, `friends.ts` | `users`, `friendships`, `blocks` |
 | Chat | `/chat` → `PageController::chat()`. `GET/POST /api/messages/{user}` → `ChatController::messages()` dan `sendMessage()` | `chat.blade.php` membuat form dan daftar teman. `chat.ts` mengirim, membaca, dan menampilkan pesan | `messages`, `friendships` |
 | Profil | `/profile` → `PageController`. `PATCH /api/profile` → `ProfileController` | `profile.blade.php`, `http.ts` | `users` |
@@ -42,7 +45,7 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 
 1. **Guest dan login.** Buka halaman awal sebagai guest. Tunjukkan momen publik, lalu masuk sebagai akun user dari seeder. Tunjukkan `AuthController::login()` dan arah ke `/map`.
 2. **Buat circle.** Buka halaman Circle, buat **Demo Kelompok 8**, lalu tunjukkan `POST /api/circles`. Di `CircleController::createCircle()`, tunjukkan validasi nama lalu transaksi yang menyimpan circle dan pemilik sebagai anggota `accepted`.
-3. **Undangan dan lokasi.** Undang akun kedua, lalu terima melalui jendela privat browser. Daftar anggota berubah di halaman yang sama. Pilih circle penerima dan izinkan perangkat mengirim posisi. Untuk demo, gunakan lokasi simulasi di localhost. Buka filter **Lokasi** di akun kedua, lalu hentikan berbagi dari akun pertama.
+3. **Undangan dan lokasi.** Undang akun kedua, lalu terima melalui jendela privat browser. Pilih circle penerima dan izinkan perangkat mengirim posisi. Untuk demo, gunakan lokasi simulasi di localhost. Pada akun kedua, pilih anggota dari peta dan tekan **Ikuti pergerakan**. Hentikan berbagi dari akun pertama.
 4. **Momen dan privasi.** Buat momen dengan audiens circle. Buka di akun anggota dan bandingkan dengan guest. Jelaskan bahwa `MomentController::media()` memakai aturan audiens yang sama seperti feed.
 5. **Moderasi.** Laporkan momen dari akun user. Buka `/admin` dengan akun admin, tinjau laporan dan tunjukkan baris riwayat tindakan yang baru.
 
@@ -60,4 +63,10 @@ Gunakan `php artisan route:list --path=api/circles` untuk menampilkan rute dan c
 
 ## Cakupan demo
 
-Versi ini memakai login Laravel, MySQL XAMPP, penyimpanan foto lokal, dan polling chat. Akun demo bisa dibuka dari layar masuk. Pesan tersimpan di server CIRCLE dan dibaca saat akun penerima membuka percakapan di instalasi yang sama. `location.ts` mengambil posisi baru setiap 15 detik saat tab aktif dan memperoleh izin. `LocationController` memeriksa status anggota dan menyembunyikan posisi setelah 60 detik tanpa update. GPS di ponsel fisik dan penghapusan metadata foto masih tercatat sebagai pekerjaan lanjutan. Detail rancangan awal ada di [PRD](PRD_CIRCLE.md).
+Versi ini memakai sesi Laravel, MySQL XAMPP, penyimpanan foto lokal, dan polling chat. Akun demo dapat dilihat dari layar masuk. Detail rancangan awal ada di [PRD](PRD_CIRCLE.md).
+
+`location.ts` mengikuti perubahan perangkat dengan `watchPosition` dan meminta bacaan baru ketika perangkat diam. Izin mulai otomatis disimpan per akun di perangkat dan terkait satu circle. Server memeriksa sesi, status akun, keanggotaan circle, blokir, akurasi, dan batas kesegaran. `live-map.ts` menerima posisi dan menyimpan jejak hingga satu menit di memori tab. Jejak dihapus saat akses hilang atau tab ditutup. `map.ts` menampilkan pin momen, kontrol peta, dan pilihan Publik. Pada server pengembangan satu proses, penerima memakai permintaan berkala.
+
+Feed membaca satu momen aktif dari daftar yang disaring oleh `Visibility`. Rute foto, video, dan komentar memakai aturan audiens yang sama. Video dikirim dengan dukungan byte range agar pengguna bisa melompat ke bagian tertentu. Foto profil disimpan privat dan dibuka berdasarkan visibilitas akun, pertemanan, atau circle bersama.
+
+Tindakan moderasi, alasan, dan notifikasi terkait disimpan dalam transaksi yang sama. Pelapor melihat hasil laporan. Pemilik akun atau momen melihat alasan tindakan yang berdampak padanya. Akun dibatasi hanya dapat mengakses status akun, notifikasi miliknya, dan logout.

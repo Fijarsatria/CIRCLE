@@ -7,7 +7,7 @@
   {{-- http.ts membaca token untuk request POST, PATCH, dan DELETE. --}}
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="description" content="CIRCLE menghubungkan tempat, momen, dan orang terdekat, dengan privasi di tanganmu.">
-  <meta name="theme-color" content="#6552d9">
+  <meta name="theme-color" content="#f4f2ff">
   <script>
     // Terapkan tema sebelum CSS dimuat agar navigasi tidak memunculkan kilatan terang.
     (() => {
@@ -17,6 +17,14 @@
       } catch {}
       document.documentElement.dataset.theme = theme === 'dark' || theme === 'light' ?
         theme : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        try {
+          if (!sessionStorage.getItem('circle.entered')) {
+            document.documentElement.classList.add('show-launch');
+            setTimeout(() => document.documentElement.classList.remove('show-launch'), 2200);
+          }
+        } catch {}
+      }
     })();
   </script>
   <title>@yield('title', 'CIRCLE · Dekat dengan duniamu')</title>
@@ -27,9 +35,19 @@
 
 {{-- ui.ts membaca ID dari data-user untuk membedakan akun aktif dari guest. --}}
 
-<body data-user="{{ auth()->id() ?? '' }}">
+<body data-user="{{ auth()->id() ?? '' }}" data-account-status="{{ auth()->user()?->status ?? '' }}">
+  <div class="launch-screen" aria-hidden="true">
+    <div class="launch-identity">
+      <div class="launch-orb"><img src="/media/logo.svg" width="58" height="58" alt=""></div>
+      <strong>CIRCLE</strong>
+      <span class="launch-progress"></span>
+    </div>
+  </div>
   <a class="skip-link" href="#main">Langsung ke isi</a>
   @yield('body')
+  @auth
+    @include('partials.notifications')
+  @endauth
   <div id="toast" role="status" aria-live="polite"></div>
   @if (session('notice'))
     <div class="initial-notice" data-notice="{{ session('notice') }}"></div>

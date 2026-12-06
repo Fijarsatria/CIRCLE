@@ -15,7 +15,7 @@ class PageController extends Controller
     {
         return view('pages.map', [
             ...$this->layoutData('discover', $request),
-            'moments' => $visibility->recentMoments($request->user()),
+            'moments' => $visibility->recentMoments($request->user(), $request->integer('moment')),
         ]);
     }
 
@@ -35,7 +35,7 @@ class PageController extends Controller
         // Key moments menjadi $moments di map.blade.php. Blade memasukkannya sebagai JSON.
         return view('pages.map', [
             ...$this->layoutData('map', $request),
-            'moments' => $visibility->recentMoments($request->user()),
+            'moments' => $visibility->recentMoments($request->user(), $request->integer('moment')),
             'savedPlace' => $savedPlace,
         ]);
     }
@@ -45,7 +45,8 @@ class PageController extends Controller
     {
         return view('pages.moments', [
             ...$this->layoutData('moments', $request),
-            'moments' => $visibility->recentMoments($request->user()),
+            'moments' => $visibility->recentMoments($request->user(), $request->integer('moment')),
+            'focusMoment' => $request->integer('moment'),
         ]);
     }
 
@@ -66,7 +67,7 @@ class PageController extends Controller
         $friends = DB::table('users')
             ->where('status', 'active')
             ->where('id', '!=', $viewerId)
-            ->get(['id', 'name', 'bio'])
+            ->get(['id', 'name', 'bio', 'avatar_path'])
             ->filter(fn ($friend) => $visibility->friends($viewerId, $friend->id));
 
         return view('pages.chat', [...$this->layoutData('chat', $request), 'friends' => $friends]);
