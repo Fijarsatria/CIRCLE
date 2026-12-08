@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Inbox;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 class ChatController extends Controller
 {
     // Laravel menyediakan Visibility untuk mengecek pertemanan dan pemblokiran.
-    public function __construct(private Visibility $visibility) {}
+    public function __construct(private Visibility $visibility, private Inbox $inbox) {}
 
     // GET /api/messages/{user}. $user adalah ID lawan bicara dari URL.
     public function messages(Request $request, int $user)
@@ -19,6 +20,16 @@ class ChatController extends Controller
         // ID pembaca berasal dari sesi. Server mengecek hak akses pada setiap permintaan.
         $viewerId = $request->user()->id;
         $this->requireConversation($viewerId, $user);
+
+        $includeNoticeIds = $request->boolean('with_notification_ids');
+        // Ambil ID sebelum pesan supaya pesan yang datang belakangan tetap belum dibaca.
+        $unreadNoticeIds = $includeNoticeIds
+            ? DB::table('user_notifications')->where([
+                'user_id' => $viewerId,
+                'type' => 'chat',
+                'url' => $this->conversationUrl($user),
+            ])->whereNull('read_at')->orderByDesc('id')->limit(100)->pluck('id')
+            : null;
 
         // Satu percakapan memuat pesan yang dikirim dan diterima oleh pasangan ini.
         $messages = DB::table('messages')
@@ -29,8 +40,12 @@ class ChatController extends Controller
             ->get();
 
         // Dari 50 pesan terbaru, tampilkan pesan yang lebih lama di atas panel chat.
-        return response()->json($messages->reverse()->values())
-            ->header('Cache-Control', 'private, no-store');
+        $messages = $messages->reverse()->values();
+        $result = $includeNoticeIds
+            ? ['messages' => $messages, 'unread_notification_ids' => $unreadNoticeIds]
+            : $messages;
+
+        return response()->json($result)->header('Cache-Control', 'private, no-store');
     }
 
     // POST /api/messages/{user}. Simpan pesan baru untuk lawan bicara yang aktif.
@@ -45,16 +60,24 @@ class ChatController extends Controller
         ]);
 
         // Hubungkan pesan dengan pengirim dari sesi dan penerima dari rute.
-        DB::table('messages')->insert([
-            'body' => $data['body'],
-            'sender_id' => $senderId,
-            'receiver_id' => $user,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        DB::transaction(function () use ($data, $senderId, $user) {
+            DB::table('messages')->insert([
+                'body' => $data['body'],
+                'sender_id' => $senderId,
+                'receiver_id' => $user,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $this->inbox->send($user, 'chat', 'Pesan baru', 'Buka percakapan untuk membaca pesan.', url: $this->conversationUrl($senderId));
+        });
 
         // chat.ts mengambil percakapan lagi setelah penyimpanan berhasil.
         return response()->json(['message' => 'Pesan terkirim.']);
+    }
+
+    private function conversationUrl(int $peer): string
+    {
+        return '/chat?with='.$peer;
     }
 
     private function requireConversation(int $viewer, int $peer): void

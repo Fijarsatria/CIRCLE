@@ -78,8 +78,11 @@ class FriendController extends Controller
             $target = User::whereKey([$id, $other])->orderBy('id')->lockForUpdate()->get()->find($other);
             abort_unless($target && $target->status === 'active' && $target->role === 'user' && ! $this->visibility->blocked($id, $other), 422, 'Pengguna ini belum dapat ditambahkan.');
             abort_if($this->friendshipPair($id, $other)->whereIn('state', ['pending', 'accepted'])->exists(), 422, 'Permintaan sudah ada atau kalian sudah berteman.');
-            DB::table('friendships')->updateOrInsert(['sender_id' => $id, 'receiver_id' => $other], ['state' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
-            $this->inbox->send($other, 'friend', 'Permintaan pertemanan', $request->user()->name.' ingin berteman denganmu.', url: '/friends#friend-requests');
+            $pair = ['sender_id' => $id, 'receiver_id' => $other];
+            $createdAt = now();
+            DB::table('friendships')->updateOrInsert($pair, ['state' => 'pending', 'created_at' => $createdAt, 'updated_at' => $createdAt]);
+            $friendship = DB::table('friendships')->where($pair)->value('id');
+            $this->inbox->send($other, 'friend', 'Permintaan pertemanan', $request->user()->name.' ingin berteman denganmu.', url: $this->inbox->friendRequestUrl($friendship));
         }, 3);
 
         return response()->json(['message' => 'Permintaan pertemanan terkirim.']);
@@ -96,6 +99,8 @@ class FriendController extends Controller
             $invite = (clone $query)->lockForUpdate()->first();
             abort_unless($invite && ! $this->visibility->blocked($invite->receiver_id, $invite->sender_id), 404, 'Permintaan sudah tidak tersedia.');
             $query->update(['state' => $data['accept'] ? 'accepted' : 'declined', 'updated_at' => now()]);
+            $this->inbox->markFriendRequestRead($invite->receiver_id, $invite->id);
+
             if ($data['accept']) {
                 $this->inbox->send($invite->sender_id, 'friend', 'Permintaan diterima', $request->user()->name.' menerima permintaan pertemananmu.', url: '/chat');
             }
@@ -119,11 +124,15 @@ class FriendController extends Controller
             }
 
             DB::table('blocks')->insert([...$key, 'reason' => $data['reason'] ?? null]);
-            $this->friendshipPair($id, $user)->whereIn('state', ['pending', 'accepted'])
-                ->update(['state' => 'declined', 'updated_at' => now()]);
+            $relationships = $this->friendshipPair($id, $user)->whereIn('state', ['pending', 'accepted']);
+            $pendingRequests = (clone $relationships)->where('state', 'pending')->lockForUpdate()->get(['id', 'receiver_id']);
+            $relationships->update(['state' => 'declined', 'updated_at' => now()]);
+            foreach ($pendingRequests as $pendingRequest) {
+                $this->inbox->markFriendRequestRead($pendingRequest->receiver_id, $pendingRequest->id);
+            }
             DB::table('follows')->where(['follower_id' => $id, 'followed_id' => $user])
                 ->orWhere(fn ($reverse) => $reverse->where(['follower_id' => $user, 'followed_id' => $id]))->delete();
-            $this->inbox->send($id, 'block', 'Pengguna diblokir', "Interaksi dengan {$target->name} dibatasi dua arah.", $data['reason'] ?? null, '/friends#blocked-people');
+            $this->inbox->send($id, 'block', 'Pengguna diblokir', "Interaksi dengan {$target->name} dibatasi dua arah.", $data['reason'] ?? null, '/friends#blocked-people', read: true);
         }, 3);
 
         return response()->json(['message' => 'Pengguna diblokir. Akses momen, chat, dan lokasi dibatasi dua arah.']);
@@ -135,7 +144,7 @@ class FriendController extends Controller
             $target = User::whereKey($user)->first(['name']);
             $removed = DB::table('blocks')->where(['user_id' => $request->user()->id, 'blocked_id' => $user])->delete();
             if ($removed && $target) {
-                $this->inbox->send($request->user()->id, 'block', 'Blokir dibuka', "Blokir yang kamu pasang untuk {$target->name} telah dibuka.", url: '/friends');
+                $this->inbox->send($request->user()->id, 'block', 'Blokir dibuka', "Blokir yang kamu pasang untuk {$target->name} telah dibuka.", url: '/friends', read: true);
             }
         }, 3);
 

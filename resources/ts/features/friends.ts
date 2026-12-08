@@ -151,6 +151,7 @@ onActions({
       const result = await api(`/api/friends/${id}/respond`, 'POST', {
         accept: button.dataset.accept === '1',
       });
+      document.dispatchEvent(new Event('circle:notifications-changed'));
       await loadPeople();
       toast(result.message);
     } finally {

@@ -6,8 +6,16 @@ use Illuminate\Support\Facades\DB;
 
 class Inbox
 {
-    public function send(int $userId, string $type, string $title, string $message, ?string $reason = null, ?string $url = null): void
-    {
+    public function send(
+        int $userId,
+        string $type,
+        string $title,
+        string $message,
+        ?string $reason = null,
+        ?string $url = null,
+        bool $read = false,
+    ): void {
+        $createdAt = now();
         DB::table('user_notifications')->insert([
             'user_id' => $userId,
             'type' => $type,
@@ -15,7 +23,28 @@ class Inbox
             'message' => $message,
             'reason' => $reason,
             'url' => $url,
-            'created_at' => now(),
+            'created_at' => $createdAt,
+            'read_at' => $read ? $createdAt : null,
         ]);
+    }
+
+    public function friendRequestUrl(int $friendship): string
+    {
+        return '/friends?request='.$friendship.'#friend-requests';
+    }
+
+    public function markFriendRequestRead(int $receiver, int $friendship): void
+    {
+        $unread = DB::table('user_notifications')
+            ->where(['user_id' => $receiver, 'type' => 'friend'])
+            ->whereNull('read_at');
+
+        (clone $unread)->where('url', $this->friendRequestUrl($friendship))
+            ->update(['read_at' => now()]);
+
+        // Tautan lama tidak memuat ID. Tutup sisanya ketika semua permintaan sudah ditangani.
+        if (! DB::table('friendships')->where(['receiver_id' => $receiver, 'state' => 'pending'])->exists()) {
+            $unread->where('url', '/friends#friend-requests')->update(['read_at' => now()]);
+        }
     }
 }

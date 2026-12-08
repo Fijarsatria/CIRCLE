@@ -13,8 +13,12 @@ type Notice = {
   created_at: string;
 };
 
-type InboxResponse = {
+type UnreadCounts = {
   unread: number;
+  unread_by_type: Record<'chat' | 'friend', number>;
+};
+
+type InboxResponse = UnreadCounts & {
   account_status: string;
   items?: Notice[];
   next_before?: number | null;
@@ -30,6 +34,7 @@ const icons: Record<string, string> = {
   report: 'flag',
   moderation: 'shield-check',
   circle: 'users-round',
+  chat: 'messages-square',
   friend: 'user-round-plus',
   block: 'ban',
   comment: 'message-circle',
@@ -45,14 +50,28 @@ let request = 0;
 let pending = false;
 let writing = false;
 
-function updateCount(count: number) {
+function showBadge(badge: HTMLElement, count: number) {
+  badge.hidden = !count;
+  badge.textContent = count > 99 ? '99+' : String(count);
+}
+
+function updateCounts({ unread: count, unread_by_type }: UnreadCounts) {
   const label = count ? `${count} belum dibaca` : 'Semua sudah dibaca';
   for (const badge of $$('[data-notification-count]')) {
-    badge.hidden = !count;
-    badge.textContent = count > 99 ? '99+' : String(count);
+    showBadge(badge, count);
     badge.parentElement!.setAttribute(
       'aria-label',
       count ? `Notifikasi, ${label}` : 'Notifikasi',
+    );
+  }
+  for (const badge of $$('[data-nav-notification]')) {
+    const type = badge.dataset.navNotification as keyof UnreadCounts['unread_by_type'];
+    const count = unread_by_type[type];
+    const label = badge.dataset.navNotificationLabel!;
+    showBadge(badge, count);
+    badge.parentElement!.setAttribute(
+      'aria-label',
+      count ? `${label}, ${count} belum dibaca` : label,
     );
   }
   const announcement = $('#notification-announcement');
@@ -86,8 +105,8 @@ function drawNotice(item: Notice) {
   </article>`;
 }
 
-async function refresh(inbox = false, before?: number) {
-  if (document.hidden || writing || (pending && !inbox)) return;
+async function refresh(inbox = false, before?: number, force = false) {
+  if (document.hidden || writing || (pending && !inbox && !force)) return;
   const current = ++request;
   pending = true;
   try {
@@ -116,7 +135,7 @@ async function refresh(inbox = false, before?: number) {
       feedback!.textContent = latest ? '' : 'Belum ada notifikasi.';
       iconify();
     }
-    updateCount(result.unread);
+    updateCounts(result);
     if (
       changed &&
       !inbox &&
@@ -147,7 +166,7 @@ async function markRead(id?: number) {
   pending = false;
   readAll!.disabled = true;
   try {
-    const result = await api<{ unread: number }>(
+    const result = await api<UnreadCounts>(
       '/api/notifications/read',
       'POST',
       id ? { id } : { through: latest },
@@ -160,7 +179,7 @@ async function markRead(id?: number) {
         $('h3', item)?.focus({ preventScroll: true });
       button?.remove();
     }
-    updateCount(result.unread);
+    updateCounts(result);
   } catch (error) {
     toast((error as Error).message);
   } finally {
@@ -192,6 +211,6 @@ if (dialog) {
   });
   document.addEventListener(
     'circle:notifications-changed',
-    () => void refresh(dialog.open),
+    () => void refresh(dialog.open, undefined, true),
   );
 }

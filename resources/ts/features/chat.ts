@@ -8,6 +8,11 @@ type Message = {
   created_at: string;
 };
 
+type Conversation = {
+  messages: Message[];
+  unread_notification_ids: number[];
+};
+
 const form = $<HTMLFormElement>('#chat-form');
 if (form) initializeChat(form);
 
@@ -74,6 +79,16 @@ function initializeChat(form: HTMLFormElement) {
     if (atBottom || stickToBottom) messages.scrollTop = messages.scrollHeight;
   }
 
+  async function markConversationRead(ids: number[], signal: AbortSignal) {
+    if (!ids.length) return;
+    try {
+      await api('/api/notifications/read', 'POST', { ids }, signal);
+      document.dispatchEvent(new Event('circle:notifications-changed'));
+    } catch {
+      // Poll berikutnya mencoba lagi jika notifikasi masih belum dibaca.
+    }
+  }
+
   async function loadMessages(force = false) {
     if (!recipient || document.hidden || (read && !force)) return;
     read?.abort();
@@ -81,8 +96,8 @@ function initializeChat(form: HTMLFormElement) {
     const peer = recipient;
     read = controller;
     try {
-      const rows = await api<Message[]>(
-        `/api/messages/${peer}`,
+      const result = await api<Conversation>(
+        `/api/messages/${peer}?with_notification_ids=1`,
         'GET',
         undefined,
         controller.signal,
@@ -90,7 +105,8 @@ function initializeChat(form: HTMLFormElement) {
       if (read !== controller || recipient !== peer || document.hidden) return;
       unavailable = false;
       showFeedback('');
-      renderRows(rows, force);
+      renderRows(result.messages, force);
+      await markConversationRead(result.unread_notification_ids, controller.signal);
     } catch (error) {
       if (
         read !== controller ||

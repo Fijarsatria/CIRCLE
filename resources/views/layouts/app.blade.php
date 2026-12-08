@@ -37,6 +37,9 @@
               href="{{ !auth()->check() && $key === 'map' ? '/' : '/' . $key }}"
               @if ($activePage === $key) aria-current="page" @endif>
               <i data-lucide="{{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span>
+              @if ($key === 'chat')
+                @include('partials.nav-notification-badge', ['type' => 'chat'])
+              @endif
             </a>
           @endforeach
           @auth
@@ -45,6 +48,9 @@
               <a class="nav-link {{ $activePage === $key ? 'selected' : '' }}" title="{{ $label }}" href="/{{ $key }}"
                 @if ($activePage === $key) aria-current="page" @endif>
                 <i data-lucide="{{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span>
+                @if ($key === 'friends')
+                  @include('partials.nav-notification-badge', ['type' => 'friend'])
+                @endif
               </a>
             @endforeach
           @endauth
@@ -92,6 +98,9 @@
         class="{{ $activePage === $key ? 'selected' : '' }}"
         @if ($activePage === $key) aria-current="page" @endif>
         <i data-lucide="{{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span>
+        @if ($key === 'chat')
+          @include('partials.nav-notification-badge', ['type' => 'chat'])
+        @endif
       </a>
     @endforeach
   </nav>

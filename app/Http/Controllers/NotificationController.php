@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -12,7 +13,7 @@ class NotificationController extends Controller
         $data = $request->validate(['before' => 'sometimes|integer|min:1', 'summary' => 'sometimes|boolean']);
         $inbox = DB::table('user_notifications')->where('user_id', $request->user()->id);
         $result = [
-            'unread' => (clone $inbox)->whereNull('read_at')->count(),
+            ...$this->unreadCounts($inbox),
             'account_status' => $request->user()->status,
         ];
 
@@ -28,13 +29,38 @@ class NotificationController extends Controller
 
     public function read(Request $request)
     {
-        $data = $request->validate(['id' => 'required_without:through|prohibits:through|integer|min:1', 'through' => 'required_without:id|prohibits:id|integer|min:1']);
+        $data = $request->validate([
+            'id' => 'required_without_all:through,ids|prohibits:through,ids|integer|min:1',
+            'through' => 'required_without_all:id,ids|prohibits:id,ids|integer|min:1',
+            'ids' => 'required_without_all:id,through|prohibits:id,through|array|list|min:1|max:100',
+            'ids.*' => 'required|integer|min:1',
+        ]);
         $inbox = DB::table('user_notifications')->where('user_id', $request->user()->id);
+        $unread = (clone $inbox)->whereNull('read_at');
 
-        (clone $inbox)->whereNull('read_at')
-            ->when(isset($data['id']), fn ($query) => $query->where('id', $data['id']), fn ($query) => $query->where('id', '<=', $data['through']))
-            ->update(['read_at' => now()]);
+        if (isset($data['through'])) {
+            $unread->where('id', '<=', $data['through']);
+        } else {
+            $unread->whereIn('id', $data['ids'] ?? [$data['id']]);
+        }
 
-        return response()->json(['unread' => $inbox->whereNull('read_at')->count()]);
+        $unread->update(['read_at' => now()]);
+
+        return response()->json($this->unreadCounts($inbox))->header('Cache-Control', 'private, no-store');
+    }
+
+    private function unreadCounts(Builder $inbox): array
+    {
+        $counts = (clone $inbox)->whereNull('read_at')
+            ->selectRaw('type, COUNT(*) as total')
+            ->groupBy('type')->pluck('total', 'type');
+
+        return [
+            'unread' => $counts->sum(),
+            'unread_by_type' => [
+                'chat' => (int) $counts->get('chat', 0),
+                'friend' => (int) $counts->get('friend', 0),
+            ],
+        ];
     }
 }

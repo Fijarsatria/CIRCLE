@@ -462,6 +462,7 @@ svg.lucide {
   width: min(calc(100% - 22px), 288px);
 }
 .bottom-nav a {
+  position: relative;
   display: grid;
   min-height: 53px;
   justify-items: center;
@@ -632,6 +633,17 @@ svg.lucide {
   font-size: 0.65rem;
   line-height: 1.45;
   box-shadow: 0 3px 6px #74244228;
+}
+.nav-notification-count {
+  position: static;
+  margin-inline-start: auto;
+  text-align: center;
+  white-space: nowrap;
+}
+.bottom-nav .nav-notification-count,
+.compact-sidebar .sidebar .nav-notification-count {
+  position: absolute;
+  inset: 2px 4px auto auto;
 }
 
 .page-intro {
@@ -2056,7 +2068,7 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
     justify-content: center;
     padding: 5px;
   }
-  .compact-sidebar .app-shell .nav-link > span {
+  .compact-sidebar .app-shell .nav-link > span:not(.nav-notification-count) {
     position: absolute;
     width: 1px;
     height: 1px;

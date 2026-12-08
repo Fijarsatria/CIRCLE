@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\Inbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -57,15 +58,26 @@ class ModerationInboxTest extends TestCase
 
         $this->actingAs($blocker)->postJson($url, ['reason' => $reason])->assertOk();
         $this->postJson($url, ['reason' => $reason])->assertOk();
-        $notice = $this->getJson('/api/notifications')->assertJsonPath('unread', 1)->assertJsonPath('items.0.reason', $reason);
-        $id = $notice->json('items.0.id');
+        $notice = $this->getJson('/api/notifications')
+            ->assertJsonPath('unread', 0)
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.reason', $reason);
+        $this->assertNotNull($notice->json('items.0.read_at'));
+
+        app(Inbox::class)->send($blocker->id, 'report', 'Status laporan', 'Laporan sudah ditinjau.');
+        $id = DB::table('user_notifications')->where('type', 'report')->value('id');
         $this->actingAs($peer)->postJson('/api/notifications/read', ['id' => $id])->assertJsonPath('unread', 0);
         $this->getJson('/api/people')->assertDontSee($reason);
         $this->getJson('/api/notifications')->assertJsonCount(0, 'items');
 
         $this->actingAs($blocker)->deleteJson($url)->assertOk();
-        $this->postJson('/api/notifications/read', ['through' => $id])->assertJsonPath('unread', 1);
         $this->assertDatabaseMissing('blocks', ['user_id' => $blocker->id, 'blocked_id' => $peer->id]);
-        $this->getJson('/api/notifications')->assertJsonPath('items.0.title', 'Blokir dibuka');
+        $notice = $this->getJson('/api/notifications')
+            ->assertJsonPath('unread', 1)
+            ->assertJsonPath('items.0.title', 'Blokir dibuka')
+            ->assertJsonPath('items.1.id', $id)
+            ->assertJsonPath('items.1.read_at', null);
+        $this->assertNotNull($notice->json('items.0.read_at'));
+        $this->postJson('/api/notifications/read', ['through' => $id])->assertJsonPath('unread', 0);
     }
 }

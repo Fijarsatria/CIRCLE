@@ -10,7 +10,9 @@
       <a href="/admin"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Panel Admin</a>
     @endif
     <a href="/profile"><i data-lucide="user-round" aria-hidden="true"></i>Profil</a>
-    <a href="/friends"><i data-lucide="user-round-plus" aria-hidden="true"></i>Temukan teman</a>
+    <a href="/friends"><i data-lucide="user-round-plus" aria-hidden="true"></i>Temukan teman
+      @include('partials.nav-notification-badge', ['type' => 'friend', 'label' => 'Temukan teman'])
+    </a>
     <a href="/places"><i data-lucide="bookmark" aria-hidden="true"></i>Tempat tersimpan</a>
     <button type="button" data-account-stop data-action="stop-share" hidden>
       <i data-lucide="pause" aria-hidden="true"></i>Hentikan berbagi lokasi
