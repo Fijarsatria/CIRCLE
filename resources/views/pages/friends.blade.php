@@ -13,7 +13,7 @@
   <form id="people-search" class="search-form">
     <label class="sr-only" for="people-q">Cari nama
       pengguna</label><i data-lucide="search"></i>
-    <input id="people-q" name="q" type="search" placeholder="Cari nama teman…">
+    <input id="people-q" name="q" type="search" maxlength="100" placeholder="Cari nama teman…">
     <button class="btn-primary">Cari</button>
   </form>
   <div class="friends-grid">

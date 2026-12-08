@@ -1,6 +1,7 @@
 // Vite memuat kode bersama dan interaksi dari setiap fitur Blade.
 import './http';
 import './features/admin';
+import './features/auth';
 import './features/circles';
 import './features/chat';
 import './features/friends';
@@ -23,7 +24,7 @@ if (sidebar && sidebarToggle && shell) {
   const storageKey = 'circle.sidebarCollapsed';
 
   function setSidebar(collapsed: boolean) {
-    shell!.classList.toggle('sidebar-collapsed', collapsed);
+    document.documentElement.classList.toggle('compact-sidebar', collapsed);
     const label = collapsed ? 'Perluas sidebar' : 'Perkecil sidebar';
     sidebarToggle!.setAttribute('aria-expanded', String(!collapsed));
     sidebarToggle!.setAttribute('aria-label', label);
@@ -41,10 +42,6 @@ if (sidebar && sidebarToggle && shell) {
     } catch {}
   });
 }
-
-// Browser tanpa transisi antar-dokumen tetap bisa menampilkan animasi masuk.
-if (!('onpagereveal' in window))
-  document.documentElement.classList.add('page-motion-fallback');
 
 const root = document.documentElement;
 if (root.classList.contains('show-launch')) {

@@ -31,6 +31,11 @@ async function loadPlaces() {
   }
 }
 void loadPlaces();
+$<HTMLFormElement>('form[data-api="/api/places"]')?.addEventListener('circle:saved', (event) => {
+  (event.currentTarget as HTMLFormElement).reset();
+  $('#place-location-feedback')!.textContent = '';
+  void loadPlaces();
+});
 
 const useLocation = $<HTMLButtonElement>('#place-use-location');
 useLocation?.addEventListener('click', async () => {

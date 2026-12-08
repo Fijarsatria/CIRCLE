@@ -27,6 +27,60 @@ function initializeFeed(viewer: HTMLElement) {
   if (!slides.length || !counter) return;
   let current = slides.findIndex((slide) => !slide.hidden);
 
+  function removeMoments(matches: (slide: HTMLElement) => boolean, focusNext = true) {
+    const active = slides[current];
+    for (let index = slides.length - 1; index >= 0; index--) {
+      if (!matches(slides[index])) continue;
+      $<HTMLVideoElement>('video', slides[index])?.pause();
+      slides[index].remove();
+      stories[index].remove();
+      slides.splice(index, 1);
+      stories.splice(index, 1);
+    }
+    if (!slides.length) {
+      $('.moment-stories', viewer)!.hidden = true;
+      $('.moment-pager', viewer)!.hidden = true;
+      $('#moment-feed-empty', viewer)!.hidden = false;
+      const url = new URL(location.href);
+      url.searchParams.delete('moment');
+      url.hash = '';
+      history.replaceState(null, '', url);
+      if (focusNext) $('.moment-feed-switch a[aria-current]', viewer)?.focus();
+      return;
+    }
+    const activeIndex = slides.indexOf(active);
+    current = activeIndex >= 0 ? activeIndex : Math.min(current, slides.length - 1);
+    show(current, true);
+    if (focusNext) stories[current].focus({ preventScroll: true });
+  }
+
+  onActions({
+    async 'follow-author'(button, id) {
+      const controls = $$<HTMLButtonElement>(`[data-action="follow-author"][data-id="${id}"]`, viewer);
+      controls.forEach((control) => { control.disabled = true; });
+      try {
+        const method = button.getAttribute('aria-pressed') === 'true' ? 'DELETE' : 'PUT';
+        const result = await api<{ following: boolean; message: string }>(`/api/follows/${id}`, method);
+        for (const control of controls) {
+          control.setAttribute('aria-pressed', String(result.following));
+          control.innerHTML = result.following
+            ? '<i data-lucide="user-round-check" aria-hidden="true"></i><span>Mengikuti</span>'
+            : '<i data-lucide="user-round-plus" aria-hidden="true"></i><span>Ikuti</span>';
+        }
+        if (!result.following && viewer.dataset.feed === 'following')
+          removeMoments((slide) => Number(slide.dataset.author) === id);
+        iconify();
+        toast(result.message);
+      } finally {
+        controls.forEach((control) => { control.disabled = false; });
+      }
+    },
+  });
+  document.addEventListener('circle:moment-deleted', (event) => {
+    const id = (event as CustomEvent<number>).detail;
+    removeMoments((slide) => Number(slide.dataset.moment) === id, false);
+  });
+
   function show(index: number, updateUrl: boolean) {
     if (index < 0 || index >= slides.length) return;
     const previous = slides[current];
@@ -59,12 +113,12 @@ function initializeFeed(viewer: HTMLElement) {
     if (updateUrl) history.replaceState(null, '', stories[index].href);
   }
 
-  stories.forEach((story, index) =>
+  stories.forEach((story) =>
     story.addEventListener('click', (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
         return;
       event.preventDefault();
-      show(index, true);
+      show(stories.indexOf(story), true);
     }),
   );
   steps.forEach((button) =>
@@ -106,7 +160,7 @@ function initializeFeed(viewer: HTMLElement) {
   );
   show(hashIndex >= 0 ? hashIndex : Math.max(0, current), false);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) $<HTMLVideoElement>('video', slides[current])?.pause();
+    if (document.hidden && slides[current]) $<HTMLVideoElement>('video', slides[current])?.pause();
   });
 }
 

@@ -1,4 +1,4 @@
-<article class="moment-card moment-slide" id="moment-{{ $moment->id }}" data-moment="{{ $moment->id }}" @unless ($selected) hidden @endunless>
+<article class="moment-card moment-slide" id="moment-{{ $moment->id }}" data-moment="{{ $moment->id }}" data-author="{{ $moment->user_id }}" @unless ($selected) hidden @endunless>
   <div class="moment-slide-media" data-media="{{ $moment->media_type }}">
     @if ($moment->media_type === 'video')
       <video controls playsinline preload="metadata" data-src="/media/{{ $moment->id }}"
@@ -26,6 +26,15 @@
     <div class="moment-audience">
       <i data-lucide="{{ $moment->is_public ? 'globe-2' : 'lock-keyhole' }}" aria-hidden="true"></i>
       <span>{{ ['public' => 'Publik', 'friends' => 'Teman', 'circle' => 'Circle', 'self' => 'Hanya saya'][$moment->audience] }}</span>
+      @auth
+        @if ((int) $moment->user_id !== auth()->id() && ($moment->is_public || $moment->is_following))
+          <button class="moment-follow" type="button" data-action="follow-author" data-id="{{ $moment->user_id }}"
+            aria-label="Ikuti {{ $moment->name }}" aria-pressed="{{ $moment->is_following ? 'true' : 'false' }}">
+            <i data-lucide="{{ $moment->is_following ? 'user-round-check' : 'user-round-plus' }}" aria-hidden="true"></i>
+            <span>{{ $moment->is_following ? 'Mengikuti' : 'Ikuti' }}</span>
+          </button>
+        @endif
+      @endauth
       @if ($moment->circle_badge)
         <span class="circle-chip" style="--circle-color:{{ $moment->circle_badge['color'] }}"><span aria-hidden="true">{{ $moment->circle_badge['initials'] }}</span>{{ $moment->circle_badge['name'] }}</span>
       @endif

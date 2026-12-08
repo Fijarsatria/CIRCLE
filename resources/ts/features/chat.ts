@@ -1,8 +1,6 @@
-import { api } from '../http';
-import { $, $$, busy, escapeHtml, parseDate, toast, userId } from '../ui';
+import { api, RequestError } from '../http';
+import { $, $$, escapeHtml, parseDate, toast, userId } from '../ui';
 
-// PIC Roby (FR10). Menghubungkan panel Blade dengan endpoint ChatController.
-// Bentuk satu baris pesan yang dikembalikan ChatController::messages.
 type Message = {
   id: number;
   sender_id: number;
@@ -10,106 +8,201 @@ type Message = {
   created_at: string;
 };
 
-let chatUser = 0;
-let lastMessageIds = '';
-// GET pesan lawan bicara aktif. Isi panel #messages dengan respons JSON.
-async function loadMessages() {
-  const recipient = chatUser;
-  const messages = $('#messages');
-  if (!recipient || document.hidden || !messages) return;
-  try {
-    const rows = await api<Message[]>(`/api/messages/${recipient}`);
-    // Abaikan respons lama bila pengguna beralih chat atau meninggalkan panel.
-    if (chatUser !== recipient || document.hidden || !messages.isConnected)
-      return;
-    // Bandingkan ID pesan supaya panel tidak terus digambar ulang saat isinya sama.
-    const identity = rows.map((message) => message.id).join(',');
-    if (identity === lastMessageIds && messages.childElementCount) return;
-    lastMessageIds = identity;
-    messages.innerHTML = rows.length
-      ? rows
-          .map((message) => {
-            // Pesan sendiri memakai kelas mine. Escape isi pesan sebelum masuk ke HTML.
-            const bubbleClass =
-              message.sender_id === userId ? 'message mine' : 'message';
-            const messageTime = parseDate(
-              message.created_at,
-            ).toLocaleTimeString('id-ID', {
-              hour: '2-digit',
-              minute: '2-digit',
-            });
-            return `<div class="${bubbleClass}">${escapeHtml(message.body)}<small>${escapeHtml(messageTime)}</small></div>`;
-          })
-          .join('')
-      : '<div class="chat-empty">Belum ada pesan. Mulai dengan satu sapaan.</div>';
-    messages.scrollTop = messages.scrollHeight;
-  } catch (error) {
-    if (chatUser === recipient && !document.hidden && messages.isConnected)
-      messages.textContent = (error as Error).message;
-  }
-}
-// Baca ID dan nama dari tombol teman di pages/chat.blade.php, lalu aktifkan form.
-async function selectChat(button: HTMLElement) {
-  $('.chat-layout')?.classList.add('has-conversation');
-  chatUser = Number(button.dataset.chatUser);
-  lastMessageIds = '';
-  // Saat pindah teman, bersihkan pesan dari percakapan sebelumnya sebelum respons tiba.
-  $('#messages')?.replaceChildren();
-  $('#chat-name')!.textContent = button.dataset.name!;
-  const sourceAvatar = $('.avatar', button);
-  const chatAvatar = $('#chat-avatar')!;
-  if (sourceAvatar)
-    chatAvatar.replaceChildren(
-      ...[...sourceAvatar.childNodes].map((node) => node.cloneNode(true)),
-    );
-  else chatAvatar.textContent = button.dataset.name!.charAt(0);
-  const report = $('#chat-report')!;
-  report.dataset.id = String(chatUser);
-  report.dataset.name = button.dataset.name;
-  report.hidden = false;
-  $$('.chat-person').forEach((b) =>
-    b.classList.toggle('selected', b === button),
-  );
-  $$<HTMLInputElement | HTMLButtonElement>(
-    '#chat-form input,#chat-form button',
-  ).forEach((x) => (x.disabled = false));
-  await loadMessages();
-}
-for (const b of $$('[data-chat-user]'))
-  b.addEventListener('click', () => void selectChat(b));
-// Tautan /chat?with=ID bisa membuka teman tertentu. Desktop memilih teman pertama sebagai awal.
-const selected = Number(new URLSearchParams(location.search).get('with'));
-const initial = $(`[data-chat-user="${selected}"]`) || $('[data-chat-user]');
-if (initial && (selected || matchMedia('(min-width:600px)').matches))
-  void selectChat(initial);
-// Di layar kecil, tombol kembali menutup percakapan dan menghentikan polling.
-$('[data-chat-back]')?.addEventListener('click', () => {
-  $('.chat-layout')?.classList.remove('has-conversation');
-  chatUser = 0;
-});
-// Form mengirim body ke ChatController::sendMessage, lalu mengambil percakapan terbaru.
-$<HTMLFormElement>('#chat-form')?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = e.currentTarget as HTMLFormElement;
-  if (!chatUser) return;
-  busy(f, true);
-  try {
-    await api(`/api/messages/${chatUser}`, 'POST', new FormData(f));
-    f.reset();
-    await loadMessages();
-  } catch (error) {
-    toast((error as Error).message);
-  } finally {
-    busy(f, false);
-  }
-});
-// Penerima mengambil pesan baru tiap lima detik saat membuka percakapan.
-window.setInterval(() => {
-  if (!document.hidden && chatUser) void loadMessages();
-}, 5000);
+const form = $<HTMLFormElement>('#chat-form');
+if (form) initializeChat(form);
 
-// Bersihkan panel saat tab tersembunyi, lalu muat ulang ketika pengguna kembali.
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) $('#messages')?.replaceChildren();
-  else if (chatUser) void loadMessages();
-});
+function initializeChat(form: HTMLFormElement) {
+  const layout = $('.chat-layout')!;
+  const input = $<HTMLInputElement>('#message-body')!;
+  const send = $<HTMLButtonElement>('button[type="submit"]', form)!;
+  const messages = $('#messages')!;
+  const feedback = $('#chat-feedback')!;
+  const name = $('#chat-name')!;
+  const people = $$<HTMLButtonElement>('[data-chat-user]');
+  const compact = matchMedia(
+    '(max-width: 767px), (max-height: 540px) and (max-width: 1023px)',
+  );
+  const drafts = new Map<number, string>();
+  const sending = new Set<number>();
+  let recipient = 0;
+  let unavailable = false;
+  let read: AbortController | undefined;
+  let rendered: number[] = [];
+  const clock = new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  function composer() {
+    const pending = sending.has(recipient);
+    input.disabled = !recipient || unavailable;
+    send.disabled = input.disabled || pending || !input.value.trim();
+    form.setAttribute('aria-busy', String(pending));
+  }
+
+  function showFeedback(message: string) {
+    feedback.textContent = message;
+    feedback.hidden = !message;
+  }
+
+  function renderRows(rows: Message[], stickToBottom: boolean) {
+    if (
+      rows.length === rendered.length &&
+      rows.every((row, i) => row.id === rendered[i]) &&
+      messages.childElementCount
+    ) {
+      if (stickToBottom) messages.scrollTop = messages.scrollHeight;
+      return;
+    }
+
+    const atBottom =
+      messages.scrollHeight - messages.scrollTop - messages.clientHeight < 48;
+    const append =
+      rendered.length > 0 && rendered.every((id, i) => rows[i]?.id === id);
+    const markup = (append ? rows.slice(rendered.length) : rows)
+      .map((row) => {
+        const bubble = row.sender_id === userId ? 'message mine' : 'message';
+        return `<div class="${bubble}">${escapeHtml(row.body)}<small>${clock.format(parseDate(row.created_at))}</small></div>`;
+      })
+      .join('');
+
+    if (append) messages.insertAdjacentHTML('beforeend', markup);
+    else
+      messages.innerHTML =
+        markup || '<div class="chat-empty">Belum ada pesan.</div>';
+    rendered = rows.map((row) => row.id);
+    if (atBottom || stickToBottom) messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function loadMessages(force = false) {
+    if (!recipient || document.hidden || (read && !force)) return;
+    read?.abort();
+    const controller = new AbortController();
+    const peer = recipient;
+    read = controller;
+    try {
+      const rows = await api<Message[]>(
+        `/api/messages/${peer}`,
+        'GET',
+        undefined,
+        controller.signal,
+      );
+      if (read !== controller || recipient !== peer || document.hidden) return;
+      unavailable = false;
+      showFeedback('');
+      renderRows(rows, force);
+    } catch (error) {
+      if (
+        read !== controller ||
+        controller.signal.aborted ||
+        recipient !== peer
+      )
+        return;
+      if (
+        error instanceof RequestError &&
+        [401, 403, 404].includes(error.status)
+      ) {
+        unavailable = true;
+        rendered = [];
+        messages.replaceChildren();
+      }
+      showFeedback((error as Error).message);
+    } finally {
+      if (read === controller) {
+        read = undefined;
+        composer();
+      }
+    }
+  }
+
+  function selectChat(button: HTMLButtonElement, focusHeading = false) {
+    if (recipient) drafts.set(recipient, input.value);
+    recipient = Number(button.dataset.chatUser);
+    unavailable = false;
+    rendered = [];
+    input.value = drafts.get(recipient) ?? '';
+    layout.classList.add('has-conversation');
+    name.textContent = button.dataset.name ?? '';
+    const sourceAvatar = $('.avatar', button);
+    if (sourceAvatar)
+      $('#chat-avatar')!.replaceChildren(
+        ...[...sourceAvatar.childNodes].map((node) => node.cloneNode(true)),
+      );
+    const report = $('#chat-report')!;
+    report.dataset.id = String(recipient);
+    report.dataset.name = button.dataset.name;
+    report.hidden = false;
+    for (const person of people) {
+      person.classList.toggle('selected', person === button);
+      person.setAttribute('aria-pressed', String(person === button));
+    }
+    messages.replaceChildren();
+    showFeedback('Memuat percakapan…');
+    composer();
+    if (focusHeading) name.focus({ preventScroll: true });
+    void loadMessages(true);
+  }
+
+  for (const person of people)
+    person.addEventListener('click', () => selectChat(person, compact.matches));
+  const preferred = Number(new URLSearchParams(location.search).get('with'));
+  const initial = people.find(
+    (person) => Number(person.dataset.chatUser) === preferred,
+  );
+  if (initial) selectChat(initial);
+  else if (!compact.matches && people[0]) selectChat(people[0]);
+  compact.addEventListener('change', (state) => {
+    if (!state.matches && !recipient && people[0]) selectChat(people[0]);
+  });
+
+  $('[data-chat-back]')?.addEventListener('click', () => {
+    drafts.set(recipient, input.value);
+    const previous = people.find(
+      (person) => Number(person.dataset.chatUser) === recipient,
+    );
+    previous?.setAttribute('aria-pressed', 'false');
+    previous?.classList.remove('selected');
+    recipient = 0;
+    unavailable = false;
+    read?.abort();
+    read = undefined;
+    messages.replaceChildren();
+    layout.classList.remove('has-conversation');
+    composer();
+    previous?.focus();
+  });
+
+  input.addEventListener('input', composer);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const peer = recipient;
+    const draft = input.value;
+    const body = draft.trim();
+    if (!peer || !body || unavailable || sending.has(peer)) return;
+    sending.add(peer);
+    composer();
+    try {
+      await api(`/api/messages/${peer}`, 'POST', { body });
+      if (drafts.get(peer) === draft) drafts.delete(peer);
+      if (recipient === peer) {
+        if (input.value === draft) input.value = '';
+        await loadMessages(true);
+      }
+    } catch (error) {
+      toast((error as Error).message);
+    } finally {
+      sending.delete(peer);
+      composer();
+    }
+  });
+
+  window.setInterval(() => void loadMessages(), 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      read?.abort();
+      read = undefined;
+      rendered = [];
+      messages.replaceChildren();
+    } else void loadMessages();
+  });
+}

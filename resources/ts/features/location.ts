@@ -501,7 +501,6 @@ onActions({
 });
 
 renderSharing();
-document.addEventListener('circle:page-changed', () => renderSharing(state));
 if (userId && document.body.dataset.accountStatus === 'active') {
   watchPosition();
   void startAutomatically();

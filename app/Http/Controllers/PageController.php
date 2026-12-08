@@ -43,9 +43,14 @@ class PageController extends Controller
     // GET /moments. Feed dan pin momen di peta memakai aturan audiens yang sama.
     public function moments(Request $request, Visibility $visibility)
     {
+        $viewer = $request->user();
+        $feed = $request->query('feed');
+        $feed = $viewer ? (in_array($feed, ['public', 'following'], true) ? $feed : 'all') : 'public';
+
         return view('pages.moments', [
             ...$this->layoutData('moments', $request),
-            'moments' => $visibility->recentMoments($request->user(), $request->integer('moment')),
+            'feed' => $feed,
+            'moments' => $visibility->recentMoments($viewer, $request->integer('moment'), $feed),
             'focusMoment' => $request->integer('moment'),
         ]);
     }

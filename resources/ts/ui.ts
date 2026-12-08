@@ -124,15 +124,20 @@ export function busy(form: HTMLFormElement, value: boolean) {
 // Buka dialog konfirmasi bersama dan jalankan aksi hanya setelah tombol Lanjutkan.
 export function confirmAction(copy: string, action: () => Promise<void>) {
   $('#confirm-copy')!.textContent = copy;
+  const error = $('#confirm-error')!;
+  error.hidden = true;
   openDialog('confirm-dialog');
   const yes = $<HTMLButtonElement>('#confirm-yes')!;
   yes.onclick = async () => {
     yes.disabled = true;
+    error.hidden = true;
     try {
       await action();
       closeDialog($<HTMLDialogElement>('#confirm-dialog')!);
     } catch (e) {
-      toast((e as Error).message);
+      error.textContent = (e as Error).message;
+      error.hidden = false;
+      error.focus();
     } finally {
       yes.disabled = false;
     }

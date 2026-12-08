@@ -18,7 +18,7 @@ class ChatController extends Controller
     {
         // ID pembaca berasal dari sesi. Server mengecek hak akses pada setiap permintaan.
         $viewerId = $request->user()->id;
-        abort_unless($this->visibility->friends($viewerId, $user), 403, 'Chat hanya untuk teman yang disetujui.');
+        $this->requireConversation($viewerId, $user);
 
         // Satu percakapan memuat pesan yang dikirim dan diterima oleh pasangan ini.
         $messages = DB::table('messages')
@@ -37,8 +37,7 @@ class ChatController extends Controller
     public function sendMessage(Request $request, int $user)
     {
         $senderId = $request->user()->id;
-        $recipientIsActive = User::where(['id' => $user, 'status' => 'active'])->exists();
-        abort_unless($recipientIsActive && $this->visibility->friends($senderId, $user), 403);
+        $this->requireConversation($senderId, $user);
 
         // Form chat.blade.php mengirim field body. Server memeriksa panjangnya.
         $data = $request->validate([
@@ -56,5 +55,12 @@ class ChatController extends Controller
 
         // chat.ts mengambil percakapan lagi setelah penyimpanan berhasil.
         return response()->json(['message' => 'Pesan terkirim.']);
+    }
+
+    private function requireConversation(int $viewer, int $peer): void
+    {
+        abort_unless($this->visibility->friends($viewer, $peer)
+            && User::where(['id' => $peer, 'status' => 'active'])->exists(),
+            403, 'Percakapan ini sudah tidak tersedia.');
     }
 }

@@ -2,19 +2,32 @@
 
 @section('content')
   @php
+    $feedQuery = $feed === 'all' ? [] : ['feed' => $feed];
     $selectedMoment = $moments->firstWhere('id', $focusMoment)?->id ?? $moments->first()?->id;
   @endphp
-  <section class="moment-screen" id="moment-viewer" aria-labelledby="moment-heading">
+  <section class="moment-screen" id="moment-viewer" data-feed="{{ $feed }}" aria-labelledby="moment-heading">
     <header class="moment-screen-title">
       <h1 id="moment-heading">Momen</h1>
       <button type="button" class="btn-primary" data-action="open-create"><i data-lucide="plus" aria-hidden="true"></i>Buat momen</button>
     </header>
-    @if ($moments->isEmpty())
-      <div class="empty-state"><i data-lucide="camera" aria-hidden="true"></i><h2>Belum ada momen</h2></div>
-    @else
+    @auth
+      <nav class="moment-feed-switch" aria-label="Jenis feed momen">
+        @foreach (['all' => 'Semua', 'public' => 'Publik', 'following' => 'Mengikuti'] as $key => $label)
+          <a href="{{ '/moments' . ($key === 'all' ? '' : '?feed=' . $key) }}" @if ($feed === $key) aria-current="page" @endif>{{ $label }}</a>
+        @endforeach
+      </nav>
+    @endauth
+    <div class="empty-state" id="moment-feed-empty" @if ($moments->isNotEmpty()) hidden @endif>
+      <i data-lucide="camera" aria-hidden="true"></i>
+      <h2>{{ $feed === 'following' ? 'Belum ada momen dari akun yang kamu ikuti' : 'Belum ada momen' }}</h2>
+      @if ($feed === 'following')
+        <a class="btn-light" href="/moments?feed=public">Jelajahi momen publik</a>
+      @endif
+    </div>
+    @if ($moments->isNotEmpty())
       <nav class="moment-stories" aria-label="Pilih momen">
         @foreach ($moments as $moment)
-          <a class="moment-story" href="/moments?moment={{ $moment->id }}" data-select-moment="{{ $moment->id }}"
+          <a class="moment-story" href="{{ url('/moments') . '?' . http_build_query([...$feedQuery, 'moment' => $moment->id]) }}" data-select-moment="{{ $moment->id }}"
             @if ($moment->id === $selectedMoment) aria-current="true" @endif
             aria-label="Buka momen {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}">
             <span class="moment-story-ring" @if ($moment->circle_badge) style="--circle-color:{{ $moment->circle_badge['color'] }}" @endif>

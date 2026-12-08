@@ -14,7 +14,15 @@ class AuthController extends Controller
     // GET /login atau /register. Parameter register di Blade memilih form yang ditampilkan.
     public function form(Request $request)
     {
-        return view('auth', ['register' => $request->is('register')]);
+        return response()->view('auth', ['register' => $request->is('register')])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    // Form yang lama terbuka mengambil token dari sesi browser saat ini sebelum dikirim.
+    public function formSession(Request $request)
+    {
+        return response()->json(['token' => $request->session()->token()])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     // POST /login. Alasan keputusan akun hanya diberikan setelah kredensial benar.

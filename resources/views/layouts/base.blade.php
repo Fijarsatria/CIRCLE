@@ -3,15 +3,32 @@
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   {{-- http.ts membaca token untuk request POST, PATCH, dan DELETE. --}}
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="description" content="CIRCLE menghubungkan tempat, momen, dan orang terdekat, dengan privasi di tanganmu.">
   <meta name="theme-color" content="#f4f2ff">
+  <style>@view-transition { navigation: auto; }</style>
   <script>
     // Terapkan tema sebelum CSS dimuat agar navigasi tidak memunculkan kilatan terang.
     (() => {
       let theme;
+      const root = document.documentElement;
+      const animateContent = () => root.classList.add('page-motion-fallback');
+      if ('onpagereveal' in window) {
+        window.addEventListener('pagereveal', ({ viewTransition }) => {
+          if (viewTransition) viewTransition.ready.catch(animateContent);
+          else if (document.referrer) animateContent();
+        });
+        window.addEventListener('pageswap', ({ viewTransition }) => {
+          viewTransition?.ready.catch(() => {});
+        });
+      } else {
+        animateContent();
+      }
+      try {
+        document.documentElement.classList.toggle('compact-sidebar', localStorage.getItem('circle.sidebarCollapsed') === 'true');
+      } catch {}
       try {
         theme = localStorage.getItem('circle.theme');
       } catch {}

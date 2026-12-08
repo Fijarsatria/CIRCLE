@@ -51,21 +51,46 @@ function initializeMap(element: HTMLElement) {
   let selectedMoment = 0;
   let publicOnly = false;
   let mapMoved = false;
-  let tileErrors = 0;
-
-  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     maxZoom: 19,
+    className: 'street-tiles',
   });
-  tiles.on('tileerror', () => {
-    if (++tileErrors >= 3) feedback.hidden = false;
-  });
-  tiles.on('tileload', () => {
-    tileErrors = 0;
-    feedback.hidden = true;
-  });
-  tiles.addTo(map);
+  const satellite = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {
+      attribution: '<a href="https://goto.arcgisonline.com/maps/World_Imagery">Esri, Vantor, Earthstar Geographics dan GIS User Community</a>',
+      maxZoom: 19,
+      maxNativeZoom: 18,
+      className: 'satellite-tiles',
+    },
+  );
+  const layerButton = $<HTMLButtonElement>('[data-action="map-satellite"]')!;
+  let currentLayer = street;
+  let loadedTiles = 0;
+  for (const layer of [street, satellite]) {
+    layer.on('loading', () => { loadedTiles = 0; });
+    layer.on('tileload', () => {
+      loadedTiles++;
+      feedback.hidden = true;
+    });
+    layer.on('load', () => {
+      if (layer !== currentLayer || loadedTiles) return;
+      if (layer === satellite) {
+        switchLayer(street);
+        toast('Layer satelit belum bisa dimuat. Peta jalan ditampilkan.');
+      } else feedback.hidden = false;
+    });
+  }
+  street.addTo(map);
+
+  function switchLayer(layer: L.TileLayer) {
+    currentLayer.remove();
+    currentLayer = layer;
+    currentLayer.addTo(map);
+    layerButton.setAttribute('aria-pressed', String(layer === satellite));
+  }
   new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(element);
   map.on('dragstart zoomstart', () => {
     mapMoved = true;
@@ -99,7 +124,7 @@ function initializeMap(element: HTMLElement) {
       },
     )
       .bindPopup(popup, {
-        autoPanPaddingTopLeft: [35, 148],
+        autoPanPaddingTopLeft: [35, element.clientHeight < 500 ? 115 : 190],
         autoPanPaddingBottomRight: [35, 142],
       })
       .addTo(momentLayer);
@@ -176,7 +201,6 @@ function initializeMap(element: HTMLElement) {
       }
       for (const item of storyButtons)
         item.hidden = publicOnly && item.dataset.public !== '1';
-      $('#map-moment-count')!.textContent = String(count);
       const empty = $('#map-moments-empty')!;
       empty.hidden = count > 0;
       empty.textContent = publicOnly
@@ -197,6 +221,7 @@ function initializeMap(element: HTMLElement) {
   updateZoomButtons();
 
   onActions({
+    'map-satellite': () => switchLayer(currentLayer === street ? satellite : street),
     'focus-moment'(_button, id) {
       const marker = markers.get(id);
       if (!marker || !momentLayer.hasLayer(marker)) return;
@@ -216,7 +241,7 @@ function initializeMap(element: HTMLElement) {
         const compact = element.clientWidth < 700;
         map.fitBounds(bounds, {
           maxZoom: 16,
-          paddingTopLeft: [compact ? 24 : 135, 105],
+          paddingTopLeft: [compact ? 32 : 120, element.clientHeight < 500 ? 115 : 180],
           paddingBottomRight: [55, 145],
           animate: !reduceMotion.matches,
         });

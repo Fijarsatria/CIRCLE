@@ -105,6 +105,7 @@
 }
 
 html {
+  scrollbar-gutter: stable;
   min-height: 100%;
   scroll-padding: 92px 0 calc(var(--dock-space) + 12px);
 }
@@ -678,10 +679,10 @@ svg.lucide {
   font-family: inherit;
   outline-offset: -6px;
 }
-.leaflet-tile-pane {
+.leaflet-tile-pane:has(.street-tiles) {
   filter: saturate(0.67) contrast(0.92) brightness(1.05);
 }
-:root[data-theme='dark'] .leaflet-tile-pane {
+:root[data-theme='dark'] .leaflet-tile-pane:has(.street-tiles) {
   filter: invert(0.87) hue-rotate(155deg) saturate(0.65) brightness(0.79);
 }
 .leaflet-top,
@@ -1131,6 +1132,15 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
   min-width: 0;
   flex-wrap: wrap;
 }
+.person-pending {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
 .people-card .btn-light {
   padding-inline: 10px;
 }
@@ -1169,7 +1179,7 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
   display: none;
   min-height: 420px;
   height: min(63dvh, 660px);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   overflow: hidden;
 }
 .chat-layout.has-conversation .chat-window {
@@ -1191,7 +1201,15 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
 .chat-window header small {
   font-size: 0.76rem;
 }
+.chat-feedback {
+  grid-row: 2;
+  padding-block: 8px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
 .messages {
+  grid-row: 3;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   display: flex;
@@ -1231,6 +1249,7 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
   padding: 12px;
 }
 .chat-composer {
+  grid-row: 4;
   display: flex;
   gap: 7px;
   padding-top: 8px;
@@ -1238,6 +1257,8 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
 }
 .chat-composer input {
   flex: 1;
+  min-width: 0;
+  font-size: max(16px, 1rem);
 }
 .chat-composer button {
   width: 46px;
@@ -1796,6 +1817,8 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
   .stats-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+@media (min-width: 768px) and (min-height: 541px), (min-width: 1024px) {
   .chat-layout {
     grid-template-columns: minmax(180px, 29%) minmax(0, 1fr);
   }
@@ -1807,6 +1830,29 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
   }
   .chat-back {
     display: none;
+  }
+}
+@media (max-width: 767px), (max-height: 540px) and (max-width: 1023px) {
+  html:has(.chat-layout.has-conversation) {
+    overflow: hidden;
+  }
+  body:has(.chat-layout.has-conversation)
+    :is(.app-header, .bottom-nav, .main-content > .page-intro) {
+    visibility: hidden;
+  }
+  .chat-layout.has-conversation .chat-window {
+    position: fixed;
+    z-index: 945;
+    inset: 0;
+    height: 100dvh;
+    min-height: 0;
+    padding: max(10px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+    background: var(--canvas);
   }
 }
 @media (min-width: 700px) {
@@ -1931,15 +1977,19 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
   :root {
     --dock-space: 22px;
   }
+  :root {
+    --rail-edge: clamp(16px, 2vw, 31px);
+  }
   .app-shell,
   .admin-shell {
+    --rail-width: clamp(200px, 18vw, 248px);
     display: grid;
-    grid-template-columns: clamp(200px, 18vw, 248px) minmax(0, 1fr);
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
     gap: clamp(14px, 1.65vw, 24px);
     padding: 16px clamp(16px, 2vw, 31px) 22px;
   }
-  .app-shell.sidebar-collapsed {
-    grid-template-columns: 78px minmax(0, 1fr);
+  .compact-sidebar .app-shell {
+    --rail-width: 78px;
   }
   .sidebar,
   .admin-sidebar {
@@ -1994,19 +2044,19 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
   .admin-sidebar > .rail-bottom {
     display: grid;
   }
-  .app-shell.sidebar-collapsed .sidebar-brand {
+  .compact-sidebar .app-shell .sidebar-brand {
     justify-content: center;
   }
-  .app-shell.sidebar-collapsed .sidebar-brand .brand,
-  .app-shell.sidebar-collapsed :is(.nav-label, .privacy-note) {
+  .compact-sidebar .app-shell .sidebar-brand .brand,
+  .compact-sidebar .app-shell :is(.nav-label, .privacy-note) {
     display: none;
   }
-  .app-shell.sidebar-collapsed .nav-link {
+  .compact-sidebar .app-shell .nav-link {
     width: 46px;
     justify-content: center;
     padding: 5px;
   }
-  .app-shell.sidebar-collapsed .nav-link > span {
+  .compact-sidebar .app-shell .nav-link > span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2104,25 +2154,36 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-
-  .app-shell,
-  .admin-shell,
+  .main-content,
+  .admin-content,
   .auth-layout,
   .status-layout {
     view-transition-name: circle-page;
   }
+  .app-shell .sidebar { view-transition-name: circle-sidebar; }
+  .app-header { view-transition-name: circle-header; }
+  .bottom-nav { view-transition-name: circle-dock; }
+  ::view-transition-group(*) { animation: none; }
+  ::view-transition-group(circle-sidebar),
+  ::view-transition-group(circle-header),
+  ::view-transition-group(circle-dock) { z-index: 2; }
+  ::view-transition-old(circle-sidebar),
+  ::view-transition-old(circle-header),
+  ::view-transition-old(circle-dock),
+  ::view-transition-old(root) { display: none; }
+  ::view-transition-new(circle-sidebar),
+  ::view-transition-new(circle-header),
+  ::view-transition-new(circle-dock),
+  ::view-transition-new(root) { animation: none; }
   ::view-transition-old(circle-page) {
-    animation: page-out 175ms var(--ease) both;
+    animation: fade-out 160ms ease-out both;
   }
   ::view-transition-new(circle-page) {
-    animation: page-in 300ms var(--ease) both;
+    animation: fade-in 200ms var(--ease) both;
   }
   .page-motion-fallback
     :is(.main-content, .admin-content, .auth-card, .status-card) {
-    animation: page-in 290ms var(--ease) both;
+    animation: fade-in 200ms var(--ease) both;
   }
   .show-launch .launch-orb {
     animation: orb-in 620ms var(--ease) both;
@@ -2174,6 +2235,11 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
   *,
   *::before,
   *::after {
@@ -2191,12 +2257,6 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-@keyframes page-out {
-  to {
-    opacity: 0;
-    transform: translateY(-4px);
   }
 }
 @keyframes sheet-in {

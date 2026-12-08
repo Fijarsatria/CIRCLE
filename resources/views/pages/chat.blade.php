@@ -36,7 +36,7 @@
         </button>
         <span class="avatar" id="chat-avatar">C</span>
         <div>
-          <h2 id="chat-name">Pilih percakapan</h2>
+          <h2 id="chat-name" tabindex="-1">Pilih percakapan</h2>
           <small class="muted">Hanya kamu dan temanmu</small>
         </div>
         <button type="button" id="chat-report" class="icon-btn report-trigger" data-action="report-user"
@@ -44,7 +44,8 @@
       </header>
 
       {{-- loadMessages() mengisi #messages dari GET /api/messages/{user}. --}}
-      <div id="messages" class="messages" aria-live="polite">
+      <p id="chat-feedback" class="chat-feedback" role="status" hidden></p>
+      <div id="messages" class="messages" role="log" aria-label="Pesan" tabindex="0">
         <div class="chat-empty">
           <i data-lucide="messages-square"></i>
           <p>Pilih teman dari daftar untuk membaca atau mengirim pesan.</p>

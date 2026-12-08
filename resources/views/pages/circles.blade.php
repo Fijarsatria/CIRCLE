@@ -13,4 +13,21 @@
   </section>
   {{-- Partial ini juga dikirim ulang oleh PageController::circles saat fragment=1. --}}
   @include('partials.circle-list')
+  <dialog id="circle-photo-dialog" class="sheet" aria-labelledby="circle-photo-title">
+    <div class="dialog-heading">
+      <h2 id="circle-photo-title">Foto circle</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Tutup"><i data-lucide="x" aria-hidden="true"></i></button>
+    </div>
+    <form id="circle-photo-form" enctype="multipart/form-data">
+      <label>Foto circle
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required aria-describedby="circle-photo-help">
+      </label>
+      <p id="circle-photo-help" class="muted small-text">JPG, PNG, atau WebP. Maksimal {{ config('circle.avatar_limit_kb') / 1024 }} MB. Foto terlihat oleh anggota circle.</p>
+      <div class="form-error" role="alert" hidden></div>
+      <div class="button-row">
+        <button type="submit" class="btn-primary">Simpan foto</button>
+        <button type="button" class="danger-link" data-action="remove-circle-photo" hidden>Hapus foto</button>
+      </div>
+    </form>
+  </dialog>
 @endsection

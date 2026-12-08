@@ -14,11 +14,11 @@
       <div class="profile-heading">
         <x-avatar :user-id="auth()->id()" :name="auth()->user()->name" :photo="(bool) auth()->user()->avatar_path" size="large" id="profile-avatar" />
         <div>
-          <h2>{{ auth()->user()->name }}</h2>
+          <h2 data-profile-name>{{ auth()->user()->name }}</h2>
           <p class="muted">{{ auth()->user()->email }}</p>
         </div>
       </div>
-      <form class="avatar-form" data-api="/api/profile/avatar" data-reload="1" enctype="multipart/form-data">
+      <form class="avatar-form" data-api="/api/profile/avatar" enctype="multipart/form-data">
         <label>Foto profil
           <input type="file" name="avatar" id="avatar-input" accept="image/jpeg,image/png,image/webp" required
             data-max-bytes="{{ config('circle.avatar_limit_kb') * 1024 }}" aria-describedby="avatar-help">
@@ -27,9 +27,7 @@
         <div class="form-error" role="alert" hidden></div>
         <div class="button-row">
           <button type="submit" class="btn-light">Simpan foto</button>
-          @if (auth()->user()->avatar_path)
-            <button type="button" class="danger-link" data-action="avatar-remove">Hapus foto</button>
-          @endif
+          <button type="button" class="danger-link" data-action="avatar-remove" @unless (auth()->user()->avatar_path) hidden @endunless>Hapus foto</button>
         </div>
       </form>
       {{-- http.ts mengirim PATCH ini ke ProfileController::profile. --}}

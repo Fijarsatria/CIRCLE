@@ -125,9 +125,20 @@ class Visibility
     }
 
     // Ambil maksimal 30 momen terbaru untuk feed dan pin momen pada halaman peta.
-    public function recentMoments(?User $viewer, ?int $focus = null): Collection
+    public function recentMoments(?User $viewer, ?int $focus = null, ?string $feed = null): Collection
     {
-        $query = $this->moments($viewer)->select([
+        $query = $this->moments($viewer);
+        $following = $viewer && $feed
+            ? DB::table('follows')->where('follower_id', $viewer->id)
+            : null;
+
+        if ($feed === 'public') {
+            $query->where(['m.audience' => 'public', 'u.visibility' => 'public']);
+        } elseif ($feed === 'following' && $following) {
+            $query->whereIn('m.user_id', (clone $following)->select('followed_id'));
+        }
+
+        $query->select([
             'm.id', 'm.user_id', 'm.circle_id', 'm.caption', 'm.audience', 'm.image_path', 'm.media_type',
             'm.place_name', 'm.latitude', 'm.longitude', 'm.created_at', 'u.name', 'u.visibility as author_visibility',
         ])->selectRaw('case when u.avatar_path is null then 0 else 1 end as has_avatar');
@@ -145,7 +156,12 @@ class Visibility
                 ->orderBy('c.id')->get(['peer.user_id', 'c.id', 'c.name', 'c.accent'])->groupBy('user_id')
             : collect();
 
-        return $rows->each(function ($moment) use ($badges) {
+        $followed = $following && $rows->isNotEmpty()
+            ? $following->whereIn('followed_id', $rows->pluck('user_id')->unique())->pluck('followed_id')->flip()
+            : collect();
+
+        return $rows->each(function ($moment) use ($badges, $followed) {
+            $moment->is_following = $followed->has($moment->user_id);
             $groups = $badges->get($moment->user_id);
             $group = $groups?->firstWhere('id', $moment->circle_id) ?? $groups?->first();
             $moment->circle_badge = $group ? CircleBadge::make($group->id, $group->name, $group->accent) : null;

@@ -75,7 +75,7 @@ npm run build
 
 5. Pilih cara mengisi database kosong.
 
-   - **Instalasi baru dengan akun demo** `php artisan db:seed`.
+   - **Instalasi baru dengan akun demo** `php artisan db:seed`. Tambah delapan profil dan momen publik contoh dengan `php artisan db:seed --class=SocialDemoSeeder`.
    - **Memindahkan proyek SQLite lama** `php artisan circle:import-sqlite` dengan `database/database.sqlite` tersedia dan ekstensi `pdo_sqlite` aktif. Impor membawa akun, circle, momen, pertemanan, chat, dan tempat. Foto tetap memakai folder `storage` proyek yang sama. Jalankan impor satu kali sebelum membuat akun baru atau menjalankan seeder.
 
 ### Buka aplikasi
@@ -84,14 +84,14 @@ npm run build
 php artisan serve
 ```
 
-Buka [CIRCLE di localhost](http://127.0.0.1:8000). XAMPP MySQL tetap menyala saat aplikasi digunakan. `php artisan serve` menjalankan server web Laravel. Aplikasi memakai internet untuk memuat peta OpenStreetMap. Izin lokasi browser dapat digunakan di localhost atau melalui HTTPS.
+Buka [CIRCLE di localhost](http://127.0.0.1:8000). XAMPP MySQL tetap menyala saat aplikasi digunakan. `php artisan serve` menjalankan server web Laravel. Aplikasi memakai internet untuk memuat peta jalan OpenStreetMap dan citra satelit Esri World Imagery. Izin lokasi browser dapat digunakan di localhost atau melalui HTTPS.
 
 Jika proyek sudah terpasang, jalankan `php artisan migrate` untuk memperbarui database. Jalankan `npm run build` untuk membangun ulang tampilan. Unggahan video dibatasi 30 MB. Atur `upload_max_filesize` dan `post_max_size` PHP pada 40 MB agar batas tersebut tersedia untuk berkas dan data formulir.
 
 ### Lokasi live dan moderasi
 
 - **Pengirim** menekan **Bagikan**, memilih circle, lalu mengizinkan lokasi perangkat. Pengaturan otomatis memakai circle yang sudah disetujui di perangkat itu. Tombol **Live** menghentikan berbagi dan mematikan mulai otomatis. Saat tab tidak terlihat, perangkat menjeda pengiriman dan pin hilang dalam satu menit sejak pembaruan terakhir.
-- **Penerima** dapat memilih anggota dari daftar live atau langsung dari pin. Tombol **Ikuti pergerakan** memusatkan peta pada anggota dan menggambar jejak singkat selama peta terbuka. Mode **Publik** menyaring pin momen sambil menampilkan posisi live yang berizin dengan badge circle.
+- **Penerima** dapat membuka pin momen dari ikon bulat di atas peta dan mengalihkan tampilan jalan ke satelit dengan tombol **Layer satelit**. Pilih anggota dari daftar live atau langsung dari pin. Tombol **Ikuti pergerakan** memusatkan peta pada anggota dan menggambar jejak singkat selama peta terbuka. Mode **Publik** menyaring pin momen sambil menampilkan posisi live yang berizin dengan badge circle.
 - **Server** Apache XAMPP dengan sesi database bisa mengalirkan perubahan lewat Server-Sent Events. Arahkan root situs Apache ke folder `circle/public`. Pada `php artisan serve` atau ketika koneksi streaming terputus, browser meminta posisi terbaru sekitar setiap 2,5 detik selama peta terlihat.
 - **Pelapor** dapat memilih ikon bendera pada momen atau akun di halaman Teman dan Chat. Notifikasi mengonfirmasi penerimaan laporan dan menjelaskan hasil peninjauan.
 - **Admin** menuliskan alasan ketika menangani laporan, menyembunyikan momen, membatasi akun, atau memulihkan akses. Akun yang dibatasi dapat masuk untuk membaca keputusan di **Status akun** dan **Notifikasi**.
@@ -101,7 +101,8 @@ Jika proyek sudah terpasang, jalankan `php artisan migrate` untuk memperbarui da
 
 - Di **Momen**, pilih lingkaran di bagian atas atau gunakan tombol sebelumnya dan berikutnya. Pilih **Buat momen** untuk mengunggah foto hingga 5 MB atau video MP4/WebM hingga 30 MB. Lokasi posting bisa ditambahkan dari perangkat atau secara manual.
 - Buka **Komentar** untuk membaca atau mengirim komentar sesuai audiens momen. Pemilik momen menerima notifikasi saat ada komentar baru.
-- Unggah atau ganti foto dari **Profil**. Pemilik circle dapat memilih warna badge dari kartu circle.
+- Buka **Publik** untuk menemukan momen dari akun publik, lalu pilih **Ikuti**. Tab **Mengikuti** menampilkan momen dari akun yang diikuti sesuai izin audiens masing-masing.
+- Unggah atau ganti foto dari **Profil**. Dari kartu **Circle**, pemilik dapat mengubah warna badge dan mengganti foto grup yang terlihat bagi anggota.
 
 <details>
 <summary>Skenario demo dengan dua akun</summary>

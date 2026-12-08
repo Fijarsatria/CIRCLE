@@ -11,6 +11,46 @@
   gap: 9px;
   margin-bottom: 12px;
 }
+.moment-feed-switch {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 3px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border: 1px solid var(--shine);
+  border-radius: 24px;
+  background: var(--glass-fill);
+  box-shadow: var(--glass-shadow);
+}
+.moment-feed-switch a,
+.moment-follow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+.moment-feed-switch a:hover,
+.moment-follow:hover {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+}
+.moment-feed-switch a[aria-current='page'] {
+  background: var(--action);
+  color: #fff;
+}
+.moment-follow {
+  border: 1px solid var(--border);
+  background: var(--control);
+  color: var(--brand-strong);
+}
+.moment-follow[aria-pressed='true'] { color: var(--ink); }
+.moment-follow svg { width: 15px; height: 15px; }
 .moment-stories {
   display: flex;
   gap: 8px;
@@ -96,6 +136,9 @@
 }
 .moment-slide-media {
   position: relative;
+  inline-size: 100%;
+  min-inline-size: 0;
+  overflow: hidden;
   height: clamp(270px, 51dvh, 530px);
   background:
     radial-gradient(ellipse at 20% 18%, #392657, transparent 75%), #171122;
@@ -115,6 +158,8 @@
   max-height: 56dvh;
 }
 .moment-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 11px;
@@ -260,9 +305,20 @@
   font-weight: 800;
 }
 .circle-art .circle-badge-initials {
-  width: 38px;
-  height: 38px;
+  position: relative;
+  overflow: hidden;
+  width: 46px;
+  height: 46px;
+  border: 2px solid var(--circle-color);
+  box-shadow: 0 0 0 2px var(--shine);
   font-size: 0.85rem;
+}
+.circle-badge-initials img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .circle-card .circle-art {
   background: color-mix(in srgb, var(--circle-color) 14%, var(--surface));
@@ -295,6 +351,7 @@
     height: clamp(365px, 56dvh, 580px);
   }
   .moment-slide-media[data-media='image'] {
+    aspect-ratio: auto;
     height: clamp(365px, 54dvh, 570px);
   }
 }

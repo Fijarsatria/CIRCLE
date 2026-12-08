@@ -4,6 +4,8 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CircleController;
+use App\Http\Controllers\CirclePhotoController;
+use App\Http\Controllers\FollowController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\MomentCommentController;
@@ -26,6 +28,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
 });
+Route::get('/auth/form-session', [AuthController::class, 'formSession']);
 
 // Akun yang dibatasi masih bisa membaca keputusan moderasi miliknya dan keluar.
 Route::middleware('auth')->group(function () {
@@ -66,6 +69,9 @@ Route::middleware('active')->group(function () {
         Route::get('/api/circles/{circle}', [CircleController::class, 'members']);
         Route::post('/api/circles', [CircleController::class, 'createCircle']);
         Route::patch('/api/circles/{circle}/badge', [CircleController::class, 'updateBadge'])->whereNumber('circle');
+        Route::get('/circles/{circle}/photo', [CirclePhotoController::class, 'show'])->whereNumber('circle');
+        Route::post('/api/circles/{circle}/photo', [CirclePhotoController::class, 'store'])->whereNumber('circle')->middleware('throttle:12,1,circle-photo.');
+        Route::delete('/api/circles/{circle}/photo', [CirclePhotoController::class, 'destroy'])->whereNumber('circle');
         Route::post('/api/circles/{circle}/invite', [CircleController::class, 'invite']);
         Route::post('/api/circles/{circle}/respond', [CircleController::class, 'respond']);
         Route::post('/api/circles/{circle}/leave', [CircleController::class, 'leave']);
@@ -83,6 +89,8 @@ Route::middleware('active')->group(function () {
         Route::post('/api/messages/{user}', [ChatController::class, 'sendMessage'])->middleware('throttle:40,1');
 
         // Teman dan blokir (Abdul). friends.ts mengambil hasil pencarian dan undangan masuk.
+        Route::put('/api/follows/{user}', [FollowController::class, 'store'])->whereNumber('user')->middleware('throttle:60,1,follow.');
+        Route::delete('/api/follows/{user}', [FollowController::class, 'destroy'])->whereNumber('user');
         Route::get('/api/people', [FriendController::class, 'people']);
         Route::post('/api/friends', [FriendController::class, 'friendRequest']);
         Route::post('/api/friends/{friendship}/respond', [FriendController::class, 'friendRespond']);

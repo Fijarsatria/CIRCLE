@@ -4,7 +4,13 @@
   @forelse($circles as $circle)
     @php($badge = \App\Services\CircleBadge::make($circle->id, $circle->name, $circle->accent))
     <article class="circle-card">
-      <div class="circle-art" style="--circle-color:{{ $badge['color'] }}"><span class="circle-badge-initials" aria-hidden="true">{{ $badge['initials'] }}</span>
+      <div class="circle-art" style="--circle-color:{{ $badge['color'] }}">
+        <span class="circle-badge-initials" aria-hidden="true">
+          {{ $badge['initials'] }}
+          @if ($circle->state === 'accepted' && $circle->photo_path)
+            <img src="/circles/{{ $circle->id }}/photo" alt="" width="46" height="46" decoding="async" data-avatar-image>
+          @endif
+        </span>
         <span>{{ ['invited' => 'Undangan baru', 'left' => 'Sudah keluar', 'declined' => 'Undangan ditolak'][$circle->state] ?? ($circle->owner_id === auth()->id() ? 'Pemilik' : 'Anggota') }}</span>
       </div>
       <h2>{{ $circle->name }}</h2>
@@ -25,6 +31,11 @@
           @if ($circle->owner_id === auth()->id())
             {{-- Tombol mengikuti peran pada Circle ini. Pemeriksaan pemilik juga dilakukan di server. --}}
             <button class="btn-primary" data-action="invite" data-id="{{ $circle->id }}">Undang teman</button>
+            <button type="button" class="icon-btn" data-action="edit-circle-photo" data-id="{{ $circle->id }}"
+              data-name="{{ $circle->name }}" data-has-photo="{{ $circle->photo_path ? '1' : '0' }}"
+              aria-label="Ubah foto {{ $circle->name }}" title="Ubah foto circle">
+              <i data-lucide="image-up" aria-hidden="true"></i>
+            </button>
             <button type="button" class="icon-btn" data-action="edit-circle-badge" data-id="{{ $circle->id }}"
               data-name="{{ $circle->name }}" data-accent="{{ $circle->accent }}" aria-label="Ubah badge untuk {{ $circle->name }}" title="Ubah badge">
               <i data-lucide="palette" aria-hidden="true"></i>

@@ -93,7 +93,7 @@ for (const form of $$<HTMLFormElement>('form[data-api]'))
         location.assign(`/moments?moment=${result.id}`);
         return;
       }
-      if (form.dataset.reload) window.setTimeout(() => location.reload(), 500);
+      form.dispatchEvent(new Event('circle:saved', { bubbles: true }));
     } catch (error) {
       formError(form, error);
     } finally {

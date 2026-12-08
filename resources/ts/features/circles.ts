@@ -11,7 +11,6 @@ import {
   onActions,
   openDialog,
   toast,
-  userId,
 } from '../ui';
 
 // PIC Fijar (FR04). Tombol pada circle-list.blade.php memberi ID lewat data-id.
@@ -19,6 +18,7 @@ import {
 type Member = { name: string; state: string };
 let inviteCircle = 0;
 const badgeForm = $<HTMLFormElement>('#circle-badge-form');
+const photoForm = $<HTMLFormElement>('#circle-photo-form');
 
 // Nomor ini bertambah tiap refresh agar respons lama tidak menimpa daftar yang lebih baru.
 let refreshVersion = 0;
@@ -69,94 +69,6 @@ document.addEventListener(
   () => void refreshCircleList(),
 );
 
-// Navigasi ke Circle mengganti konten utama saja. Dialog dan sesi lokasi tetap hidup.
-const shell = $('.app-shell');
-const originalMain = shell && $('#main', shell);
-const originalPath = location.pathname;
-if (userId && shell && originalMain && originalPath !== '/circles') {
-  const navigation = $$<HTMLAnchorElement>('.sidebar nav a, .bottom-nav a');
-  const originalSelection = navigation.filter((link) =>
-    link.hasAttribute('aria-current'),
-  );
-  const heading = $('.desktop-breadcrumb strong', shell);
-  const originalHeading = heading?.textContent ?? '';
-  let pending = false;
-  let circleMain: HTMLElement | null = null;
-  let originalScroll = 0;
-
-  // Ganti isi main dan penanda navigasi sambil mempertahankan layout serta sesi aktif.
-  function show(main: HTMLElement) {
-    const onCircle = main !== originalMain;
-    const displayed = $('#main', shell!);
-    if (displayed === main) return;
-    // Simpan elemen utama yang lama agar tombol Kembali bisa memulihkannya beserta state tampilannya.
-    displayed?.replaceWith(main);
-    shell!.classList.toggle(
-      'app-shell-map',
-      !onCircle && originalMain!.classList.contains('map-main'),
-    );
-    const selected = onCircle
-      ? navigation.filter((link) => link.pathname === '/circles')
-      : originalSelection;
-    for (const link of navigation) {
-      link.classList.toggle('selected', selected.includes(link));
-      if (selected.includes(link)) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
-    }
-    if (heading) heading.textContent = onCircle ? 'Circle' : originalHeading;
-    window.scrollTo({
-      top: onCircle ? 0 : originalScroll,
-      behavior: 'instant',
-    });
-    main.tabIndex = -1;
-    main.focus({ preventScroll: true });
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-      main.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 180 });
-    document.dispatchEvent(new Event('circle:page-changed'));
-    document.dispatchEvent(new Event('circle:location'));
-    iconify();
-  }
-
-  for (const link of navigation.filter(
-    (item) => item.pathname === '/circles',
-  )) {
-    link.addEventListener('click', async (event) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
-        return;
-      event.preventDefault();
-      if (location.pathname === '/circles' || pending) return;
-      pending = true;
-      try {
-        // Ambil halaman hasil render Laravel, lalu pasang hanya bagian main pada dokumen aktif.
-        const response = await fetch(link.href, { cache: 'no-store' });
-        const page = new DOMParser().parseFromString(
-          await response.text(),
-          'text/html',
-        );
-        const content = page.querySelector<HTMLElement>(
-          'main:has(#circle-list)',
-        );
-        if (!response.ok || !content) throw new Error();
-        originalScroll = window.scrollY;
-        // Tambahkan URL ke riwayat browser agar tombol Kembali mengarah ke halaman sebelumnya.
-        history.pushState(null, '', link.href);
-        circleMain = content;
-        show(content);
-      } catch {
-        // Navigasi biasa tetap tersedia bila server tidak mengembalikan potongan yang diharapkan.
-        location.assign(link.href);
-      } finally {
-        pending = false;
-      }
-    });
-  }
-  // Tombol Kembali/Maju browser menampilkan halaman yang sesuai dengan URL.
-  window.addEventListener('popstate', () => {
-    if (location.pathname === '/circles' && circleMain) show(circleMain);
-    else if (location.pathname === originalPath) show(originalMain);
-  });
-}
-
 onActions({
   // Terima atau tolak undangan. Gunakan data-accept dari tombol pada kartu.
   async 'respond-circle'(button, id) {
@@ -170,6 +82,18 @@ onActions({
   invite(_button, id) {
     inviteCircle = id;
     openDialog('invite-dialog');
+  },
+  'edit-circle-photo'(button, id) {
+    if (!photoForm) return;
+    photoForm.reset();
+    photoForm.dataset.circle = String(id);
+    $('.form-error', photoForm)!.hidden = true;
+    $('[data-action="remove-circle-photo"]', photoForm)!.hidden = button.dataset.hasPhoto !== '1';
+    $('#circle-photo-title')!.textContent = `Foto ${button.dataset.name}`;
+    openDialog('circle-photo-dialog');
+  },
+  async 'remove-circle-photo'() {
+    if (photoForm) await savePhoto(photoForm, 'DELETE');
   },
   'edit-circle-badge'(button, id) {
     if (!badgeForm) return;
@@ -206,6 +130,28 @@ onActions({
     );
   },
 });
+
+photoForm?.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void savePhoto(photoForm, 'POST');
+});
+
+async function savePhoto(form: HTMLFormElement, method: 'POST' | 'DELETE') {
+  if (form.getAttribute('aria-busy') === 'true') return;
+  const data = method === 'POST' ? new FormData(form) : undefined;
+  busy(form, true);
+  $('.form-error', form)!.hidden = true;
+  try {
+    const result = await api(`/api/circles/${form.dataset.circle}/photo`, method, data);
+    closeDialog(form.closest('dialog')!);
+    await refreshCircleList();
+    toast(result.message);
+  } catch (error) {
+    formError(form, error);
+  } finally {
+    busy(form, false);
+  }
+}
 
 badgeForm?.addEventListener('submit', async (event) => {
   event.preventDefault();

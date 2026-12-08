@@ -3,6 +3,7 @@ import {
   $,
   busy,
   confirmAction,
+  formError,
   onActions,
   openDialog,
   toast,
@@ -108,6 +109,8 @@ if (momentForm && useLocation && clearLocation && status) {
 }
 
 mediaInput?.addEventListener('change', () => {
+  const uploadForm = mediaInput.form!;
+  $('.form-error', uploadForm)!.hidden = true;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   const image = $<HTMLImageElement>('#photo-preview')!;
   const video = $<HTMLVideoElement>('#video-preview')!;
@@ -125,8 +128,11 @@ mediaInput?.addEventListener('change', () => {
   );
   if (file.size > limit) {
     mediaInput.value = '';
-    toast(
-      `Pilih ${isVideo ? 'video' : 'foto'} berukuran maksimal ${limit / 1024 / 1024} MB.`,
+    formError(
+      uploadForm,
+      new Error(
+        `Pilih ${isVideo ? 'video' : 'foto'} berukuran maksimal ${limit / 1024 / 1024} MB.`,
+      ),
     );
     return;
   }
@@ -162,7 +168,7 @@ onActions({
     confirmAction('Hapus momen ini dari feed dan peta?', async () => {
       const result = await api(`/api/moments/${id}`, 'DELETE');
       toast(result.message);
-      location.assign('/moments');
+      document.dispatchEvent(new CustomEvent('circle:moment-deleted', { detail: id }));
     });
   },
   'report-user'(button, id) {

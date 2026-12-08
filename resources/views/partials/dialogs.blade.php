@@ -174,7 +174,7 @@
     <h2 id="save-place-title">Simpan tempat</h2>
     <button class="icon-btn" data-close aria-label="Tutup"><i data-lucide="x"></i></button>
   </div>
-  <form data-api="/api/places" data-reload="1">
+  <form data-api="/api/places">
     <label>Nama tempat<input name="name" required maxlength="80"></label>
     <label>Catatan<input name="note" maxlength="160"></label>
     <button type="button" class="btn-light" id="place-use-location"><i data-lucide="locate-fixed" aria-hidden="true"></i>Gunakan lokasi perangkat</button>
@@ -196,6 +196,7 @@
     <button class="icon-btn" data-close aria-label="Tutup"><i data-lucide="x"></i></button>
   </div>
   <p id="confirm-copy"></p>
+  <p id="confirm-error" class="form-error" role="alert" tabindex="-1" hidden></p>
   <div class="button-row">
     <button class="btn-light" data-close>Batal</button>
     <button class="btn-danger" id="confirm-yes">Lanjutkan</button>

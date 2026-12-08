@@ -12,7 +12,13 @@ import {
   toast,
 } from '../ui';
 
-type Person = { id: number; name: string; bio: string };
+type Person = {
+  id: number;
+  name: string;
+  bio: string;
+  relationship: 'friends' | 'incoming' | 'outgoing' | 'none';
+  avatar_url: string | null;
+};
 type People = {
   users: Person[];
   requests: Pick<Person, 'id' | 'name'>[];
@@ -23,8 +29,27 @@ const searchForm = $<HTMLFormElement>('#people-search');
 const blockForm = $<HTMLFormElement>('#block-form');
 let request = 0;
 
-function personDetails(name: string, description?: string | null) {
-  return `<span class="avatar" aria-hidden="true">${escapeHtml([...name][0])}</span><div class="person-details"><strong>${escapeHtml(name)}</strong>${description ? `<small>${escapeHtml(description)}</small>` : ''}</div>`;
+function personDetails(
+  name: string,
+  description?: string | null,
+  avatar?: string | null,
+) {
+  return `<span class="avatar" aria-hidden="true">${escapeHtml([...name][0])}${avatar ? `<img src="${escapeHtml(avatar)}" alt="" data-avatar-image>` : ''}</span><div class="person-details"><strong>${escapeHtml(name)}</strong>${description ? `<small>${escapeHtml(description)}</small>` : ''}</div>`;
+}
+
+function relationshipAction(person: Person) {
+  const id = person.id;
+  const name = escapeHtml(person.name);
+  switch (person.relationship) {
+    case 'friends':
+      return `<a class="btn-light small-btn" href="/chat?with=${id}" aria-label="Chat dengan ${name}"><i data-lucide="message-circle" aria-hidden="true"></i>Chat</a>`;
+    case 'incoming':
+      return '<a class="btn-light small-btn" href="#requests-heading">Lihat permintaan</a>';
+    case 'outgoing':
+      return '<span class="person-pending">Menunggu jawaban</span>';
+    default:
+      return `<button type="button" class="btn-light small-btn" data-action="add-friend" data-id="${id}" aria-label="Tambahkan ${name}"><i data-lucide="user-round-plus" aria-hidden="true"></i>Tambah</button>`;
+  }
 }
 
 async function loadPeople() {
@@ -40,9 +65,9 @@ async function loadPeople() {
       ? data.users
           .map(
             (person) => `<article class="people-card">
-          ${personDetails(person.name, person.bio)}
+          ${personDetails(person.name, person.bio, person.avatar_url)}
           <div class="person-actions">
-            <button type="button" class="btn-light small-btn" data-action="add-friend" data-id="${person.id}" aria-label="Tambahkan ${escapeHtml(person.name)}"><i data-lucide="user-round-plus"></i>Tambah</button>
+            ${relationshipAction(person)}
             <button type="button" class="icon-btn" data-action="report-user" data-id="${person.id}" data-name="${escapeHtml(person.name)}" aria-label="Laporkan ${escapeHtml(person.name)}" title="Laporkan"><i data-lucide="flag"></i></button>
             <button type="button" class="icon-btn" data-action="block" data-id="${person.id}" data-name="${escapeHtml(person.name)}" aria-label="Blokir ${escapeHtml(person.name)}" title="Blokir"><i data-lucide="ban"></i></button>
           </div></article>`,
@@ -111,8 +136,8 @@ onActions({
     button.disabled = true;
     try {
       const result = await api('/api/friends', 'POST', { user_id: id });
-      button.textContent = 'Terkirim';
-      button.setAttribute('aria-label', 'Permintaan terkirim');
+      button.textContent = 'Menunggu jawaban';
+      button.setAttribute('aria-label', 'Menunggu jawaban');
       toast(result.message);
     } catch (error) {
       button.disabled = false;

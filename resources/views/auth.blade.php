@@ -31,12 +31,12 @@
           </div>
         @endif
         {{-- POST standar Laravel mengirim data ke AuthController dan mengarahkan browser setelah sukses. --}}
-        <form method="post" action="{{ $register ? '/register' : '/login' }}">@csrf
+        <form method="post" action="{{ $register ? '/register' : '/login' }}" data-auth-form>@csrf
           @if ($register)
             <label>Nama<input name="name" autocomplete="name" value="{{ old('name') }}" maxlength="60"
                 required></label>
           @endif
-          <label>Email<input type="email" name="email" autocomplete="email" value="{{ old('email') }}"
+          <label>Email<input type="email" name="email" autocomplete="{{ $register ? 'email' : 'username' }}" value="{{ old('email') }}"
               placeholder="nama@email.com" required></label>
           <label>Kata sandi<input type="password" name="password"
               autocomplete="{{ $register ? 'new-password' : 'current-password' }}" {{ $register ? 'minlength=8' : '' }}
@@ -46,6 +46,7 @@
                 minlength="8" required></label><small class="muted">Minimal 8
               karakter. Pendaftaran tidak meminta izin lokasi.</small>
           @endif
+          <p class="form-error" role="alert" hidden></p>
           <button class="btn-primary full" type="submit">{{ $register ? 'Buat akun' : 'Masuk ke CIRCLE' }} <i
               data-lucide="arrow-right"></i></button>
         </form>

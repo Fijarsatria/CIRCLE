@@ -19,12 +19,23 @@ class FriendController extends Controller
     public function people(Request $request)
     {
         $id = $request->user()->id;
-        $search = trim((string) $request->query('q', ''));
+        $data = $request->validate(['q' => 'sometimes|nullable|string|max:100']);
+        $search = trim($data['q'] ?? '');
         $users = User::where(['status' => 'active', 'role' => 'user'])
             ->where('id', '!=', $id)
-            ->when($search, fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
-            ->limit(30)->get(['id', 'name', 'bio'])
-            ->filter(fn ($person) => ! $this->visibility->blocked($id, $person->id))->values();
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->whereNotExists(fn ($blocks) => $blocks->selectRaw('1')->from('blocks')
+                ->where(function ($pair) use ($id) {
+                    $pair->where(fn ($outgoing) => $outgoing->where('user_id', $id)->whereColumn('blocked_id', 'users.id'))
+                        ->orWhere(fn ($incoming) => $incoming->where('blocked_id', $id)->whereColumn('user_id', 'users.id'));
+                }))
+            ->orderBy('name')->orderBy('id')->limit(30)->get(['id', 'name', 'bio', 'visibility', 'avatar_path']);
+        $ids = $users->pluck('id');
+        $relations = DB::table('friendships')->whereIn('state', ['pending', 'accepted'])
+            ->where(fn ($pair) => $pair->where(fn ($outgoing) => $outgoing->where('sender_id', $id)->whereIn('receiver_id', $ids))
+                ->orWhere(fn ($incoming) => $incoming->where('receiver_id', $id)->whereIn('sender_id', $ids)))
+            ->get(['sender_id', 'receiver_id', 'state'])
+            ->groupBy(fn ($row) => (int) $row->sender_id === $id ? $row->receiver_id : $row->sender_id);
         $requests = DB::table('friendships as f')->join('users as u', 'u.id', '=', 'f.sender_id')
             ->where(['f.receiver_id' => $id, 'f.state' => 'pending', 'u.status' => 'active'])
             ->get(['f.id', 'u.id as user_id', 'u.name'])
@@ -32,7 +43,26 @@ class FriendController extends Controller
         $blocked = DB::table('blocks as b')->join('users as u', 'u.id', '=', 'b.blocked_id')
             ->where('b.user_id', $id)->orderByDesc('b.id')->get(['u.id', 'u.name', 'b.reason']);
 
-        return ['users' => $users, 'requests' => $requests, 'blocked' => $blocked];
+        $people = $users->map(function (User $person) use ($id, $relations) {
+            $pair = $relations->get($person->id, collect());
+            $status = match (true) {
+                $pair->contains('state', 'accepted') => 'friends',
+                $pair->contains('receiver_id', $id) => 'incoming',
+                $pair->isNotEmpty() => 'outgoing',
+                default => 'none',
+            };
+
+            return [
+                'id' => $person->id,
+                'name' => $person->name,
+                'bio' => $person->bio,
+                'relationship' => $status,
+                'avatar_url' => $person->avatar_path && ($status === 'friends' || $person->visibility === 'public')
+                    ? '/avatar/'.$person->id : null,
+            ];
+        });
+
+        return ['users' => $people, 'requests' => $requests, 'blocked' => $blocked];
     }
 
     // POST /api/friends. Periksa pasangan yang sama di dua arah sebelum menyimpan status pending.
@@ -91,6 +121,8 @@ class FriendController extends Controller
             DB::table('blocks')->insert([...$key, 'reason' => $data['reason'] ?? null]);
             $this->friendshipPair($id, $user)->whereIn('state', ['pending', 'accepted'])
                 ->update(['state' => 'declined', 'updated_at' => now()]);
+            DB::table('follows')->where(['follower_id' => $id, 'followed_id' => $user])
+                ->orWhere(fn ($reverse) => $reverse->where(['follower_id' => $user, 'followed_id' => $id]))->delete();
             $this->inbox->send($id, 'block', 'Pengguna diblokir', "Interaksi dengan {$target->name} dibatasi dua arah.", $data['reason'] ?? null, '/friends#blocked-people');
         }, 3);
 
