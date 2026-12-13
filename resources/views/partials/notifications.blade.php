@@ -1,3 +1,5 @@
+<div class="chat-alerts" id="chat-alerts" aria-label="Pesan masuk"
+  data-cursor="{{ (int) \Illuminate\Support\Facades\DB::table('user_notifications')->where('user_id', auth()->id())->max('id') }}"></div>
 <dialog class="sheet inbox-sheet" id="notifications" aria-labelledby="notifications-title">
   <div class="dialog-heading">
     <div class="heading-with-icon"><span class="feature-icon"><i data-lucide="bell" aria-hidden="true"></i></span><h2 id="notifications-title">Notifikasi</h2></div>

@@ -24,7 +24,7 @@ return new class extends Migration
             $table->text('reason')->nullable();
             $table->string('url')->nullable();
             $table->timestampTz('read_at')->nullable();
-            $table->timestampTz('created_at');
+            $table->timestampTz('created_at')->useCurrent();
             $table->index(['user_id', 'read_at', 'id']);
             $table->index(['user_id', 'id']);
         });

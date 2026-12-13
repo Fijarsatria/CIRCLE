@@ -1,6 +1,7 @@
 import { api, RequestError } from '../http';
 import { iconify } from '../icons';
 import { $, $$, escapeHtml, onActions, parseDate, toast } from '../ui';
+import { chatAlertCursor, showChatAlerts, type ChatAlert } from './chat-alerts';
 
 type Notice = {
   id: number;
@@ -20,6 +21,8 @@ type UnreadCounts = {
 
 type InboxResponse = UnreadCounts & {
   account_status: string;
+  latest_id: number;
+  chat_alerts?: ChatAlert[];
   items?: Notice[];
   next_before?: number | null;
 };
@@ -110,8 +113,10 @@ async function refresh(inbox = false, before?: number, force = false) {
   const current = ++request;
   pending = true;
   try {
-    const query = inbox ? (before ? `?before=${before}` : '') : '?summary=1';
-    const result = await api<InboxResponse>(`/api/notifications${query}`);
+    const query = new URLSearchParams({ after: String(chatAlertCursor) });
+    if (!inbox) query.set('summary', '1');
+    if (before) query.set('before', String(before));
+    const result = await api<InboxResponse>(`/api/notifications?${query}`);
     if (current !== request) return;
     if (result.account_status !== document.body.dataset.accountStatus) {
       location.assign(
@@ -136,6 +141,8 @@ async function refresh(inbox = false, before?: number, force = false) {
       iconify();
     }
     updateCounts(result);
+    // Jangan majukan cursor saat tab tersembunyi; tampilkan saat pengguna kembali.
+    if (!document.hidden) showChatAlerts(result.chat_alerts ?? [], result.latest_id);
     if (
       changed &&
       !inbox &&
@@ -204,7 +211,7 @@ if (dialog) {
     },
   });
   void refresh();
-  window.setInterval(() => void refresh(), 5000);
+  window.setInterval(() => void refresh(), 2500);
   window.addEventListener('online', () => void refresh(dialog.open));
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void refresh(dialog.open);

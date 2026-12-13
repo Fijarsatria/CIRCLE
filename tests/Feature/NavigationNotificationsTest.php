@@ -138,6 +138,31 @@ class NavigationNotificationsTest extends TestCase
         $this->getJson('/api/notifications?summary=1')->assertJsonPath('unread', 0);
     }
 
+    public function test_chat_popups_only_include_new_unread_messages_for_the_recipient(): void
+    {
+        $viewer = User::factory()->create();
+        $sender = User::factory()->create(['name' => 'Roby']);
+        $this->connect($viewer, $sender);
+
+        $this->actingAs($sender)->postJson("/api/messages/{$viewer->id}", ['body' => 'Pesan sebelum halaman dibuka.'])->assertOk();
+        $cursor = $this->actingAs($viewer)->getJson('/api/notifications?summary=1')->json('latest_id');
+        $this->getJson('/api/notifications?summary=1&after='.$cursor)->assertJsonCount(0, 'chat_alerts');
+
+        $this->actingAs($sender)->postJson("/api/messages/{$viewer->id}", ['body' => 'Isi chat tetap privat.'])->assertOk();
+        $this->getJson('/api/notifications?summary=1&after=0')->assertJsonCount(0, 'chat_alerts');
+        $result = $this->actingAs($viewer)->getJson('/api/notifications?summary=1&after='.$cursor)
+            ->assertJsonCount(1, 'chat_alerts')
+            ->assertJsonPath('chat_alerts.0.title', 'Pesan dari Roby')
+            ->assertJsonPath('chat_alerts.0.url', "/chat?with={$sender->id}")
+            ->assertDontSee('Isi chat tetap privat.');
+        $this->getJson('/api/notifications?summary=1&after='.$result->json('latest_id'))
+            ->assertJsonCount(0, 'chat_alerts');
+
+        $this->postJson('/api/notifications/read', ['id' => $result->json('chat_alerts.0.id')])->assertOk();
+        $this->getJson('/api/notifications?summary=1&after='.$cursor)->assertJsonCount(0, 'chat_alerts');
+        $this->getJson('/api/notifications?summary=1&after=-1')->assertUnprocessable();
+    }
+
     private function connect(User $viewer, User $peer): void
     {
         DB::table('friendships')->insert(['sender_id' => $viewer->id, 'receiver_id' => $peer->id, 'state' => 'accepted']);

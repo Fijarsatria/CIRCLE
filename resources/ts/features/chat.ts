@@ -134,6 +134,7 @@ function initializeChat(form: HTMLFormElement) {
   function selectChat(button: HTMLButtonElement, focusHeading = false) {
     if (recipient) drafts.set(recipient, input.value);
     recipient = Number(button.dataset.chatUser);
+    layout.dataset.activeChat = String(recipient);
     unavailable = false;
     rendered = [];
     input.value = drafts.get(recipient) ?? '';
@@ -179,6 +180,7 @@ function initializeChat(form: HTMLFormElement) {
     previous?.setAttribute('aria-pressed', 'false');
     previous?.classList.remove('selected');
     recipient = 0;
+    delete layout.dataset.activeChat;
     unavailable = false;
     read?.abort();
     read = undefined;

@@ -1750,6 +1750,53 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
   white-space: pre-wrap;
 }
 
+.chat-alerts {
+  position: fixed;
+  z-index: 2100;
+  top: calc(88px + env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  width: min(380px, calc(100% - 32px));
+  display: grid;
+  gap: 10px;
+  pointer-events: none;
+}
+.chat-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  color: var(--ink);
+  background: var(--solid);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--raised-shadow);
+  pointer-events: auto;
+}
+.chat-alert-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border-radius: 14px;
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+.chat-alert-content {
+  flex: 1;
+  min-width: 0;
+}
+.chat-alert strong {
+  font-size: 0.9rem;
+}
+.chat-alert p {
+  margin: 3px 0 8px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.chat-alert > .icon-btn {
+  flex-shrink: 0;
+}
+
 #toast {
   position: fixed;
   z-index: 2100;

@@ -10,12 +10,27 @@ class NotificationController extends Controller
 {
     public function index(Request $request)
     {
-        $data = $request->validate(['before' => 'sometimes|integer|min:1', 'summary' => 'sometimes|boolean']);
+        $data = $request->validate([
+            'before' => 'sometimes|integer|min:1',
+            'summary' => 'sometimes|boolean',
+            'after' => 'sometimes|integer|min:0',
+        ]);
         $inbox = DB::table('user_notifications')->where('user_id', $request->user()->id);
+        // Batasi satu respons pada ID yang sama agar pesan saat polling tidak terlewat.
+        $latestId = (int) (clone $inbox)->max('id');
         $result = [
             ...$this->unreadCounts($inbox),
             'account_status' => $request->user()->status,
+            'latest_id' => $latestId,
         ];
+
+        if (isset($data['after'])) {
+            $result['chat_alerts'] = $request->user()->status === 'active'
+                ? (clone $inbox)->where('type', 'chat')->whereNull('read_at')
+                    ->where('id', '>', $data['after'])->where('id', '<=', $latestId)
+                    ->orderByDesc('id')->limit(20)->get(['id', 'title', 'message', 'url'])->reverse()->values()
+                : [];
+        }
 
         if (! ($data['summary'] ?? false)) {
             $items = $inbox->when(isset($data['before']), fn ($query) => $query->where('id', '<', $data['before']))

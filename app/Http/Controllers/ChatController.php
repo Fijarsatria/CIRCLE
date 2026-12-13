@@ -52,6 +52,7 @@ class ChatController extends Controller
     public function sendMessage(Request $request, int $user)
     {
         $senderId = $request->user()->id;
+        $senderName = $request->user()->name;
         $this->requireConversation($senderId, $user);
 
         // Form chat.blade.php mengirim field body. Server memeriksa panjangnya.
@@ -60,7 +61,7 @@ class ChatController extends Controller
         ]);
 
         // Hubungkan pesan dengan pengirim dari sesi dan penerima dari rute.
-        DB::transaction(function () use ($data, $senderId, $user) {
+        DB::transaction(function () use ($data, $senderId, $senderName, $user) {
             DB::table('messages')->insert([
                 'body' => $data['body'],
                 'sender_id' => $senderId,
@@ -68,7 +69,7 @@ class ChatController extends Controller
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            $this->inbox->send($user, 'chat', 'Pesan baru', 'Buka percakapan untuk membaca pesan.', url: $this->conversationUrl($senderId));
+            $this->inbox->send($user, 'chat', 'Pesan dari '.$senderName, 'Mengirim pesan baru kepadamu.', url: $this->conversationUrl($senderId));
         });
 
         // chat.ts mengambil percakapan lagi setelah penyimpanan berhasil.
