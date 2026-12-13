@@ -49,7 +49,7 @@ html:has(.app-shell-map) {
 }
 .map-top-controls {
   position: absolute;
-  inset: calc(var(--map-top) + 68px) max(12px, env(safe-area-inset-right)) auto var(--map-gutter);
+  inset: calc(var(--map-top) + 64px) max(12px, env(safe-area-inset-right)) auto var(--map-gutter);
   z-index: 450;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -282,9 +282,9 @@ html:has(.app-shell-map) {
 
 .map-moment-tray {
   width: max-content;
-  max-width: min(100%, 530px);
+  max-width: min(100%, 640px);
   min-width: 0;
-  border-radius: 32px;
+  border-radius: 24px;
 }
 .map-actions > .icon-btn[aria-pressed='true'] {
   background: var(--action);
@@ -296,24 +296,38 @@ html:has(.app-shell-map) {
   overflow-x: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
-  padding: 4px 7px;
+  padding: 5px 7px;
   border-radius: inherit;
 }
 .map-story {
   display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  min-width: 48px;
-  min-height: 48px;
+  justify-items: center;
+  flex: 0 0 68px;
+  min-width: 0;
+  gap: 4px;
   border: 1px solid transparent;
-  border-radius: 50%;
-  padding: 2px;
+  border-radius: 16px;
+  padding: 3px;
   background: transparent;
+  color: var(--ink);
 }
 .map-story:hover,
 .map-story[aria-pressed='true'] {
   background: var(--brand-soft);
   border-color: var(--brand);
+}
+.map-story-name {
+  display: -webkit-box;
+  width: 100%;
+  min-height: 2.5em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .map-story-thumb {
   display: grid;
@@ -429,6 +443,9 @@ html:has(.app-shell-map) {
   }
 }
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+  .map-story-thumb {
+    width: 40px;
+  }
   .map-actions {
     grid-auto-flow: column;
     align-items: center;
@@ -451,12 +468,23 @@ html:has(.app-shell-map) {
   .app-shell.app-shell-map {
     --map-bottom: 12px;
     --map-top: 16px;
-    --map-gutter: calc(var(--rail-edge) + var(--rail-width) + clamp(14px, 1.65vw, 24px));
+    --map-gutter: calc(var(--rail-edge) + var(--rail-width) + 12px);
+    --map-header-space: 21rem;
   }
   .app-shell-map .app-header {
     top: var(--map-top);
     left: auto;
     width: max-content;
+  }
+  .app-shell-map .account-name {
+    max-width: 8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .map-top-controls {
+    top: var(--map-top);
+    right: var(--map-header-space);
   }
   .app-shell-map .sidebar {
     z-index: 800;

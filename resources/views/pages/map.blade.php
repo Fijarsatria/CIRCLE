@@ -15,14 +15,15 @@
             @php($badge = $moment->circle_badge)
             <button type="button" class="map-story" data-action="focus-moment" data-id="{{ $moment->id }}"
               data-public="{{ $moment->is_public ? '1' : '0' }}" aria-pressed="false"
-              title="{{ $moment->place_name ?: $moment->name }}" aria-label="Momen {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}">
+              title="{{ $moment->name }}{{ $moment->place_name ? ' · ' . $moment->place_name : '' }}" aria-label="Momen {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}">
               <span class="map-story-thumb" @if ($badge) style="--circle-color:{{ $badge['color'] }}" @endif>
                 @if ($moment->media_type === 'video')
                   <i data-lucide="play" aria-hidden="true"></i>
                 @else
-                  <img src="/media/{{ $moment->id }}" width="46" height="46" loading="lazy" alt="">
+                  <img src="/media/{{ $moment->id }}" width="46" height="46" loading="{{ $loop->index < 8 ? 'eager' : 'lazy' }}" alt="">
                 @endif
               </span>
+              <span class="map-story-name">{{ $moment->name }}</span>
             </button>
           @endforeach
           <p class="muted small-text" id="map-moments-empty" @if ($pinned->isNotEmpty()) hidden @endif>Belum ada momen dengan lokasi.</p>

@@ -2037,7 +2037,7 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
     --dock-space: 22px;
   }
   :root {
-    --rail-edge: clamp(16px, 2vw, 31px);
+    --rail-edge: max(8px, env(safe-area-inset-left));
   }
   .app-shell,
   .admin-shell {
@@ -2046,6 +2046,9 @@ form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
     grid-template-columns: var(--rail-width) minmax(0, 1fr);
     gap: clamp(14px, 1.65vw, 24px);
     padding: 16px clamp(16px, 2vw, 31px) 22px;
+  }
+  .app-shell {
+    padding-inline-start: var(--rail-edge);
   }
   .compact-sidebar .app-shell {
     --rail-width: 78px;
