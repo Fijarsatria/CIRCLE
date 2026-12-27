@@ -15,6 +15,8 @@ type Share = {
   token: string;
   circle: string;
   circleId?: number;
+  ids?: number[];
+  notify?: boolean;
   automatic?: boolean;
 };
 type ShareState =
@@ -114,15 +116,30 @@ function setState(next: ShareState) {
   if (badge) badge.dataset.state = state;
   if (label && label.textContent !== states[state])
     label.textContent = states[state];
-  if (context) {
+  if (context && button) {
     context.hidden = !share?.circle;
-    context.textContent = share
-      ? state === 'accuracy'
-        ? 'Posisi muncul setelah akurasi mencapai 100 m atau lebih baik.'
-        : share.circle
-          ? share.circle
-          : 'Hanya circle yang kamu pilih yang bisa melihat posisi.'
-      : 'Pilih circle yang boleh melihat posisimu selama tab CIRCLE terlihat.';
+    context.textContent = share?.circle || '';
+    const title = $('strong', button)!;
+    title.textContent = stopping
+      ? 'Mengakhiri…'
+      : starting && !share
+        ? 'Menghubungkan…'
+        : !share
+          ? 'Lokasi live'
+          : state === 'live'
+            ? 'Live'
+            : state === 'waiting'
+              ? 'Mencari GPS'
+              : state === 'accuracy'
+                ? 'GPS lemah'
+                : 'Tertunda';
+    button.title = share
+      ? states[state] + ' · ' + share.circle
+      : 'Bagikan lokasi';
+    button.setAttribute(
+      'aria-label',
+      share ? 'Atur lokasi live · ' + button.title : 'Bagikan lokasi',
+    );
   }
 }
 
@@ -134,20 +151,7 @@ function renderSharing(
   if (button) {
     button.disabled = stopping;
     button.classList.toggle('sharing', Boolean(share));
-    button.innerHTML = share
-      ? '<i data-lucide="pause" aria-hidden="true"></i><span>Live</span>'
-      : '<i data-lucide="navigation" aria-hidden="true"></i><span>Bagikan</span>';
-    const label = share
-      ? 'Hentikan berbagi lokasi'
-      : starting
-        ? 'Batalkan aktivasi otomatis'
-        : 'Bagikan lokasi';
     button.setAttribute('aria-pressed', String(Boolean(share)));
-    button.setAttribute('aria-label', label);
-    button.title = label;
-    if (starting && !share) $('span', button)!.textContent = 'Menghubungkan…';
-    if (stopping) $('span', button)!.textContent = 'Menghentikan…';
-    iconify();
   }
   setState(next);
 }
@@ -171,6 +175,14 @@ function locationError(error: unknown): string {
   if (code === 3)
     return 'Perangkat belum menemukan posisi. Aktifkan layanan lokasi dan coba lagi.';
   return 'Lokasi belum tersedia. Periksa layanan lokasi perangkat dan coba lagi.';
+}
+
+// Gunakan hanya sampel dari sesi aktif di tab ini dan hanya atas permintaan pengirim SOS.
+export function recentLiveFix() {
+  if (!share || document.hidden || !latest || latest.coords.accuracy > 100)
+    return null;
+  const age = Date.now() - latest.timestamp;
+  return age >= 0 && age <= 15000 ? latest : null;
 }
 
 export function readPosition(): Promise<GeolocationPosition> {
@@ -212,9 +224,13 @@ function receivePosition(position: GeolocationPosition) {
   if (
     !share ||
     document.hidden ||
-    (latest && position.timestamp < latest.timestamp)
+    (latest && position.timestamp <= latest.timestamp)
   )
     return;
+  if (Date.now() - position.timestamp > 20000) {
+    setState('waiting');
+    return;
+  }
   latest = position;
   queued = position;
   scheduleSend();
@@ -224,18 +240,28 @@ async function sendLatest() {
   if (!share || document.hidden || !queued || sending) return;
   const token = share.token;
   const current = generation;
-  const { coords } = queued;
+  const { coords, timestamp } = queued;
   queued = undefined;
   sending = true;
   lastSent = Date.now();
   try {
-    await api('/api/location/update', 'POST', {
-      live_token: token,
-      latitude: coords.latitude,
-      longitude: coords.longitude,
-      accuracy: coords.accuracy,
-    });
+    const response = await api<{ check_in: boolean }>(
+      '/api/location/update',
+      'POST',
+      {
+        live_token: token,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        accuracy: coords.accuracy,
+        speed:
+          coords.speed != null && coords.speed >= 0 && coords.speed <= 90
+            ? coords.speed
+            : null,
+        captured_at: Math.round(timestamp),
+      },
+    );
     if (generation === current && share?.token === token) {
+      if (response.check_in && !document.hidden) openDialog('check-in');
       setState(coords.accuracy <= 100 ? 'live' : 'accuracy');
       notifyMap();
     }
@@ -360,21 +386,54 @@ async function activateShare(
   automatic: boolean,
   position: GeolocationPosition,
   stillAllowed: () => boolean,
+  ids: number[] = [circleId],
+  notify = false,
 ) {
   const result = await api<{ live_token: string }>(
     '/api/location/start',
     'POST',
-    { mode: 'live', circle_id: circleId },
+    {
+      mode: 'live',
+      ...(ids.some((n) => n > 0)
+        ? { circle_ids: ids.filter((n) => n > 0) }
+        : {}),
+      ...(ids.some((n) => n < 0)
+        ? { friend_ids: ids.filter((n) => n < 0).map(Math.abs) }
+        : {}),
+      notify_stop: notify,
+    },
   );
   if (!stillAllowed()) {
     await api('/api/location/stop', 'POST', { live_token: result.live_token });
     return;
   }
-  const next = { token: result.live_token, circle, circleId, automatic };
+  pauseWatch();
+  const next = {
+    token: result.live_token,
+    circle,
+    circleId,
+    automatic,
+    ids,
+    notify,
+  };
   rememberSession(next);
   setShare(next);
   watchPosition();
   receivePosition(position);
+}
+
+// Positive keys are Circles. Negative keys identify individual friends, only in this device's preferences.
+function recipients() {
+  return Array.from(
+    document.querySelectorAll<HTMLOptionElement>('#share-form select option'),
+  ).filter((item) => Number(item.value));
+}
+function recipientLabel(ids: number[]) {
+  return ids.length > 1
+    ? ids.length + ' penerima'
+    : recipients()
+        .find((o) => Number(o.value) === ids[0])
+        ?.textContent?.trim() || 'Penerima';
 }
 
 async function startAutomatically() {
@@ -388,12 +447,26 @@ async function startAutomatically() {
     !form
   )
     return;
-  const option = Array.from(
-    $<HTMLSelectElement>('[name="circle_id"]', form)!.options,
-  ).find((item) => Number(item.value) === circleId);
+  const option = recipients().find((item) => Number(item.value) === circleId);
   if (!option) {
     rememberConsent(0, false);
     rememberSession(null);
+    return;
+  }
+  let ids = [circleId],
+    notify = false;
+  try {
+    const pref = JSON.parse(
+      localStorage.getItem(consentKey + '.groups') || 'null',
+    );
+    if (pref?.ids?.[0] === circleId) {
+      ids = pref.ids;
+      notify = pref.notify;
+    }
+  } catch {}
+  const options = recipients();
+  if (ids.some((id) => !options.some((o) => Number(o.value) === id))) {
+    rememberConsent(0, false);
     return;
   }
   const saved = deviceShare();
@@ -410,10 +483,12 @@ async function startAutomatically() {
     if (consent() !== circleId || document.hidden || share) return;
     await activateShare(
       circleId,
-      option.textContent?.trim() || '',
+      recipientLabel(ids),
       true,
       position,
       () => consent() === circleId && !document.hidden,
+      ids,
+      notify,
     );
   } catch (error) {
     if (consent() !== circleId) return;
@@ -435,14 +510,22 @@ async function startAutomatically() {
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (form.getAttribute('aria-busy') === 'true') return;
-  const select = $<HTMLSelectElement>('[name="circle_id"]', form)!;
-  const circleId = Number(select.value);
-  const circleName = select.selectedOptions[0]?.textContent?.trim() ?? '';
+  const ids = Array.from(
+    form.querySelectorAll<HTMLInputElement>('#live-options input:checked'),
+  ).map((el) => Number(el.value));
+  if (!ids.length) {
+    formError(form, new Error('Pilih setidaknya satu teman atau Circle.'));
+    return;
+  }
+  const circleId = ids[0];
+  const circleName = recipientLabel(ids);
+  const notify = $<HTMLInputElement>('[name=notify_stop]', form)!.checked;
   const automatic = $<HTMLInputElement>('[name="auto_share"]', form)!.checked;
   $('.form-error', form)!.hidden = true;
   progress!.hidden = false;
   progress!.textContent = 'Menunggu izin dan lokasi perangkat…';
-  select.disabled = true;
+  const inputs = form.querySelectorAll<HTMLInputElement>('input');
+  inputs.forEach((input) => (input.disabled = true));
   busy(form, true);
   try {
     const position = await readPosition();
@@ -459,8 +542,16 @@ form?.addEventListener('submit', async (event) => {
       automatic,
       position,
       () => dialog.open && !dialog.classList.contains('is-closing'),
+      ids,
+      notify,
     );
     if (share) {
+      try {
+        localStorage.setItem(
+          consentKey + '.groups',
+          JSON.stringify({ ids, notify }),
+        );
+      } catch {}
       rememberConsent(circleId, automatic);
       closeDialog(dialog);
     }
@@ -468,23 +559,79 @@ form?.addEventListener('submit', async (event) => {
     if (dialog?.open) formError(form, new Error(locationError(error)));
   } finally {
     busy(form, false);
-    select.disabled = false;
+    inputs.forEach((input) => (input.disabled = false));
     progress!.hidden = true;
   }
 });
 
-function updateCircleChoices() {
+function updateRecipientChoices() {
   if (!form) return;
-  const select = $<HTMLSelectElement>('[name="circle_id"]', form)!;
-  const choices = select.options.length - 1;
-  form.hidden = choices < 1;
-  $('#share-no-circle')!.hidden = choices > 0;
-  if (choices === 1) select.selectedIndex = 1;
+  const options = recipients();
+  form.hidden = !options.length;
+  $('#share-no-circle')!.hidden = !!options.length;
+  const list = $('#live-options')!;
+  list.replaceChildren();
+  list.scrollTop = 0;
+  const search = $<HTMLInputElement>('#live-search')!;
+  search.value = '';
+  search.hidden = options.length < 6;
+  const missing = document.createElement('p');
+  missing.id = 'live-missing';
+  missing.textContent = 'Tidak ada penerima yang cocok.';
+  missing.hidden = true;
+  search.oninput = () => {
+    const term = search.value.trim().toLocaleLowerCase('id');
+    for (const item of list.querySelectorAll('label')) {
+      item.hidden = !item.textContent?.toLocaleLowerCase('id').includes(term);
+    }
+    for (const section of list.querySelectorAll('section'))
+      section.hidden = !section.querySelector('label:not([hidden])');
+    missing.hidden = !!list.querySelector('label:not([hidden])');
+    list.scrollTop = 0;
+  };
+  const count = () => {
+    $('#live-total')!.textContent =
+      list.querySelectorAll('input:checked').length + ' dipilih';
+  };
+  for (const isFriend of [true, false]) {
+    const group = options.filter((o) => Number(o.value) < 0 === isFriend);
+    if (!group.length) continue;
+    const heading = document.createElement('h3');
+    heading.textContent = isFriend ? 'Teman' : 'Circle';
+    const section = document.createElement('section');
+    section.append(heading);
+    list.append(section);
+    for (const option of group) {
+      const label = document.createElement('label');
+      const avatar = document.createElement('span');
+      avatar.className = isFriend ? 'live-monogram' : 'live-monogram group';
+      avatar.textContent =
+        option.textContent?.trim().charAt(0).toUpperCase() || '';
+      const name = document.createElement('strong');
+      name.textContent = option.textContent?.trim() || '';
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.value = option.value;
+      check.checked =
+        !!share &&
+        (share.ids ?? [share.circleId]).includes(Number(option.value));
+      check.onchange = count;
+      label.append(avatar, name, check);
+      section.append(label);
+    }
+  }
+  list.append(missing);
+  count();
+  $<HTMLInputElement>('[name=auto_share]', form)!.checked = !!share?.automatic;
+  $<HTMLInputElement>('[name=notify_stop]', form)!.checked = !!share?.notify;
+  $('#stop-live')!.hidden = !share;
+  $('.btn-primary', form)!.textContent = share
+    ? 'Perbarui penerima'
+    : 'Mulai berbagi';
 }
 
 onActions({
   share() {
-    if (share) return stopSharing();
     if (starting) {
       rememberConsent(0, false);
       rememberSession(null);
@@ -492,11 +639,14 @@ onActions({
       renderSharing();
       return;
     }
-    updateCircleChoices();
+    updateRecipientChoices();
     if (form) $('.form-error', form)!.hidden = true;
     openDialog('share-location');
   },
-  'stop-share': () => stopSharing(),
+  'stop-share': () => {
+    if (dialog?.open) closeDialog(dialog);
+    return stopSharing();
+  },
   'stop-all-shares': () => stopSharing(true),
 });
 

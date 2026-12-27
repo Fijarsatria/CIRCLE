@@ -16,18 +16,24 @@ class MomentCommentController extends Controller
         $viewer = $request->user()?->id;
         $this->visibleMoment($request, $moment);
         $data = $request->validate(['before' => 'sometimes|integer|min:1']);
-        $comments = DB::table('moment_comments as comment')
+        $visible = DB::table('moment_comments as comment')
             ->join('users as u', 'u.id', '=', 'comment.user_id')
             ->where(['comment.moment_id' => $moment, 'u.status' => 'active'])
             ->when($viewer, fn ($query) => $query->whereNotExists(fn ($blocks) => $blocks->selectRaw('1')->from('blocks')
                 ->where(fn ($pair) => $pair->where('user_id', $viewer)->whereColumn('blocked_id', 'comment.user_id'))
-                ->orWhere(fn ($pair) => $pair->where('blocked_id', $viewer)->whereColumn('user_id', 'comment.user_id'))))
-            ->when(isset($data['before']), fn ($query) => $query->where('comment.id', '<', $data['before']))
+                ->orWhere(fn ($pair) => $pair->where('blocked_id', $viewer)->whereColumn('user_id', 'comment.user_id'))));
+        $comments = (clone $visible)->when(isset($data['before']), fn ($query) => $query->where('comment.id', '<', $data['before']))
             ->latest('comment.id')->limit(16)
-            ->get(['comment.id', 'comment.user_id', 'comment.body', 'comment.created_at', 'u.name', 'u.avatar_path', 'u.visibility']);
+            ->get(['comment.id', 'comment.reply_to', 'comment.user_id', 'comment.body', 'comment.created_at', 'u.name', 'u.avatar_path', 'u.visibility']);
+
+        $references = $comments->pluck('reply_to')->filter();
+        $parents = $references->isEmpty() ? collect() : $visible->whereIn('comment.id', $references)
+            ->get(['comment.id', 'comment.body', 'u.name'])->keyBy('id');
 
         $items = $comments->take(15)->map(fn ($comment) => [
             'id' => $comment->id,
+            'reply_to' => $parents->has($comment->reply_to) ? $comment->reply_to : null,
+            'quote' => ($parent = $parents->get($comment->reply_to)) ? $parent->name.' · '.mb_substr($parent->body, 0, 100) : null,
             'body' => $comment->body,
             'name' => $comment->name,
             'created_at' => $comment->created_at,
@@ -44,11 +50,20 @@ class MomentCommentController extends Controller
 
     public function store(Request $request, int $moment, Inbox $inbox)
     {
-        $data = $request->validate(['body' => 'required|string|max:500']);
+        $data = $request->validate(['body' => 'required|string|max:500', 'reply_to' => 'nullable|integer']);
         $user = $request->user();
         DB::transaction(function () use ($request, $user, $moment, $data, $inbox) {
             $post = $this->visibleMoment($request, $moment);
+            if (isset($data['reply_to'])) {
+                $parent = DB::table('moment_comments as c')->join('users as u', 'u.id', '=', 'c.user_id')
+                    ->where(['c.id' => $data['reply_to'], 'c.moment_id' => $moment, 'u.status' => 'active'])->value('c.user_id');
+                abort_unless($parent && ! $this->visibility->blocked($user->id, $parent), 422, 'Komentar asal tidak tersedia.');
+                if ($parent !== $user->id && $parent !== $post->user_id) {
+                    $inbox->send($parent, 'comment', 'Balasan baru', $user->name.' membalas komentarmu.', url: '/moments?moment='.$moment.'#comments');
+                }
+            }
             DB::table('moment_comments')->insert([
+                'reply_to' => $data['reply_to'] ?? null,
                 'moment_id' => $moment,
                 'user_id' => $user->id,
                 'body' => $data['body'],

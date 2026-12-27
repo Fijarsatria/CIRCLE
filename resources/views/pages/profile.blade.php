@@ -38,13 +38,10 @@
           <textarea name="bio" maxlength="160">{{ auth()->user()->bio }}</textarea>
         </label>
         <label>Visibilitas profil<select name="visibility">
-            <option value="private" @selected(auth()->user()->visibility === 'private')>Privat · Teman dan circle
-              sesuai audiens</option>
-            <option value="public" @selected(auth()->user()->visibility === 'public')>Publik · Profil dan momen
-              publik dapat dijelajahi</option>
+            <option value="private" @selected(auth()->user()->visibility === 'private')>Privat</option>
+            <option value="public" @selected(auth()->user()->visibility === 'public')>Publik</option>
           </select></label>
-        <div class="inline-note"><i data-lucide="info"></i>Profil publik tidak membagikan lokasi
-          perangkat. Setiap momen tetap memiliki pilihan audiens.</div>
+        <div class="inline-note"><i data-lucide="info"></i>Profil publik bisa ditemukan di Cari. Lokasi live dan setiap momen punya pilihan audiens sendiri.</div>
         <div class="form-error" role="alert" hidden></div>
         <button class="btn-primary">Simpan
           perubahan</button>

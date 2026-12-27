@@ -5,9 +5,12 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CircleController;
 use App\Http\Controllers\CirclePhotoController;
+use App\Http\Controllers\CommunityController;
+use App\Http\Controllers\DirectionsController;
 use App\Http\Controllers\FollowController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\MapSearchController;
 use App\Http\Controllers\MomentCommentController;
 use App\Http\Controllers\MomentController;
 use App\Http\Controllers\NotificationController;
@@ -15,6 +18,10 @@ use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RoomController;
+use App\Http\Controllers\SafetyController;
+use App\Http\Controllers\SavedMomentController;
+use App\Http\Controllers\VenueController;
 use Illuminate\Support\Facades\Route;
 
 // PIC integrasi Fijar. Mulai dari file ini untuk mengetahui URL dan fungsi yang dipanggil.
@@ -42,6 +49,12 @@ Route::middleware('active')->group(function () {
     // Peta publik dan feed. Visibility.php memutuskan momen yang dapat dibuka guest.
     Route::get('/', [PageController::class, 'discover']);
     Route::get('/discover', [PageController::class, 'discover']);
+    Route::get('/search', [PageController::class, 'search']);
+    Route::get('/api/venues/{venue}/photo', [VenueController::class, 'photo'])->whereNumber('venue');
+    Route::post('/api/map/search', MapSearchController::class)->middleware('throttle:24,1,map-search.');
+    Route::post('/api/directions', DirectionsController::class)->middleware('throttle:12,1,directions.');
+    Route::get('/api/venues/{venue}/reviews', [VenueController::class, 'reviews'])->whereNumber('venue');
+    Route::get('/api/venues/{venue}/reviews/{author}/photo', [VenueController::class, 'reviewPhoto'])->whereNumber(['venue', 'author']);
     Route::get('/moments', [PageController::class, 'moments']);
     Route::get('/api/moments', [MomentController::class, 'feed']);
     Route::get('/media/{moment}', [MomentController::class, 'media'])->whereNumber('moment');
@@ -50,14 +63,31 @@ Route::middleware('active')->group(function () {
 
     Route::middleware('auth')->group(function () {
         // Rute halaman. PageController mengirim HTML dari resources/views/pages.
+        Route::post('/api/venues', [VenueController::class, 'store'])->middleware('throttle:5,1,venues.');
+        Route::put('/api/venues/{venue}/rating', [VenueController::class, 'rate'])->whereNumber('venue')->middleware('throttle:30,1,rating.');
+        Route::post('/api/sos', [SafetyController::class, 'send'])->middleware('throttle:5,1,sos.');
+        Route::get('/api/sos/{signal}', [SafetyController::class, 'show'])->whereNumber('signal');
+        Route::put('/api/places/{place}/media', [PlaceController::class, 'replaceMedia'])->whereNumber('place');
+        Route::get('/api/places/{place}/media', [PlaceController::class, 'media'])->whereNumber('place');
+        Route::patch('/api/places/{place}/alerts', [PlaceController::class, 'alerts'])->whereNumber('place');
+        Route::get('/api/messages/{user}/photo/{message}', [ChatController::class, 'photo'])->whereNumber(['user', 'message']);
         Route::get('/map', [PageController::class, 'map']);
         Route::get('/circles', [PageController::class, 'circles']);
+        Route::post('/api/communities', [CommunityController::class, 'create'])->middleware('throttle:5,1,communities.');
+        Route::match(['post', 'delete'], '/api/communities/{community}/membership', [CommunityController::class, 'membership'])->whereNumber('community');
+        Route::prefix('/api/rooms/{room}')->where(['room' => '[cg][1-9][0-9]*'])->group(function () {
+            Route::get('/', [RoomController::class, 'read']);
+            Route::post('/', [RoomController::class, 'send'])->middleware('throttle:40,1,rooms.');
+            Route::get('/photo/{message}', [RoomController::class, 'photo'])->whereNumber('message');
+        });
         Route::get('/chat', [PageController::class, 'chat']);
         Route::get('/profile', [PageController::class, 'profile']);
         Route::get('/places', [PageController::class, 'places']);
         Route::get('/friends', [PageController::class, 'friends']);
 
         // Momen (Roby) dan laporan (Azizah). moments.ts menyiapkan dialog yang mengirim form ini.
+        Route::put('/api/moments/{moment}/save', [SavedMomentController::class, 'store'])->whereNumber('moment');
+        Route::delete('/api/moments/{moment}/save', [SavedMomentController::class, 'destroy'])->whereNumber('moment');
         Route::post('/api/moments', [MomentController::class, 'postMoment'])->middleware('throttle:20,1');
         Route::delete('/api/moments/{moment}', [MomentController::class, 'deleteMoment']);
         Route::post('/api/moments/{moment}/comments', [MomentCommentController::class, 'store'])->whereNumber('moment')->middleware('throttle:20,1,comments.');
@@ -108,6 +138,7 @@ Route::middleware('active')->group(function () {
 
         // Status akun dan keputusan laporan hanya bisa diubah oleh admin.
         Route::middleware('admin')->group(function () {
+            Route::post('/admin/venues/{venue}', [AdminController::class, 'reviewVenue'])->whereNumber('venue');
             Route::get('/admin', [AdminController::class, 'index']);
             Route::post('/admin/reports/{report}', [AdminController::class, 'resolve']);
             Route::post('/admin/moments/{moment}/hide', [AdminController::class, 'hideMoment']);

@@ -6,41 +6,59 @@
   @endphp
   <h1 class="sr-only">Peta</h1>
   <section class="map-canvas" aria-label="Peta CIRCLE">
-    <div id="social-map" aria-label="Peta interaktif CIRCLE"></div>
+    <div id="social-map" data-map-key="{{ config('circle.basemap_key') }}" aria-label="Peta interaktif CIRCLE"></div>
 
+    @include('partials.map-controls')
+    @include('partials.map-search')
     <div class="map-top-controls">
-      <div class="map-moment-tray glass-map-control">
-        <div class="map-story-rail" id="map-moment-list" role="group" aria-label="Pilih momen di peta">
+      <div class="floating-stories" data-story-strip>
+        <button type="button" class="icon-btn story-arrow" data-scroll="-1" aria-label="Geser momen ke kiri" hidden><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+        <div class="map-story-rail" data-scroll-track id="map-moment-list" role="group" aria-label="Pilih momen di peta">
+          <button type="button" class="map-story add-story" data-action="open-create" aria-label="Buat momen" title="Buat momen · aktif 1 jam">
+            <span class="map-story-thumb"><i data-lucide="plus"></i></span>
+            <span class="map-story-name">Buat</span>
+          </button>
           @foreach ($pinned as $moment)
-            @php($badge = $moment->circle_badge)
             <button type="button" class="map-story" data-action="focus-moment" data-id="{{ $moment->id }}"
-              data-public="{{ $moment->is_public ? '1' : '0' }}" aria-pressed="false"
-              title="{{ $moment->name }}{{ $moment->place_name ? ' · ' . $moment->place_name : '' }}" aria-label="Momen {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}">
-              <span class="map-story-thumb" @if ($badge) style="--circle-color:{{ $badge['color'] }}" @endif>
-                @if ($moment->media_type === 'video')
+              data-audience="{{ $moment->audience }}" aria-pressed="false"
+              aria-haspopup="dialog" title="{{ $moment->audience_label }} · {{ $moment->name }}{{ $moment->place_name ? ' · ' . $moment->place_name : '' }}" aria-label="Momen {{ $moment->audience_label }} · {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}">
+              <span class="map-story-thumb">
+                <span class="audience-dot"><i data-lucide="{{ $moment->audience_icon }}"></i></span>
+                @if ($moment->has_avatar)
+                  <img data-avatar-image src="/avatar/{{ $moment->user_id }}" alt="">
+                @elseif ($moment->media_type === 'video')
                   <i data-lucide="play" aria-hidden="true"></i>
                 @else
-                  <img src="/media/{{ $moment->id }}" width="46" height="46" loading="{{ $loop->index < 8 ? 'eager' : 'lazy' }}" alt="">
+                  <img src="{{ $moment->media_url }}" width="64" height="64" loading="{{ $loop->index < 8 ? 'eager' : 'lazy' }}" alt="">
                 @endif
               </span>
-              <span class="map-story-name">{{ $moment->name }}</span>
+              <span class="map-story-name">{{ Str::before($moment->name, ' ') }}</span>
+              <span class="story-scope">{{ $moment->audience_label }}</span>
             </button>
           @endforeach
-          <p class="muted small-text" id="map-moments-empty" @if ($pinned->isNotEmpty()) hidden @endif>Belum ada momen dengan lokasi.</p>
+          @foreach($trusted->merge($contacts)->merge($suggested)->unique('id')->whereNotIn('id',$pinned->pluck('user_id')->all())->take(24) as $person)
+            <button type="button" class="map-story quiet-person" data-peer="{{ $person->id }}" data-person="{{ $person->name }}" data-friend="{{ (int)$trusted->contains('id',$person->id) }}" title="{{ $person->name }} · Belum ada momen aktif">
+             <span class="map-story-thumb"><x-avatar :user-id="$person->id" :name="$person->name" :photo="(bool)$person->avatar_path"/></span>
+             <span class="map-story-name">{{ Str::before($person->name,' ') }}</span>
+             @auth
+              <span class="story-scope">{{ $contacts->contains('id',$person->id) ? 'Circle' : ($trusted->contains('id',$person->id) ? 'Teman' : 'Publik') }}</span>
+             @endauth
+            </button>
+          @endforeach
         </div>
+        <button type="button" class="icon-btn story-arrow" data-scroll="1" aria-label="Geser momen ke kanan" hidden><i data-lucide="chevron-right" aria-hidden="true"></i></button>
       </div>
       <div class="map-hud">
+
         @auth
-          <div class="map-view glass-map-control" role="group" aria-label="Tampilan momen di peta">
-            <button type="button" class="map-chip" data-map-view="all" aria-pressed="true">Semua</button>
-            <button type="button" class="map-chip" data-map-view="public" aria-pressed="false">Publik</button>
-          </div>
           <div class="map-share glass-map-control" id="share-badge" data-state="private">
             <button type="button" id="share-button" data-action="share" aria-pressed="false" aria-label="Bagikan lokasi">
-              <i data-lucide="navigation" aria-hidden="true"></i><span>Bagikan</span>
+              <i data-lucide="navigation" aria-hidden="true"></i>
+              <span class="live-label"><strong>Lokasi live</strong><small id="share-context" hidden></small></span>
+              <i data-lucide="chevron-down"></i>
             </button>
             <span id="share-state" class="sr-only" role="status">Lokasimu privat</span>
-            <span id="share-context" class="map-share-audience" hidden></span>
+
           </div>
         @else
           <a class="glass-map-control map-guest-link" href="/moments"><i data-lucide="images" aria-hidden="true"></i>Momen publik</a>
@@ -49,20 +67,25 @@
         <details class="map-member-menu glass-map-control" id="live-members">
           <summary><span class="map-live-dot" aria-hidden="true"></span><span id="map-live-count" role="status">Memuat live…</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
           <div class="map-member-panel">
+            <header class="live-list-title"><strong>Lokasi langsung</strong><button type="button" aria-label="Tutup daftar" class="icon-btn" id="hide-members"><i data-lucide="x"></i></button></header>
             <p id="map-live-empty" class="muted">Memeriksa lokasi yang dibagikan…</p>
             <div id="map-live-people"></div>
           </div>
         </details>
-        <div class="map-follow glass-map-control" id="map-follow" hidden>
-          <i data-lucide="navigation" aria-hidden="true"></i><span id="map-follow-name"></span>
-          <button type="button" class="icon-btn" data-action="unfollow-person" aria-label="Berhenti mengikuti" title="Berhenti mengikuti"><i data-lucide="x" aria-hidden="true"></i></button>
-        </div>
+
       @endauth
       </div>
     </div>
 
     <div class="map-actions" aria-label="Kontrol peta">
-      <button type="button" class="icon-btn glass-map-control" data-action="map-satellite" aria-label="Layer satelit" aria-pressed="false" title="Layer satelit"><i data-lucide="layers" aria-hidden="true"></i></button>
+      @auth
+        <button type="button" class="icon-btn glass-map-control" data-open="add-venue" aria-label="Ajukan tempat atau UMKM" title="Ajukan tempat atau UMKM"><i data-lucide="map-pin-plus"></i></button>
+      @else
+        <a class="icon-btn glass-map-control" href="/map?propose=1" aria-label="Masuk untuk mengajukan tempat" title="Ajukan tempat atau UMKM"><i data-lucide="map-pin-plus"></i></a>
+      @endauth
+      <button type="button" class="icon-btn glass-map-control" data-open="recent-panel" title="Terbaru" aria-label="Tempat terbaru"><i data-lucide="history"></i></button>
+      <button type="button" class="icon-btn glass-map-control" id="tilt-map" aria-pressed="false" title="Mode 3D">3D</button>
+      <button type="button" class="icon-btn glass-map-control" data-open="map-more" aria-label="Alat peta"><i data-lucide="ellipsis"></i></button>
       <button type="button" class="icon-btn glass-map-control" data-action="locate-me" aria-label="Posisi saya" title="Posisi saya"><i data-lucide="locate-fixed" aria-hidden="true"></i></button>
       <button type="button" class="icon-btn glass-map-control" data-action="recenter" aria-label="Tampilkan semua pin" title="Tampilkan semua pin"><i data-lucide="focus" aria-hidden="true"></i></button>
       <div class="map-zoom glass-map-control">
@@ -74,6 +97,45 @@
     <p id="map-feedback" class="map-feedback glass-map-control" role="status" hidden>Peta dasar belum dapat dimuat.</p>
   </section>
 
+  @foreach ($pinned as $moment)
+    <template id="pin-card-{{ $moment->id }}">
+      <article class="map-popup pin-card">
+        <header>
+          <x-avatar :user-id="$moment->user_id" :name="$moment->name" :photo="(bool) $moment->has_avatar" size="small" />
+          <div>
+            <strong>{{ $moment->name }}{{ $moment->is_friend ? ' · Temanmu' : '' }}</strong>
+            <small><i data-lucide="map-pin" aria-hidden="true"></i>{{ $moment->place_name ?: 'Lokasi momen' }}</small>
+          </div>
+        </header>
+        <div class="pin-audience"><i data-lucide="{{ $moment->audience_icon }}"></i>{{ $moment->audience_label }} · <span data-until="{{ $moment->expires_at }}">Aktif 1 jam</span>
+          @if ($moment->circle_badge)<span>{{ $moment->audience === 'circle' ? '' : 'Satu Circle · ' }}{{ $moment->circle_badge['name'] }}</span>@endif
+          @if ($moment->business_post)<span><i data-lucide="store"></i>Pengelola usaha</span>@endif
+        </div>
+        @if ($moment->media_type === 'video')
+          <div class="pin-preview">
+            <video muted playsinline controls preload="metadata" aria-label="Video momen {{ $moment->name }}"></video>
+          </div>
+        @else
+          <button type="button" class="pin-preview" data-action="view-story" data-id="{{ $moment->id }}" aria-label="Buka momen {{ $moment->name }}">
+            <img src="{{ $moment->media_url }}" alt="">
+          </button>
+        @endif
+        @if ($moment->caption)<p>{{ $moment->caption }}</p>@endif
+        <footer>
+          <button type="button" class="btn-primary" data-action="view-story" data-id="{{ $moment->id }}">Lihat momen</button>
+          @if ($moment->venue_id && $venues->contains('id',$moment->venue_id))
+            <a class="icon-btn" title="Lihat tempat dan rating" aria-label="Lihat tempat dan rating" href="{{ auth()->check() ? '/map' : '/' }}?venue={{ $moment->venue_id }}"><i data-lucide="store"></i></a>
+          @endif
+          @if ($moment->is_friend)<a href="/chat?with={{ $moment->user_id }}&moment={{ $moment->id }}" class="icon-btn" aria-label="Balas pribadi"><i data-lucide="reply"></i></a>@endif
+          @include('partials.save-moment')
+        </footer>
+      </article>
+    </template>
+  @endforeach
+  @include('partials.venue-map')
+  @include('partials.map-stories')
+  @include('partials.moment-comments')
+  <script id="circle-contacts" type="application/json">{!! json_encode($contacts->merge($trusted)->unique('id')->map(fn($p)=>['id'=>$p->id,'name'=>$p->name])->values(),JSON_HEX_TAG|JSON_HEX_AMP) !!}</script>
   <script id="map-moments" type="application/json">{!! json_encode($pinned, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
   @isset($savedPlace)
     <script id="map-saved-place" type="application/json">{!! json_encode($savedPlace, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>

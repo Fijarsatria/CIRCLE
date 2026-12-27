@@ -1,80 +1,68 @@
 @extends('layouts.app')
 
 @section('content')
-  @php
-    $feedQuery = $feed === 'all' ? [] : ['feed' => $feed];
-    $selectedMoment = $moments->firstWhere('id', $focusMoment)?->id ?? $moments->first()?->id;
-  @endphp
   <section class="moment-screen" id="moment-viewer" data-feed="{{ $feed }}" aria-labelledby="moment-heading">
     <header class="moment-screen-title">
-      <h1 id="moment-heading">Momen</h1>
-      <button type="button" class="btn-primary" data-action="open-create"><i data-lucide="plus" aria-hidden="true"></i>Buat momen</button>
+      @if($author || $feed === 'saved')
+        <h1 id="moment-heading">{{ $author?->name ?? 'Tersimpan' }}</h1>
+      @else
+        <h1 class="sr-only" id="moment-heading">Momen</h1>
+        <x-logo />
+      @endif
+      @if($feed === 'saved')
+        <nav class="moment-feed-switch" aria-label="Koleksi"><a href="/places">Tempat</a><a href="/moments?feed=saved" aria-current="page">Momen</a></nav>
+      @elseif($author)
+        <div class="button-row">
+          @if(auth()->check() && auth()->id() !== $author->id)<a class="btn-light" href="/friends?q={{ urlencode($author->name) }}">Teman</a>@endif
+          <a class="btn-light" href="/search">Cari</a>
+        </div>
+      @else
+        @auth
+          <nav class="moment-feed-switch feed-tabs" aria-label="Filter momen">
+            @foreach(['all'=>'Terbaru','following'=>'Mengikuti','public'=>'Publik','friends'=>'Teman','circle'=>'Circle','self'=>'Pribadi'] as $key=>$label)
+              <a href="/moments{{ $key === 'all' ? '' : '?feed='.$key }}" @if($feed===$key) aria-current="page" @endif>{{ $label }}</a>
+            @endforeach
+          </nav>
+          <p class="sr-only feed-description">{{ match ($feed) {
+              'public' => 'Terlihat oleh siapa saja, termasuk pengunjung tanpa akun.',
+              'friends' => 'Khusus teman yang sudah diterima oleh penulis.',
+              'circle' => 'Hanya dibagikan ke anggota Circle yang dipilih penulis.',
+              'self' => 'Hanya kamu yang bisa melihat momen ini.',
+              'following' => 'Unggahan dari akun yang kamu ikuti dan bisa kamu lihat.',
+              default => 'Momen yang bisa kamu lihat, diurutkan dari yang terbaru.',
+          } }}</p>
+        @endauth
+      @endif
     </header>
-    @auth
-      <nav class="moment-feed-switch" aria-label="Jenis feed momen">
-        @foreach (['all' => 'Semua', 'public' => 'Publik', 'following' => 'Mengikuti'] as $key => $label)
-          <a href="{{ '/moments' . ($key === 'all' ? '' : '?feed=' . $key) }}" @if ($feed === $key) aria-current="page" @endif>{{ $label }}</a>
-        @endforeach
-      </nav>
-    @endauth
-    <div class="empty-state" id="moment-feed-empty" @if ($moments->isNotEmpty()) hidden @endif>
-      <i data-lucide="camera" aria-hidden="true"></i>
-      <h2>{{ $feed === 'following' ? 'Belum ada momen dari akun yang kamu ikuti' : 'Belum ada momen' }}</h2>
-      @if ($feed === 'following')
-        <a class="btn-light" href="/moments?feed=public">Jelajahi momen publik</a>
+    @if($focusMoment && !$moments->contains('id',$focusMoment))
+      <p class="geo-help" role="status">Momen ini sudah berakhir atau tidak tersedia.</p>
+    @endif
+    <div id="moment-feed-empty" @if($moments->isNotEmpty()) hidden @endif>
+      <div class="empty-state">
+        <i data-lucide="clock-3"></i>
+        <h2>{{ $feed === 'following' ? 'Belum ada momen dari akun yang kamu ikuti' : ($feed === 'saved' ? 'Belum ada momen tersimpan' : 'Belum ada momen aktif') }}</h2>
+        @if(($feed !== 'all' && auth()->check()) || $author)
+          <a class="text-link" href="/moments">Kembali ke momen terbaru</a>
+        @else
+          <p>Bagikan cerita pertama dari sekitarmu.</p>
+        @endif
+      </div>
+      @if($venues->isNotEmpty() && !$author && in_array($feed, ['public','all']))
+        <h2>Jelajahi tempat</h2>
+        @include('partials.venue-cards',['venues'=>$venues->take(4)->merge($venues->where('is_business',false)->take(2))->unique('id')])
       @endif
     </div>
-    @if ($moments->isNotEmpty())
-      <nav class="moment-stories" aria-label="Pilih momen">
-        @foreach ($moments as $moment)
-          <a class="moment-story" href="{{ url('/moments') . '?' . http_build_query([...$feedQuery, 'moment' => $moment->id]) }}" data-select-moment="{{ $moment->id }}"
-            @if ($moment->id === $selectedMoment) aria-current="true" @endif
-            aria-label="Buka momen {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}">
-            <span class="moment-story-ring" @if ($moment->circle_badge) style="--circle-color:{{ $moment->circle_badge['color'] }}" @endif>
-              @if ($moment->has_avatar)
-                <x-avatar :user-id="$moment->user_id" :name="$moment->name" :photo="true" />
-                @if ($moment->media_type === 'video')<span class="moment-story-type"><i data-lucide="play" aria-hidden="true"></i></span>@endif
-              @elseif ($moment->media_type === 'video')
-                <span class="moment-story-play"><i data-lucide="play" aria-hidden="true"></i></span>
-              @else
-                <img src="/media/{{ $moment->id }}" width="54" height="54" loading="{{ $loop->index < 6 ? 'eager' : 'lazy' }}" alt="">
-              @endif
-            </span>
-            <span>{{ $moment->name }}</span>
-          </a>
-        @endforeach
-      </nav>
-
-      <div class="moment-stage">
-        @foreach ($moments as $moment)
-          @include('partials.moment', ['selected' => $moment->id === $selectedMoment])
-        @endforeach
-      </div>
-      <div class="moment-pager" aria-label="Navigasi momen">
-        <button type="button" class="icon-btn" data-step-moment="-1" aria-label="Momen sebelumnya"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
-        <span id="moment-counter" role="status">{{ $moments->search(fn ($moment) => $moment->id === $selectedMoment) + 1 }} / {{ $moments->count() }}</span>
-        <button type="button" class="icon-btn" data-step-moment="1" aria-label="Momen berikutnya"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
-      </div>
-    @endif
+    <div class="moment-stage">
+      @foreach ($moments as $moment)
+        @include('partials.moment', ['selected'=>$focusMoment ? $focusMoment === $moment->id : $loop->first])
+      @endforeach
+    </div>
   </section>
 
-  <dialog class="sheet comment-sheet" id="moment-comments" aria-labelledby="comments-heading">
-    <div class="dialog-heading">
-      <h2 id="comments-heading">Komentar</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Tutup komentar" autofocus><i data-lucide="x" aria-hidden="true"></i></button>
-    </div>
-    <p class="muted small-text" id="comment-status" role="status"></p>
-    <div class="comment-list" id="comment-list"></div>
-    <button type="button" class="btn-light full" data-action="comments-more" hidden>Muat komentar sebelumnya</button>
-    @auth
-      <form id="comment-form">
-        <label>Komentarmu<textarea name="body" maxlength="500" rows="2" required aria-describedby="comment-audience"></textarea></label>
-        <p class="muted small-text" id="comment-audience">Komentarmu mengikuti audiens momen ini.</p>
-        <div class="form-error" role="alert" hidden></div>
-        <button type="submit" class="btn-primary"><i data-lucide="send" aria-hidden="true"></i>Kirim komentar</button>
-      </form>
-    @else
-      <a class="btn-light full" href="/login">Masuk untuk berkomentar</a>
-    @endauth
+  <dialog id="photo-viewer" class="sheet photo-viewer" aria-label="Foto ukuran penuh">
+    <button type="button" class="icon-btn" data-close aria-label="Tutup foto" autofocus><i data-lucide="x"
+        aria-hidden="true"></i></button>
+    <img alt="">
   </dialog>
+  @include('partials.moment-comments')
 @endsection

@@ -1,293 +1,505 @@
-import L from 'leaflet';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import {
+  Map as GLMap,
+  setWorkerUrl,
+  LngLatBounds,
+  type Marker,
+} from 'maplibre-gl';
+import {
+  $,
+  $$,
+  escapeHtml as esc,
+  onActions,
+  openDialog,
+  toast,
+  userId,
+} from '../ui';
 import { iconify } from '../icons';
-import { $, $$, escapeHtml, onActions, toast, userId } from '../ui';
-import { badgeMarkup, mountLivePeople, type CircleBadge } from './live-map';
+import { api } from '../http';
+import { mountLivePeople } from './live-map';
 import { readPosition } from './location';
+import { mountStories, type MapMoment } from './stories';
+import { applyStyleTheme } from '../theme';
+import { layerOptions } from './layer-options';
+import { mountMapSearch } from './map-search';
+import { mountVenues } from './venues';
+import { mountDirections } from './directions';
+import {
+  showPanel,
+  hidePanel,
+  center,
+  pin,
+  motion,
+  type Point,
+} from './map-tools';
 
-type MapMoment = {
-  id: number;
-  name: string;
-  caption: string;
-  media_type: 'image' | 'video';
-  is_public: boolean;
-  circle_badge: CircleBadge | null;
-  latitude: number | string;
-  longitude: number | string;
-  place_name: string | null;
-};
-type SavedPlace = {
-  name: string;
-  note: string;
-  latitude: string;
-  longitude: string;
-};
+const host = $('#social-map')!;
+const feedback = $('#map-feedback')!;
+const key = host.dataset.mapKey;
+const params = new URLSearchParams(location.search);
+const styles = ['light', 'dark', 'basic', 'satellite'];
+let theme =
+  document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+try {
+  const saved = localStorage.getItem('circle.style');
+  if (saved && styles.includes(saved)) theme = saved;
+} catch {}
+const styleURL = () =>
+  theme === 'satellite'
+    ? 'https://basemap.mapid.io/styles/satellite/style.json'
+    : '/basemap/' + theme + '.json';
+// Momen tetap dapat dibuka jika perangkat tidak mendukung WebGL.
+const moments: MapMoment[] = JSON.parse($('#map-moments')!.textContent!);
+const entries = moments.map((m) => ({
+  m,
+  story: $('[data-action="focus-moment"][data-id="' + m.id + '"]')!,
+  open: (): void => toast('Peta belum tersedia.'),
+}));
+mountStories(entries);
 
-const element = $('#social-map');
-if (element) initializeMap(element);
-
-function initializeMap(element: HTMLElement) {
-  const center: L.LatLngTuple = [-6.9732, 107.6325];
-  const map = L.map(element, {
-    center,
-    zoom: 16,
-    zoomControl: false,
+function boot() {
+  setWorkerUrl(workerUrl);
+  const map = new GLMap({
+    container: host,
+    center: [107.614, -6.914],
+    zoom: 14.9,
     minZoom: 3,
-    maxZoom: 19,
-    scrollWheelZoom: true,
-  });
-  map.attributionControl.setPrefix(false);
-  const moments: MapMoment[] = JSON.parse(
-    $('#map-moments')?.textContent || '[]',
-  );
-  const momentLayer = L.layerGroup().addTo(map);
-  const markers = new Map<number, L.Marker>();
-  const modeButtons = $$<HTMLButtonElement>('[data-map-view]');
-  const storyButtons = $$<HTMLButtonElement>('[data-action="focus-moment"]');
-  const feedback = $('#map-feedback')!;
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let savedMarker: L.Marker | undefined;
-  let localAccuracy: L.Circle | undefined;
-  let localPoint: L.CircleMarker | undefined;
-  let selectedMoment = 0;
-  let publicOnly = false;
-  let mapMoved = false;
-  const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    maxZoom: 19,
-    className: 'street-tiles',
-  });
-  const satellite = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    {
-      attribution: '<a href="https://goto.arcgisonline.com/maps/World_Imagery">Esri, Vantor, Earthstar Geographics dan GIS User Community</a>',
-      maxZoom: 19,
-      maxNativeZoom: 18,
-      className: 'satellite-tiles',
+    maxZoom: 20,
+    maxPitch: 0,
+    touchPitch: false,
+    dragRotate: false,
+    style: styleURL(),
+    transformRequest(url) {
+      const request = new URL(url, location.href);
+      if (
+        key &&
+        request.origin === 'https://basemap.mapid.io' &&
+        !request.searchParams.has('key')
+      ) {
+        request.searchParams.set('key', key);
+        return { url: request.href };
+      }
+      return { url };
     },
-  );
-  const layerButton = $<HTMLButtonElement>('[data-action="map-satellite"]')!;
-  let currentLayer = street;
-  let loadedTiles = 0;
-  for (const layer of [street, satellite]) {
-    layer.on('loading', () => { loadedTiles = 0; });
-    layer.on('tileload', () => {
-      loadedTiles++;
-      feedback.hidden = true;
-    });
-    layer.on('load', () => {
-      if (layer !== currentLayer || loadedTiles) return;
-      if (layer === satellite) {
-        switchLayer(street);
-        toast('Layer satelit belum bisa dimuat. Peta jalan ditampilkan.');
-      } else feedback.hidden = false;
-    });
-  }
-  street.addTo(map);
-
-  function switchLayer(layer: L.TileLayer) {
-    currentLayer.remove();
-    currentLayer = layer;
-    currentLayer.addTo(map);
-    layerButton.setAttribute('aria-pressed', String(layer === satellite));
-  }
-  new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(element);
-  map.on('dragstart zoomstart', () => {
-    mapMoved = true;
+    attributionControl: {
+      customAttribution: '© <a href="https://mapid.io">MAPID</a>',
+    },
   });
-
-  for (const moment of moments) {
-    const badge = moment.circle_badge;
-    const place = moment.place_name || 'Lokasi posting';
-    const popup = document.createElement('div');
-    popup.className = 'map-popup';
-    popup.innerHTML = `<strong>${escapeHtml(moment.name)}</strong>${badge ? badgeMarkup(badge) : ''}
-      <p>${escapeHtml(moment.caption.length > 130 ? moment.caption.slice(0, 127) + '…' : moment.caption)}</p>
-      <small>${escapeHtml(place)} · Lokasi momen</small>
-      <a class="text-link" href="/moments?moment=${moment.id}">Buka momen</a>`;
-    const thumb =
-      moment.media_type === 'video'
-        ? '<span class="map-video-marker"><i data-lucide="play" aria-hidden="true"></i></span>'
-        : `<img src="/media/${moment.id}" width="42" height="42" alt="">`;
-    const icon = L.divIcon({
-      className: 'map-photo-icon',
-      html: `<span class="map-photo-face" ${badge ? `style="--circle-color:${escapeHtml(badge.color)}"` : ''}>${thumb}</span>`,
-      iconSize: [46, 46],
-      iconAnchor: [23, 42],
-      popupAnchor: [0, -39],
-    });
-    const marker = L.marker(
-      [Number(moment.latitude), Number(moment.longitude)],
+  // Beri ruang untuk kontrol saat layar sempit tanpa menghilangkan akses kredit.
+  function resize() {
+    map.resize();
+    const credit = host.querySelector('details.maplibregl-ctrl-attrib');
+    if (host.clientWidth <= 640)
+      credit?.classList.remove('maplibregl-compact-show');
+  }
+  new ResizeObserver(resize).observe(host);
+  map.once('load', resize);
+  map.on('styleimagemissing', ({ id }) => {
+    // Beberapa gaya MAPID tidak menyediakan semua simbol POI dalam sprite.
+    if (!id || map.hasImage(id)) return;
+    const pixels = new Uint8Array(12 * 12 * 4);
+    for (let y = 0; y < 12; y++)
+      for (let x = 0; x < 12; x++) {
+        const r = Math.hypot(x - 5.5, y - 5.5);
+        if (r < 5)
+          pixels.set(
+            r < 3.6 ? [118, 105, 140, 200] : [255, 255, 255, 230],
+            (y * 12 + x) * 4,
+          );
+      }
+    map.addImage(
+      id,
+      { width: 12, height: 12, data: pixels },
+      { pixelRatio: 2 },
+    );
+  });
+  const tilt = $('#tilt-map')!;
+  let three = false;
+  let styleReady = false;
+  map.touchZoomRotate.disableRotation();
+  function buildings() {
+    const style = map.getStyle();
+    if (!style?.sources) return;
+    // Gaya Jalan juga membawa ekstrusi bawaan. Satu-satunya sumber 3D harus sakelar pengguna.
+    for (const layer of style.layers)
+      if (layer.type === 'fill-extrusion') map.removeLayer(layer.id);
+    if (map.getTerrain()) map.setTerrain(null);
+    if (!three) return;
+    if (!map.getSource('mapidtiles'))
+      map.addSource('mapidtiles', {
+        type: 'vector',
+        tiles: ['https://basemap.mapid.io/data/mapidtiles/{z}/{x}/{y}.pbf'],
+        maxzoom: 14,
+      });
+    map.addLayer(
       {
-        icon,
-        title: `Momen ${moment.name} · ${place}${badge ? ` · ${badge.name}` : ''}`,
+        id: 'circle-buildings',
+        type: 'fill-extrusion',
+        source: 'mapidtiles',
+        'source-layer': 'building',
+        minzoom: 14,
+        paint: {
+          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+          'fill-extrusion-color': theme === 'dark' ? '#55505f' : '#e1d8ea',
+          'fill-extrusion-opacity': theme === 'satellite' ? 0.56 : 0.84,
+        },
       },
-    )
-      .bindPopup(popup, {
-        autoPanPaddingTopLeft: [35, element.clientHeight < 500 ? 115 : 190],
-        autoPanPaddingBottomRight: [35, 142],
-      })
-      .addTo(momentLayer);
-    marker.on('popupopen', () => setSelectedMoment(moment.id));
-    marker.on('popupclose', () => {
-      if (selectedMoment === moment.id) setSelectedMoment(0);
+      style.layers.find((l) => l.type === 'symbol')?.id,
+    );
+  }
+  function reflectTilt() {
+    host.dataset.dimension = three ? '3' : '2';
+    tilt.textContent = three ? '2D' : '3D';
+    tilt.setAttribute('aria-pressed', String(three));
+    tilt.title = three ? 'Kembali ke 2D' : 'Mode 3D';
+    tilt.setAttribute('aria-label', tilt.title);
+    for (const el of $$('button[data-dimension]'))
+      el.setAttribute(
+        'aria-pressed',
+        String(el.dataset.dimension === host.dataset.dimension),
+      );
+  }
+  function switchDimension(value: boolean) {
+    if (three === value) return;
+    three = value;
+    reflectTilt();
+    map.stop();
+    if (three) map.setMaxPitch(70);
+    if (styleReady) buildings();
+    map.easeTo({
+      pitch: three ? 56 : 0,
+      bearing: three ? -23 : 0,
+      zoom: three ? Math.max(16, map.getZoom()) : map.getZoom(),
+      duration: motion() ? 640 : 0,
     });
-    markers.set(moment.id, marker);
+    if (!three) {
+      const flat = () => {
+        if (!three) map.setMaxPitch(0);
+      };
+      if (map.isMoving()) map.once('moveend', flat);
+      else flat();
+    }
   }
-  iconify();
-
-  const saved = $('#map-saved-place')?.textContent;
-  if (saved) {
-    const place = JSON.parse(saved) as SavedPlace;
-    const popup = document.createElement('div');
-    popup.className = 'map-popup';
-    popup.innerHTML = `<strong>${escapeHtml(place.name)}</strong><p>${escapeHtml(place.note)}</p><small>Tempat tersimpan</small>`;
-    savedMarker = L.marker([Number(place.latitude), Number(place.longitude)], {
-      title: place.name,
-      icon: L.divIcon({
-        className: 'map-avatar saved-pin',
-        html: '<span aria-hidden="true">★</span>',
-        iconSize: [44, 44],
-        iconAnchor: [22, 22],
-      }),
-    })
-      .bindPopup(popup)
-      .addTo(map);
-    focusPin(savedMarker);
-  }
-
-  const initialId = Number(new URLSearchParams(location.search).get('moment'));
-  const initialPin = markers.get(initialId);
-  if (initialPin && !savedMarker) focusPin(initialPin);
-
-  const live = userId
-    ? mountLivePeople(map, (point) => {
-        if (!mapMoved && !initialPin && !savedMarker)
-          map.setView(point, Math.max(16, map.getZoom()), { animate: false });
-      })
-    : undefined;
-
-  function setSelectedMoment(id: number) {
-    selectedMoment = id;
-    storyButtons.forEach((button) =>
+  tilt.onclick = () => switchDimension(!three);
+  for (const el of $$('button[data-dimension]'))
+    el.onclick = () => switchDimension(el.dataset.dimension === '3');
+  map.on('style.load', () => {
+    styleReady = true;
+    buildings();
+  });
+  layerOptions(map);
+  reflectTilt();
+  map.on('error', (event) => {
+    if (
+      !map.isStyleLoaded() &&
+      /failed to fetch|networkerror|404/i.test(event.error.message)
+    ) {
+      feedback.hidden = false;
+      feedback.textContent =
+        'Peta dasar belum bisa dimuat. Periksa internet atau pilih lapisan lain.';
+    }
+    if (/401|403|unauthori/i.test(event.error.message)) {
+      feedback.hidden = false;
+      feedback.textContent =
+        'MAPID menolak akses. Periksa izin domain untuk kunci peta.';
+    }
+  });
+  map.on('idle', () => {
+    if (map.areTilesLoaded() && map.isStyleLoaded()) feedback.hidden = true;
+  });
+  const buttons = $$('[data-style]');
+  function highlight() {
+    applyStyleTheme(theme);
+    host.dataset.styleName = theme;
+    buttons.forEach((button) =>
       button.setAttribute(
         'aria-pressed',
-        String(Number(button.dataset.id) === id),
+        String(button.dataset.style === theme),
       ),
     );
   }
-
-  function focusPin(marker: L.Marker) {
-    mapMoved = true;
-    map.setView(marker.getLatLng(), Math.max(16, map.getZoom()), {
-      animate: false,
-    });
-    marker.openPopup();
-  }
-
-  for (const button of modeButtons) {
-    button.addEventListener('click', () => {
-      publicOnly = button.dataset.mapView === 'public';
-      modeButtons.forEach((mode) =>
-        mode.setAttribute('aria-pressed', String(mode === button)),
-      );
-      let count = 0;
-      for (const moment of moments) {
-        const marker = markers.get(moment.id)!;
-        if (!publicOnly || moment.is_public) {
-          momentLayer.addLayer(marker);
-          count++;
-        } else momentLayer.removeLayer(marker);
-      }
-      for (const item of storyButtons)
-        item.hidden = publicOnly && item.dataset.public !== '1';
-      const empty = $('#map-moments-empty')!;
-      empty.hidden = count > 0;
-      empty.textContent = publicOnly
-        ? 'Belum ada momen publik dengan lokasi.'
-        : 'Belum ada momen dengan lokasi.';
-      iconify();
-    });
-  }
-
-  function updateZoomButtons() {
-    const zoom = map.getZoom();
-    $<HTMLButtonElement>('[data-action="map-zoom-in"]')!.disabled =
-      zoom >= map.getMaxZoom();
-    $<HTMLButtonElement>('[data-action="map-zoom-out"]')!.disabled =
-      zoom <= map.getMinZoom();
-  }
-  map.on('zoomend', updateZoomButtons);
-  updateZoomButtons();
-
-  onActions({
-    'map-satellite': () => switchLayer(currentLayer === street ? satellite : street),
-    'focus-moment'(_button, id) {
-      const marker = markers.get(id);
-      if (!marker || !momentLayer.hasLayer(marker)) return;
-      live?.unfollow();
-      focusPin(marker);
-    },
-    recenter() {
-      live?.unfollow();
-      const bounds = L.featureGroup(
-        momentLayer.getLayers() as L.Marker[],
-      ).getBounds();
-      const people = live?.getBounds();
-      if (people?.isValid()) bounds.extend(people);
-      if (savedMarker) bounds.extend(savedMarker.getLatLng());
-      if (localPoint) bounds.extend(localPoint.getLatLng());
-      if (bounds.isValid()) {
-        const compact = element.clientWidth < 700;
-        map.fitBounds(bounds, {
-          maxZoom: 16,
-          paddingTopLeft: [compact ? 32 : 120, element.clientHeight < 500 ? 115 : 180],
-          paddingBottomRight: [55, 145],
-          animate: !reduceMotion.matches,
-        });
-      } else map.setView(center, 16, { animate: !reduceMotion.matches });
-    },
-    async 'locate-me'(control) {
-      const button = control as HTMLButtonElement;
-      button.disabled = true;
+  for (const button of buttons)
+    button.onclick = () => {
+      if (theme === button.dataset.style) return;
+      theme = button.dataset.style!;
       try {
-        const { coords } = await readPosition();
-        if (!element.isConnected || document.hidden) return;
-        live?.unfollow();
-        const point = L.latLng(coords.latitude, coords.longitude);
-        localPoint?.remove();
-        localAccuracy?.remove();
-        localPoint = L.circleMarker(point, {
-          color: '#fff',
-          fillColor: '#2464cb',
-          fillOpacity: 1,
-          weight: 3,
-          radius: 8,
-        }).addTo(map);
-        localAccuracy = L.circle(point, {
-          color: '#3677d3',
-          weight: 1,
-          radius: coords.accuracy,
-          fillOpacity: 0.11,
-          interactive: false,
-        }).addTo(map);
-        mapMoved = true;
-        map.setView(point, 17, { animate: !reduceMotion.matches });
-      } catch (error) {
-        toast(
-          error instanceof Error
-            ? error.message
-            : 'Posisi belum tersedia. Periksa izin lokasi perangkat.',
-        );
-      } finally {
-        button.disabled = false;
+        localStorage.setItem('circle.style', theme);
+      } catch {}
+      highlight();
+
+      styleReady = false;
+      map.setStyle(styleURL(), { diff: false });
+    };
+  highlight();
+  document.addEventListener('circle:map-style', (event) => {
+    const style = (event as CustomEvent).detail;
+    if (styles.includes(style) && style !== theme) {
+      theme = style;
+      highlight();
+      styleReady = false;
+      map.setStyle(styleURL(), { diff: false });
+    }
+  });
+  if (params.has('layers')) {
+    openDialog('basemaps');
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete('layers');
+    history.replaceState(history.state, '', cleanUrl);
+  }
+  const route = mountDirections(map);
+  const venues = mountVenues(map, route);
+  const live = userId ? mountLivePeople(map) : null;
+  const controls = $<HTMLFormElement>('#filter-options')!;
+  $('.close-detail')!.onclick = () => hidePanel();
+  mountMapSearch(map, venues, route);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('dialog[open]')) hidePanel();
+  });
+  document.addEventListener('circle:pin-closed', () => {
+    $$('[data-action="focus-moment"]').forEach((button) =>
+      button.setAttribute('aria-pressed', 'false'),
+    );
+  });
+  const pins = entries.map((entry) => {
+    const { m, story } = entry;
+    const point: Point = [+m.longitude, +m.latitude];
+
+    const thumb =
+      m.media_type === 'video'
+        ? '<i data-lucide="play"></i>'
+        : '<img alt="" src="' + esc(m.media_url) + '">';
+    const marker = pin(
+      map,
+      point,
+      'moment-pin',
+      m.name + ' · ' + m.audience_label,
+      thumb +
+        '<span class="audience-dot"><i data-lucide="' +
+        m.audience_icon +
+        '"></i></span>',
+      open,
+    );
+    if (m.venue_id) marker.setOffset([31, -24]);
+    function open() {
+      if (m.expires_at <= Date.now()) {
+        toast('Momen sudah berakhir.');
+        return;
       }
-    },
+      const card = $<HTMLTemplateElement>(
+        '#pin-card-' + m.id,
+      )!.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const video = $<HTMLVideoElement>('video', card);
+      if (video) video.src = m.media_url;
+      showPanel(card, 'moment-' + m.id);
+      center(map, point);
+      for (const el of $$('[data-action="focus-moment"]'))
+        el.setAttribute('aria-pressed', String(el === story));
+    }
+
+    entry.open = open;
+    return { marker, story, m, point, open };
+  });
+
+  function sync() {
+    const scopes = $$<HTMLInputElement>('[data-scope]:checked', controls).map(
+      (c) => c.value,
+    );
+    for (const { marker, story, m } of pins) {
+      const hidden = m.expires_at <= Date.now() || !scopes.includes(m.audience);
+      story.hidden = marker.getElement().hidden = hidden;
+      if (hidden) hidePanel('moment-' + m.id);
+    }
+    venues.arrange();
+    $('.atlas-filter')!.classList.toggle(
+      'filtered',
+      !!$('input:not(:checked)', controls) ||
+        !!$<HTMLSelectElement>('select', controls)?.value,
+    );
+  }
+  controls.onchange = sync;
+  controls.onreset = () => setTimeout(sync);
+  for (const m of moments)
+    setTimeout(sync, Math.max(0, m.expires_at - Date.now() + 25));
+  window.addEventListener('pageshow', sync);
+  sync();
+  if (params.has('moment')) {
+    const target = pins.find((p) => p.m.id === Number(params.get('moment')));
+    if (target) target.open();
+    else toast('Momen sudah berakhir atau tidak tersedia.');
+  }
+  if (params.has('propose') && userId) openDialog('add-venue');
+  let self: Marker | undefined;
+  let placePoint: Point | undefined;
+  function special(
+    point: Point,
+    name: string,
+    note: string,
+    kind = 'saved',
+    expires?: number,
+    chatUser?: number,
+  ) {
+    placePoint = point;
+    const info = document.createElement('div');
+    info.className = 'journey-card';
+    info.innerHTML =
+      '<h2>' +
+      esc(name) +
+      '</h2><p>' +
+      esc(note) +
+      '</p><button class="btn-primary">Rute ke sini</button>';
+    $('button', info)!.onclick = () => route(point, name);
+    if (chatUser)
+      info.insertAdjacentHTML(
+        'beforeend',
+        '<a class="btn-light" href="/chat?with=' +
+          Number(chatUser) +
+          '">Kirim pesan</a>',
+      );
+    function open() {
+      showPanel(info, 'special');
+      center(map, point);
+    }
+    const marker = pin(
+      map,
+      point,
+      'special-pin ' + kind,
+      name,
+      kind === 'emergency' ? 'SOS' : '★',
+      open,
+    );
+    open();
+    if (expires)
+      window.setTimeout(
+        () => {
+          marker.remove();
+          placePoint = undefined;
+          $('#route-end')?.click();
+          $<HTMLDialogElement>('#route-options')?.close();
+          hidePanel('special');
+          toast('Masa akses lokasi SOS berakhir.');
+        },
+        Math.max(0, expires - Date.now()),
+      );
+  }
+  const saved = $('#map-saved-place')?.textContent;
+  if (saved) {
+    const p = JSON.parse(saved);
+    special([+p.longitude, +p.latitude], p.name, p.note);
+  }
+  if (userId && params.has('signal')) {
+    api<{
+      name: string;
+      latitude: number | null;
+      longitude: number;
+      expires_at: number;
+      can_chat: boolean;
+      user_id: number;
+    }>('/api/sos/' + Number(params.get('signal')))
+      .then((s) => {
+        if (s.latitude === null) {
+          const info = document.createElement('article');
+          info.className = 'journey-card';
+          info.innerHTML =
+            '<h2>SOS dari ' +
+            esc(s.name) +
+            '</h2><p>Pengirim meminta bantuan. Lokasi tidak disertakan. Segera hubungi pengirim.</p>' +
+            (s.can_chat
+              ? '<a class="btn-primary" href="/chat?with=' +
+                Number(s.user_id) +
+                '">Kirim pesan</a>'
+              : '');
+          showPanel(info, 'signal');
+          return;
+        }
+        special(
+          [+s.longitude, +s.latitude],
+          'SOS dari ' + s.name,
+          'Posisi saat SOS dikirim. Segera hubungi pengirim.',
+          'emergency',
+          s.expires_at,
+          s.can_chat ? s.user_id : undefined,
+        );
+      })
+      .catch(() => toast('Lokasi SOS tidak tersedia atau sudah berakhir.'));
+  }
+  onActions({
     'map-zoom-in': () => {
-      map.zoomIn(1, { animate: !reduceMotion.matches });
+      map.zoomIn();
     },
     'map-zoom-out': () => {
-      map.zoomOut(1, { animate: !reduceMotion.matches });
+      map.zoomOut();
+    },
+    recenter() {
+      hidePanel();
+      const bounds = new LngLatBounds();
+      for (const p of pins) if (!p.story.hidden) bounds.extend(p.point);
+      for (const p of venues.places) bounds.extend(p.point);
+      live?.forEach((item) => bounds.extend(item.point));
+      if (self) bounds.extend(self.getLngLat());
+      if (placePoint) bounds.extend(placePoint);
+      if (!bounds.isEmpty())
+        map.fitBounds(bounds, {
+          padding: { top: 113, left: 45, right: 70, bottom: 106 },
+          maxZoom: 16,
+        });
+    },
+    async 'locate-me'() {
+      try {
+        const { coords } = await readPosition();
+        const point: Point = [coords.longitude, coords.latitude];
+        self?.remove();
+        hidePanel();
+        const open = () => {
+          const body = document.createElement('article');
+          body.className = 'journey-card';
+          body.innerHTML =
+            '<h2>Posisi saya</h2><p>' +
+            coords.latitude.toFixed(5) +
+            ', ' +
+            coords.longitude.toFixed(5) +
+            ' · Akurasi ±' +
+            Math.round(coords.accuracy) +
+            ' m</p><div class="button-row">' +
+            (userId
+              ? '<button type="button" class="btn-primary" data-mark><i data-lucide="bookmark"></i>Simpan titik</button>'
+              : '') +
+            '<button class="btn-light" data-action="open-create"><i data-lucide="camera"></i>Buat momen</button></div>';
+          const mark = $('[data-mark]', body);
+          if (mark)
+            mark.onclick = () => {
+              const form = $<HTMLFormElement>('#save-place form')!;
+              form.reset();
+              $<HTMLInputElement>('[name=venue_id]', form)!.value = '';
+              $<HTMLInputElement>('[name=latitude]', form)!.value = String(
+                coords.latitude,
+              );
+              $<HTMLInputElement>('[name=longitude]', form)!.value = String(
+                coords.longitude,
+              );
+              $('#place-location-feedback')!.textContent =
+                'Posisi dari GPS · akurasi ±' +
+                Math.round(coords.accuracy) +
+                ' m.';
+              openDialog('save-place');
+            };
+          showPanel(body, 'here');
+          center(map, point, 17);
+        };
+        self = pin(map, point, 'nav-dot', 'Posisi saya', '', open);
+        open();
+      } catch {
+        toast('Periksa izin lokasi di perangkatmu.');
+      }
     },
   });
+  iconify();
+}
+try {
+  boot();
+} catch (error) {
+  feedback.hidden = false;
+  feedback.textContent =
+    'Peta tidak bisa dimuat. Periksa dukungan WebGL dan koneksi.';
+  console.error(error instanceof Error ? error.name : 'Peta');
 }

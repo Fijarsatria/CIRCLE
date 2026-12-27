@@ -5,13 +5,17 @@
   <section class="page-intro">
     <div>
       <h1>Chat</h1>
-      <p class="muted">Percakapan pribadi dengan teman yang disetujui.</p>
+      <p class="muted">Pesan pribadi, Circle, dan komunitas.</p>
     </div>
   </section>
 
   <div class="chat-layout">
     <aside class="chat-list">
-      <h2>Percakapan</h2>
+      <div class="room-label"><h2>Percakapan</h2><a href="/circles#communities" class="icon-btn" aria-label="Cari komunitas"><i data-lucide="plus"></i></a></div>
+      <label class="chat-filter"><i data-lucide="search" aria-hidden="true"></i><input type="search" placeholder="Cari percakapan" aria-label="Cari percakapan di Chat" id="chat-filter"></label>
+      <p id="chat-no-result" class="muted small-text" role="status" hidden>Nama tidak ditemukan.</p>
+      @include('partials.chat-rooms')
+      @if($friends->isNotEmpty())<h3 class="room-section">Teman</h3>@endif
       {{-- chat.ts membaca data-chat-user sebagai ID penerima di URL API. --}}
       @forelse ($friends as $friend)
         <button class="person-row chat-person" type="button" data-chat-user="{{ $friend->id }}"
@@ -19,11 +23,12 @@
           <x-avatar :user-id="$friend->id" :name="$friend->name" :photo="(bool) $friend->avatar_path" class="tone-{{ $loop->index % 3 }}" />
           <span>
             <strong>{{ $friend->name }}</strong>
+            <small class="last-message">{{ $friend->sender_id==auth()->id() ? 'Kamu · ' : '' }}{{ $friend->preview ?? 'Mulai percakapan' }}</small>
           </span>
-          <i data-lucide="chevron-right"></i>
+          @if($count = $unread->get('/chat?with='.$friend->id))<b class="unread-chat">{{ $count }}</b>@endif
         </button>
       @empty
-        <p class="muted">Belum ada teman untuk diajak chat.</p>
+        <p class="muted">Tambahkan teman untuk chat pribadi.</p>
         <a href="/friends">Temukan teman</a>
       @endforelse
     </aside>
@@ -37,7 +42,7 @@
         <span class="avatar" id="chat-avatar">C</span>
         <div>
           <h2 id="chat-name" tabindex="-1">Pilih percakapan</h2>
-          <small class="muted">Hanya kamu dan temanmu</small>
+          <small class="muted" id="chat-scope">Hanya kamu dan temanmu</small>
         </div>
         <button type="button" id="chat-report" class="icon-btn report-trigger" data-action="report-user"
           aria-label="Laporkan pengguna" title="Laporkan pengguna" hidden><i data-lucide="flag" aria-hidden="true"></i></button>
@@ -48,14 +53,17 @@
       <div id="messages" class="messages" role="log" aria-label="Pesan" tabindex="0">
         <div class="chat-empty">
           <i data-lucide="messages-square"></i>
-          <p>Pilih teman dari daftar untuk membaca atau mengirim pesan.</p>
+          <p>Pilih percakapan dari daftar untuk membaca atau mengirim pesan.</p>
         </div>
       </div>
 
       {{-- chat.ts mengaktifkan form setelah penerima dipilih dan mengirim field body lewat POST. --}}
       <form id="chat-form" class="chat-composer">
+        <button type="button" id="chat-reply" class="reply-context" hidden></button>
         <label class="sr-only" for="message-body">Tulis pesan</label>
-        <input id="message-body" name="body" placeholder="Tulis kabar kecilmu." maxlength="2000" required disabled>
+        <div class="attachment-preview" hidden><img alt="Foto terpilih"><button class="icon-btn" type="button" aria-label="Batalkan foto">×</button></div>
+        <label class="icon-btn attach-photo" title="Kirim gambar"><i data-lucide="image-plus"></i><input id="chat-photo" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Kirim gambar"></label>
+        <input id="message-body" name="body" placeholder="Tulis pesan…" maxlength="2000" disabled>
         <button class="btn-primary" type="submit" aria-label="Kirim pesan" disabled>
           <i data-lucide="send"></i>
         </button>

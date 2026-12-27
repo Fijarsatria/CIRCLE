@@ -1,6 +1,3 @@
-{{-- theme.ts mengubah mode warna pada layout dan menyimpan pilihan di browser. --}}
-<button class="icon-btn theme-control" type="button" data-theme-toggle aria-label="Aktifkan mode gelap"
-  aria-pressed="false">
-  <i class="theme-moon" data-lucide="moon" aria-hidden="true"></i>
-  <i class="theme-sun" data-lucide="sun" aria-hidden="true"></i>
+<button class="icon-btn" type="button" data-open="settings" aria-haspopup="dialog" aria-label="Pengaturan" title="Pengaturan">
+  <i data-lucide="settings" aria-hidden="true"></i>
 </button>

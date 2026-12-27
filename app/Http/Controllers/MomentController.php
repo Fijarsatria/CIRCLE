@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Venues;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,16 +53,26 @@ class MomentController extends Controller
             'media' => 'required_without:photo|prohibits:photo|file|mimes:jpg,jpeg,png,webp,mp4,webm|max:'.config('circle.video_limit_kb'),
             'audience' => ['required', Rule::in(['public', 'friends', 'circle', 'self'])],
             'circle_id' => 'exclude_unless:audience,circle|required|integer|exists:circles,id',
-            'place_name' => 'nullable|string|max:80',
-            'latitude' => 'nullable|numeric|between:-90,90|required_with:longitude',
-            'longitude' => 'nullable|numeric|between:-180,180|required_with:latitude',
-        ], ['circle_id.required' => 'Pilih circle.']);
+            ...Venues::positionRules(),
+            'venue_id' => 'nullable|integer|min:1',
+        ], ['accuracy.between' => 'Akurasi lokasi harus 100 m atau lebih baik.', 'located_at.between' => 'Lokasi sudah kedaluwarsa. Coba kirim lagi.', 'circle_id.required' => 'Pilih circle.']);
         if ($data['audience'] === 'circle') {
             $this->visibility->requireMember($request->user()->id, (int) $data['circle_id']);
         }
         if ($data['audience'] === 'public') {
             abort_unless($request->user()->visibility === 'public', 422, 'Profil privat tidak dapat menerbitkan momen publik. Ubah audiens menjadi Teman, Circle, atau Hanya saya.');
         }
+        if (! empty($data['venue_id'])) {
+            $place = Venues::nearby($data['venue_id'], $data['latitude'], $data['longitude']);
+            $data['place_name'] = $place->name;
+            $data['latitude'] = $place->latitude;
+            $data['longitude'] = $place->longitude;
+        } else {
+            foreach (['latitude', 'longitude'] as $axis) {
+                $data[$axis] = round($data[$axis], 4);
+            }
+        }
+        unset($data['located_at'], $data['accuracy']);
         $file = $request->file('media') ?? $request->file('photo');
         $video = in_array($file->getMimeType(), ['video/mp4', 'video/webm', 'application/mp4'], true);
         abort_if(! $video && $file->getSize() > config('circle.photo_limit_kb') * 1024, 422, 'Ukuran foto maksimal 5 MB.');
@@ -69,15 +80,22 @@ class MomentController extends Controller
         abort_unless($path, 503, 'Media belum dapat disimpan. Coba lagi.');
         unset($data['photo'], $data['media']);
         try {
-            $id = DB::table('moments')->insertGetId([
-                ...$data,
-                'image_path' => $path,
-                'media_type' => $video ? 'video' : 'image',
-                'circle_id' => $data['circle_id'] ?? null,
-                'user_id' => $request->user()->id,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            $id = DB::transaction(function () use ($request, $data, $path, $video) {
+                // Pengguna sendiri menandai tempat setelah lolos pemeriksaan jarak.
+                if (! empty($data['venue_id'])) {
+                    DB::table('places')->where(['user_id' => $request->user()->id, 'venue_id' => $data['venue_id']])->update(['last_visit' => now()]);
+                }
+
+                return DB::table('moments')->insertGetId([
+                    ...$data,
+                    'image_path' => $path,
+                    'media_type' => $video ? 'video' : 'image',
+                    'circle_id' => $data['circle_id'] ?? null,
+                    'user_id' => $request->user()->id,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            });
         } catch (\Throwable $e) {
             Storage::disk('local')->delete($path);
             throw $e;

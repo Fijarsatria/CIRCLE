@@ -1,40 +1,26 @@
 import { $, $$ } from './ui';
 
-// PIC Abdul (FR11): tema tersimpan untuk semua halaman dan mengikuti sistem sebagai default.
-const preference = matchMedia('(prefers-color-scheme: dark)');
-const root = document.documentElement;
-let theme = root.dataset.theme ?? (preference.matches ? 'dark' : 'light');
-
-// Perbarui data-theme pada elemen html agar aturan mode warna di app.css berlaku.
-function setTheme(value: string) {
-  theme = value;
-  root.dataset.theme = value;
-  const dark = value === 'dark';
-  for (const button of $$('[data-theme-toggle]')) {
-    button.setAttribute('aria-pressed', String(dark));
-    button.setAttribute(
-      'aria-label',
-      dark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap',
-    );
-  }
+export function applyStyleTheme(style: string) {
+  const dark = style === 'dark' || style === 'satellite';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('meta[name=theme-color]')?.setAttribute(
+    'content',
+    dark ? '#080808' : '#faf9fe',
+  );
 }
-
-for (const button of $$('[data-theme-toggle]')) {
-  button.addEventListener('click', () => {
-    setTheme(theme === 'dark' ? 'light' : 'dark');
-    try {
-      localStorage.setItem('circle.theme', theme);
-    } catch {}
-  });
-}
-// Ikuti tema perangkat jika pengguna belum menyimpan pilihannya sendiri.
-preference.addEventListener('change', (event) => {
+function syncStyle() {
   try {
-    if (localStorage.getItem('circle.theme')) return;
+    const style = localStorage.getItem('circle.style') || 'light';
+    applyStyleTheme(style);
+    document.dispatchEvent(
+      new CustomEvent('circle:map-style', { detail: style }),
+    );
   } catch {}
-  setTheme(event.matches ? 'dark' : 'light');
+}
+window.addEventListener('pageshow', syncStyle);
+window.addEventListener('storage', (event) => {
+  if (event.key === 'circle.style') syncStyle();
 });
-setTheme(theme);
 
 const account = $<HTMLDetailsElement>('[data-account-menu]');
 if (account) {
@@ -57,8 +43,10 @@ for (const link of $$<HTMLAnchorElement>('nav a[aria-current="page"]')) {
       !event.metaKey &&
       !event.shiftKey &&
       !event.altKey &&
-      new URL(link.href).pathname === location.pathname
-    )
+      link.href === location.href
+    ) {
       event.preventDefault();
+      link.closest('dialog')?.close();
+    }
   });
 }

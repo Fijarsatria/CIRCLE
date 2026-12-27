@@ -55,7 +55,7 @@ class CircleAccessTest extends TestCase
         $circle = $this->circle($owner);
         $otherCircle = $this->circle($this->user());
         $this->actingAs($owner);
-        $moment = ['caption' => 'Momen uji audiens', 'photo' => $this->fakeMomentPhoto()];
+        $moment = ['latitude' => -6.91, 'longitude' => 107.61, 'accuracy' => 10, 'located_at' => now()->getTimestampMs(), 'caption' => 'Momen uji audiens', 'photo' => $this->fakeMomentPhoto()];
 
         $this->postJson('/api/moments', [...$moment, 'audience' => 'public', 'circle_id' => 'old-value'])
             ->assertOk();
@@ -243,7 +243,7 @@ class CircleAccessTest extends TestCase
         Storage::fake('local');
         $u = $this->user();
         $file = $this->fakeMomentPhoto();
-        $this->actingAs($u)->postJson('/api/moments', ['caption' => 'A real upload test', 'audience' => 'self', 'photo' => $file])->assertOk();
+        $this->actingAs($u)->postJson('/api/moments', ['latitude' => -6.91, 'longitude' => 107.61, 'accuracy' => 10, 'located_at' => now()->getTimestampMs(), 'caption' => 'A real upload test', 'audience' => 'self', 'photo' => $file])->assertOk();
         $m = DB::table('moments')->first();
         Storage::disk('local')->assertExists($m->image_path);
         $this->get('/media/'.$m->id)->assertOk();

@@ -25,6 +25,10 @@ class NotificationController extends Controller
         ];
 
         if (isset($data['after'])) {
+            $result['safety_alerts'] = (clone $inbox)->whereNull('read_at')->where('id', '<=', $latestId)->where(function ($q) use ($data) {
+                $q->where(fn ($signal) => $signal->where('type', 'sos')->where('created_at', '>', now()->subMinutes(30)))
+                    ->orWhere(fn ($event) => $event->where('type', 'journey')->where('id', '>', $data['after']));
+            })->latest('id')->limit(5)->get(['id', 'type', 'title', 'message', 'url']);
             $result['chat_alerts'] = $request->user()->status === 'active'
                 ? (clone $inbox)->where('type', 'chat')->whereNull('read_at')
                     ->where('id', '>', $data['after'])->where('id', '<=', $latestId)

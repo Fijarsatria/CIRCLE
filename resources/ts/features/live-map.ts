@@ -1,423 +1,288 @@
-import L from 'leaflet';
-import { api } from '../http';
-import { iconify } from '../icons';
-import { $, escapeHtml, onActions, parseDate, userId } from '../ui';
+import { type Map as GLMap, type Marker } from 'maplibre-gl';
+import { api, RequestError } from '../http';
+import { $, $$, escapeHtml as esc, parseDate, toast, userId } from '../ui';
+import {
+  pin,
+  center,
+  hidePanel,
+  showPanel,
+  line,
+  clearLine,
+  distance,
+  motion,
+  type Point,
+} from './map-tools';
 
-export type CircleBadge = {
-  id: number;
-  name: string;
-  initials: string;
-  color: string;
-};
 type Position = {
   user_id: number;
   name: string;
-  circle_badge: CircleBadge;
   avatar_url: string | null;
-  latitude: number | string;
-  longitude: number | string;
-  accuracy: number;
+  circle_name: string;
+  latitude: number;
+  longitude: number;
   observed_at: string;
   expires_at: string;
+  accuracy: number;
+  speed: number | null;
+  stationary: number | null;
+  distance: number;
+  trail: [number, number, number][];
 };
-type Sample = { point: L.LatLng; time: number };
-type Pin = {
-  marker: L.Marker;
-  popup: HTMLElement;
-  trail: L.Polyline;
-  samples: Sample[];
+type LivePin = {
+  marker: Marker;
   row: Position;
+  point: Point;
   frame: number;
-  moving: boolean;
+  groups: string[];
 };
-
-export function badgeMarkup(badge: CircleBadge) {
-  return `<span class="circle-chip" style="--circle-color:${escapeHtml(badge.color)}"><span aria-hidden="true">${escapeHtml(badge.initials)}</span>${escapeHtml(badge.name)}</span>`;
-}
-
-function markerIcon(row: Position) {
-  const label = escapeHtml([...row.name][0]);
-  const image = row.avatar_url
-    ? `<img data-avatar-image src="${escapeHtml(row.avatar_url)}" alt="" width="44" height="44">`
-    : '';
-  return L.divIcon({
-    className: 'live-map-icon',
-    html: `<span class="live-marker-face" style="--circle-color:${escapeHtml(row.circle_badge.color)}">${label}${image}</span>
-      <span class="live-marker-badge" style="--circle-color:${escapeHtml(row.circle_badge.color)}" aria-hidden="true">${escapeHtml(row.circle_badge.initials)}</span>`,
-    iconSize: [49, 55],
-    iconAnchor: [24, 27],
-    popupAnchor: [0, -30],
-  });
-}
-
-function sameBadge(a: Position, b: Position) {
-  return (
-    a.circle_badge.id === b.circle_badge.id &&
-    a.circle_badge.name === b.circle_badge.name &&
-    a.circle_badge.color === b.circle_badge.color
+export function mountLivePeople(map: GLMap) {
+  const list = $('#map-live-people')!,
+    count = $('#map-live-count')!,
+    empty = $('#map-live-empty')!;
+  const contacts: { id: number; name: string }[] = JSON.parse(
+    $('#circle-contacts')!.textContent!,
   );
-}
-
-export function mountLivePeople(
-  map: L.Map,
-  onFirstSelf: (point: L.LatLng) => void,
-) {
-  const peopleLayer = L.layerGroup().addTo(map);
-  const list = $('#map-live-people')!;
-  const counter = $('#map-live-count')!;
-  const empty = $('#map-live-empty')!;
-  const followPill = $('#map-follow')!;
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const timeFormat = new Intl.DateTimeFormat('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-  const pins = new Map<number, Pin>();
-  let following: number | null = null;
-  let firstOwnPosition = true;
-  let listKey = '';
-  let source: EventSource | null = null;
-  let streamUnavailable = false;
-  let lastSignal = 0;
-  let lastPoll = 0;
-  let inFlight: AbortController | null = null;
-
-  function showStatus(label: string, message = label) {
-    if (counter.textContent !== label) counter.textContent = label;
-    if (empty.textContent !== message) empty.textContent = message;
-    empty.hidden = Boolean(pins.size);
+  const pins = new Map<number, LivePin>();
+  let selected = 0,
+    requested = Number(new URLSearchParams(location.search).get('person'));
+  let pending = false,
+    disconnected = false,
+    source: EventSource | null = null;
+  const duration = (seconds: number) =>
+    seconds < 60 ? 'kurang dari semenit' : Math.floor(seconds / 60) + ' menit';
+  function state(r: Position) {
+    const elapsed = (Date.now() - parseDate(r.observed_at).getTime()) / 1000;
+    if (disconnected || elapsed > 30) return 'Sinyal tertunda';
+    if (r.stationary && Date.now() / 1000 - r.stationary >= 30)
+      return 'Diam · ' + duration(Date.now() / 1000 - r.stationary);
+    return r.speed === null
+      ? 'GPS aktif'
+      : (r.speed > 3 ? 'Bergerak · ' : '') + r.speed + ' km/jam';
   }
-
-  function move(pin: Pin, point: L.LatLng) {
-    cancelAnimationFrame(pin.frame);
-    const from = pin.marker.getLatLng();
-    const distance = map.distance(from, point);
+  function details() {
+    const item = pins.get(selected);
+    if (!item) return;
+    const r = item.row;
+    const body = document.createElement('article');
+    body.className = 'journey-card';
+    const trail = r.trail.map(([x, y]) => [x, y] as Point);
+    body.innerHTML = `<span class="relation">Lokasi live</span><h2>${esc(r.name)}</h2><p>${esc(item.groups.join(' · '))}</p>
+    <strong>${esc(state(r))}</strong><div class="ride-stats"><div>Kecepatan<b>${r.speed ?? '—'} km/jam</b></div><div>Jarak sesi<b>${(r.distance / 1000).toFixed(2)} km</b></div></div>
+    <p>Akurasi ±${r.accuracy} m · ${parseDate(r.observed_at).toLocaleTimeString('id-ID')}</p>
+    <h4>Jejak terbaru</h4><p>${r.trail.length > 1 ? 'Garis ungu menunjukkan jejak hingga 30 menit.' : 'Menunggu perpindahan yang terukur.'}</p>
+    ${r.trail
+      .filter((_, i) => i === 0 || i === r.trail.length - 1)
+      .map(
+        ([x, y, t]) =>
+          `<button class="text-link" data-jump="${x},${y}">${new Date(t * 1000).toLocaleTimeString('id-ID')} · ${y.toFixed(4)}, ${x.toFixed(4)}</button>`,
+      )
+      .join('')}`;
+    if (selected !== userId)
+      body.innerHTML +=
+        '<a class="text-link" href="/moments?author=' +
+        selected +
+        '">Lihat momen</a>';
+    for (const button of $$('[data-jump]', body))
+      button.onclick = () =>
+        center(map, button.dataset.jump!.split(',').map(Number) as Point);
+    if ($('#map-detail')?.dataset.key === 'live-' + selected)
+      $('#detail-body')!.replaceChildren(body);
+    else showPanel(body, 'live-' + selected);
+    if (trail.length > 1) line(map, 'trail', trail);
+    else clearLine(map, 'trail');
+  }
+  function show(id: number) {
+    const item = pins.get(id);
+    if (!item) return;
+    selected = id;
+    details();
+    center(map, item.point);
+    $<HTMLDetailsElement>('#live-members')!.open = false;
+  }
+  function deselect() {
+    selected = 0;
+    clearLine(map, 'trail');
+  }
+  document.addEventListener('circle:pin-closed', deselect);
+  document.addEventListener('circle:pin-open', () => {
+    if (!$('#map-detail')!.dataset.key?.startsWith('live-')) deselect();
+  });
+  map.on('style.load', details);
+  function move(item: LivePin, to: Point) {
+    const old = item.marker.getLngLat(),
+      from: Point = [old.lng, old.lat];
+    const meters = distance(from, to);
+    cancelAnimationFrame(item.frame);
+    item.point = to;
     if (
-      reduceMotion.matches ||
-      distance < 1 ||
-      distance > 1200 ||
-      Math.abs(point.lng - from.lng) > 180
-    ) {
-      pin.marker.setLatLng(point);
+      meters >= 2 &&
+      selected === item.row.user_id &&
+      !$('#route-bar:not([hidden])')
+    )
+      center(map, to, 16);
+    if (!motion() || meters < 1 || meters > 800) {
+      item.marker.setLngLat(to);
       return;
     }
-    const start = performance.now();
-    const frame = (now: number) => {
-      const t = Math.min((now - start) / 520, 1);
-      const p = 1 - (1 - t) ** 2;
-      pin.marker.setLatLng([
-        from.lat + (point.lat - from.lat) * p,
-        from.lng + (point.lng - from.lng) * p,
+    const begin = performance.now();
+    const tick = (time: number) => {
+      const t = Math.min(1, (time - begin) / 1800);
+      const k = t * t * (3 - 2 * t);
+      item.marker.setLngLat([
+        from[0] + (to[0] - from[0]) * k,
+        from[1] + (to[1] - from[1]) * k,
       ]);
-      if (t < 1) pin.frame = requestAnimationFrame(frame);
+      if (t < 1) item.frame = requestAnimationFrame(tick);
     };
-    pin.frame = requestAnimationFrame(frame);
+    item.frame = requestAnimationFrame(tick);
   }
-
-  function rememberPoint(pin: Pin, row: Position, point: L.LatLng) {
-    const time = parseDate(row.observed_at).getTime();
-    if (
-      Math.abs((pin.samples.at(-1)?.point.lng ?? point.lng) - point.lng) > 180
-    )
-      pin.samples = [];
-    const earlier = pin.samples.at(-1);
-    const distance = earlier ? map.distance(earlier.point, point) : 0;
-    const meaningfulChange =
-      distance >= Math.max(5, Math.min(row.accuracy * 0.65, 26));
-    if (earlier && time <= earlier.time) return;
-    pin.moving =
-      meaningfulChange &&
-      Boolean(
-        earlier && time - parseDate(pin.row.observed_at).getTime() < 18000,
-      );
-    pin.samples = pin.samples.filter((sample) => time - sample.time < 60000);
-    if (!earlier || meaningfulChange || !pin.samples.length) {
-      pin.samples.push({ point, time });
-      pin.samples = pin.samples.slice(-24);
-    }
-    pin.trail.setLatLngs(pin.samples.map((sample) => sample.point));
-  }
-
-  function updatePopup(pin: Pin) {
-    const row = pin.row;
-    const status = pin.moving ? 'Bergerak' : 'Posisi terkini';
-    $('.live-popup-meta', pin.popup)!.textContent =
-      `${status} · akurasi ±${Math.round(row.accuracy)} m`;
-    $('.live-popup-time', pin.popup)!.textContent =
-      `Diperbarui ${timeFormat.format(parseDate(row.observed_at))}`;
-    const follow = $<HTMLButtonElement>(
-      '[data-action="follow-person"]',
-      pin.popup,
-    )!;
-    follow.textContent =
-      following === row.user_id ? 'Berhenti mengikuti' : 'Ikuti pergerakan';
-    follow.setAttribute('aria-pressed', String(following === row.user_id));
-  }
-
-  function updateList() {
-    const rows = [...pins.values()]
-      .map((pin) => pin.row)
-      .sort((a, b) => a.name.localeCompare(b.name, 'id'));
-    const key = JSON.stringify(
-      rows.map((row) => [
-        row.user_id,
-        row.name,
-        row.circle_badge,
-        row.avatar_url,
-      ]),
-    );
-    if (key === listKey) return;
-    listKey = key;
-    list.innerHTML = rows
-      .map(
-        (
-          row,
-        ) => `<button type="button" class="map-member-row" data-action="focus-person" data-id="${row.user_id}">
-      <span class="avatar small" style="--circle-color:${escapeHtml(row.circle_badge.color)}" aria-hidden="true">${escapeHtml([...row.name][0])}${row.avatar_url ? `<img data-avatar-image src="${escapeHtml(row.avatar_url)}" alt="" width="34" height="34">` : ''}</span>
-      <span><strong>${escapeHtml(row.name)}${row.user_id === userId ? ' (kamu)' : ''}</strong><small>${escapeHtml(row.circle_badge.name)}</small></span>
-      <i data-lucide="chevron-right" aria-hidden="true"></i>
-    </button>`,
-      )
-      .join('');
-    iconify();
-  }
-
-  function unfollow() {
-    const pin = following !== null ? pins.get(following) : undefined;
-    following = null;
-    followPill.hidden = true;
-    if (!pin) return;
-    pin.trail.remove();
-    updatePopup(pin);
-  }
-
-  function remove(id: number, pin: Pin) {
-    if (following === id) unfollow();
-    cancelAnimationFrame(pin.frame);
-    peopleLayer.removeLayer(pin.marker);
-    pin.trail.remove();
+  function remove(id: number) {
+    const item = pins.get(id)!;
+    cancelAnimationFrame(item.frame);
+    item.marker.remove();
     pins.delete(id);
+    if (selected === id) hidePanel('live-' + id);
   }
-
-  function clear() {
-    for (const [id, pin] of pins) remove(id, pin);
-    updateList();
+  const menu = $<HTMLDetailsElement>('#live-members')!;
+  $('#hide-members')!.onclick = () => (menu.open = false);
+  document.addEventListener('pointerdown', (event) => {
+    if (!menu.contains(event.target as Node)) menu.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') menu.open = false;
+  });
+  function drawList() {
+    const rows = [...pins.values()].map((p) => ({
+      id: p.row.user_id,
+      name: p.row.name,
+    }));
+    for (const p of contacts) if (!pins.has(p.id)) rows.push(p);
+    count.textContent = disconnected
+      ? 'Terputus'
+      : pins.size
+        ? pins.size + ' aktif'
+        : 'Kontak';
+    count
+      .closest('summary')
+      ?.classList.toggle('offline', disconnected || !pins.size);
+    empty.hidden = !!rows.length;
+    empty.textContent = 'Belum ada teman atau anggota Circle.';
+    const html = rows
+      .map((p) => {
+        const r = pins.get(p.id)?.row;
+        return `<button type="button" data-watch="${p.id}" ${r ? '' : 'disabled'}><b>${esc(p.name)}</b><small>${r ? esc(state(r)) : disconnected ? 'Status belum tersedia' : 'Tidak berbagi'}</small></button>`;
+      })
+      .join('');
+    if (list.innerHTML !== html) list.innerHTML = html;
+    for (const el of $$('[data-peer]'))
+      el.classList.toggle('online', pins.has(Number(el.dataset.peer)));
   }
-
-  function render(rows: Position[]) {
-    const shown = new Set<number>();
+  document.addEventListener('circle:show-person', (e) =>
+    show(Number((e as CustomEvent).detail)),
+  );
+  list.onclick = (e) => {
+    const button = (e.target as Element).closest<HTMLElement>('[data-watch]');
+    if (button) {
+      menu.open = false;
+      show(Number(button.dataset.watch));
+    }
+  };
+  function sync(rows: Position[]) {
+    disconnected = false;
+    const seen = new Set<number>();
     for (const row of rows) {
       const id = row.user_id;
-      if (shown.has(id) || parseDate(row.expires_at).getTime() <= Date.now())
+      if (seen.has(id)) {
+        pins.get(id)?.groups.push(row.circle_name);
         continue;
-      shown.add(id);
-      const point = L.latLng(Number(row.latitude), Number(row.longitude));
-      let pin = pins.get(id);
-      if (
-        !pin ||
-        !sameBadge(pin.row, row) ||
-        pin.row.avatar_url !== row.avatar_url ||
-        pin.row.name !== row.name
-      ) {
-        if (pin) remove(id, pin);
-        const popup = document.createElement('div');
-        popup.className = 'map-popup';
-        popup.innerHTML = `<strong>${escapeHtml(row.name)}${id === userId ? ' (kamu)' : ''}</strong>
-          ${badgeMarkup(row.circle_badge)}<p class="live-popup-meta"></p><small class="live-popup-time"></small>
-          <button type="button" class="btn-light small-btn" data-action="follow-person" data-id="${id}">Ikuti pergerakan</button>`;
-        const marker = L.marker(point, {
-          icon: markerIcon(row),
-          title: `Lokasi live ${row.name} · ${row.circle_badge.name}`,
-          zIndexOffset: 600,
-        })
-          .bindPopup(popup, {
-            autoPanPaddingTopLeft: [35, 153],
-            autoPanPaddingBottomRight: [35, 148],
-          })
-          .addTo(peopleLayer);
-        const trail = L.polyline([], {
-          color: row.circle_badge.color,
-          weight: 4,
-          dashArray: '5 8',
-          opacity: 0.85,
-          interactive: false,
-          className: 'live-trail',
-        });
-        pin = {
-          marker,
-          popup,
-          trail,
-          samples: [],
-          row,
-          frame: 0,
-          moving: false,
-        };
-        pins.set(id, pin);
       }
-      if (pin.row.observed_at !== row.observed_at || !pin.samples.length) {
-        rememberPoint(pin, row, point);
-        move(pin, point);
-        if (following === id) map.panTo(point, { animate: false });
-      }
-      pin.row = row;
-      updatePopup(pin);
-      if (firstOwnPosition && id === userId) {
-        firstOwnPosition = false;
-        onFirstSelf(point);
-      }
-    }
-    for (const [id, pin] of pins) if (!shown.has(id)) remove(id, pin);
-    updateList();
-    showStatus(
-      `${pins.size} live`,
-      pins.size ? '' : 'Belum ada anggota yang sedang berbagi.',
-    );
-  }
-
-  function canReceive() {
-    return !document.hidden && map.getContainer().isConnected;
-  }
-
-  function abortPoll() {
-    inFlight?.abort();
-    inFlight = null;
-  }
-
-  async function poll() {
-    if (
-      !canReceive() ||
-      !navigator.onLine ||
-      inFlight ||
-      Date.now() - lastSignal < 6500
-    )
-      return;
-    const controller = new AbortController();
-    inFlight = controller;
-    lastPoll = Date.now();
-    const timeout = window.setTimeout(() => controller.abort(), 5500);
-    try {
-      const rows = await api<Position[]>(
-        '/api/locations',
-        'GET',
-        undefined,
-        controller.signal,
-      );
-      if (canReceive() && inFlight === controller) render(rows);
-    } catch {
-      if (canReceive() && inFlight === controller) {
-        clear();
-        showStatus(
-          'Live terputus',
-          'Mencoba menyambungkan kembali lokasi live.',
+      seen.add(id);
+      const point: Point = [Number(row.longitude), Number(row.latitude)];
+      let item = pins.get(id);
+      if (!item) {
+        const pic = row.avatar_url
+          ? `<img data-avatar-image alt="" src="${esc(row.avatar_url)}">`
+          : '';
+        const marker = pin(
+          map,
+          point,
+          'live-dot',
+          row.name,
+          `<span>${esc(row.name[0])}${pic}</span><small></small>`,
+          () => show(id),
         );
+        item = { marker, row, point, frame: 0, groups: [] };
+        pins.set(id, item);
       }
-    } finally {
-      window.clearTimeout(timeout);
-      if (inFlight === controller) inFlight = null;
+      if (item.row.observed_at !== row.observed_at) move(item, point);
+      item.row = row;
+      item.groups = [row.circle_name];
+      $('small', item.marker.getElement())!.textContent =
+        (id === userId ? 'Saya' : row.name.split(' ')[0]) +
+        (row.speed === null ? '' : ' · ' + row.speed + ' km/jam');
+    }
+    for (const id of pins.keys()) if (!seen.has(id)) remove(id);
+    drawList();
+    details();
+    if (requested) {
+      if (pins.has(requested)) show(requested);
+      else toast('Anggota ini sedang tidak berbagi lokasi.');
+      requested = 0;
     }
   }
-
-  function connect() {
-    if (!canReceive() || !navigator.onLine) return;
-    void poll();
-    if (source || streamUnavailable || !('EventSource' in window)) return;
-    const connection = new EventSource('/api/locations/stream');
-    source = connection;
-    connection.addEventListener('message', (event: MessageEvent<string>) => {
-      if (source !== connection || !canReceive()) return;
-      lastSignal = Date.now();
-      abortPoll();
-      render(JSON.parse(event.data) as Position[]);
-    });
-    connection.addEventListener('heartbeat', () => {
-      if (source === connection) lastSignal = Date.now();
-    });
-    connection.addEventListener('revoked', () => {
-      if (source !== connection) return;
-      disconnect();
-      streamUnavailable = true;
-      showStatus('Live terputus', 'Masuk kembali untuk melihat lokasi live.');
-    });
-    connection.addEventListener('error', () => {
-      if (source !== connection) return;
-      lastSignal = 0;
-      if (connection.readyState === EventSource.CLOSED) {
-        streamUnavailable = true;
-        source = null;
-      }
-      if (Date.now() - lastPoll >= 2400) void poll();
-    });
+  async function refresh() {
+    if (pending || document.hidden) return;
+    pending = true;
+    try {
+      const rows = await api<Position[]>('/api/locations');
+      if (!document.hidden) sync(rows);
+    } catch (error) {
+      if (error instanceof RequestError && [401, 403].includes(error.status))
+        sync([]);
+      disconnected = true;
+      drawList();
+    } finally {
+      pending = false;
+    }
   }
-
-  function disconnect() {
-    abortPoll();
+  function connect() {
+    if (document.hidden) return;
+    void refresh();
+    if (!window.EventSource || source) return;
+    source = new EventSource('/api/locations/stream');
+    source.onmessage = (e) => sync(JSON.parse(e.data));
+    source.addEventListener('revoked', () => {
+      sync([]);
+      source?.close();
+      source = null;
+    });
+    source.onerror = () => {
+      source?.close();
+      source = null;
+      void refresh();
+    };
+  }
+  function pause() {
     source?.close();
     source = null;
-    lastSignal = 0;
-    clear();
+    sync([]);
   }
-
-  onActions({
-    'focus-person'(_button, id) {
-      const pin = pins.get(id);
-      if (!pin) return;
-      unfollow();
-      $<HTMLDetailsElement>('#live-members')!.open = false;
-      map.setView(pin.marker.getLatLng(), Math.max(16, map.getZoom()), {
-        animate: false,
-      });
-      pin.marker.openPopup();
-    },
-    'follow-person'(_button, id) {
-      const pin = pins.get(id);
-      if (!pin) return;
-      const alreadyFollowing = following === id;
-      unfollow();
-      if (alreadyFollowing) return;
-      following = id;
-      $('#map-follow-name')!.textContent = `Mengikuti ${pin.row.name}`;
-      followPill.hidden = false;
-      pin.trail.addTo(map);
-      pin.marker.closePopup();
-      map.setView(pin.marker.getLatLng(), Math.max(18, map.getZoom()), {
-        animate: false,
-      });
-      updatePopup(pin);
-    },
-    'unfollow-person': unfollow,
-  });
-
-  map.on('dragstart', unfollow);
-  document.addEventListener('circle:location', () => void poll());
-  document.addEventListener('circle:page-changed', () => {
-    if (canReceive()) connect();
-    else disconnect();
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) disconnect();
-    else connect();
-  });
-  window.addEventListener('pagehide', disconnect);
+  document.addEventListener('circle:location', refresh);
+  window.addEventListener('pagehide', pause);
   window.addEventListener('pageshow', connect);
-  window.addEventListener('online', connect);
-  window.addEventListener('offline', () => {
-    disconnect();
-    showStatus('Live terputus', 'Pembaruan dilanjutkan saat koneksi kembali.');
-  });
-  window.setInterval(() => {
-    if (!canReceive()) return;
-    const now = Date.now();
-    const rows = [...pins.values()].map((pin) => pin.row);
-    if (rows.some((row) => parseDate(row.expires_at).getTime() <= now))
-      render(rows);
-    if (now - lastPoll >= 2400) void poll();
-  }, 1200);
+  document.addEventListener('visibilitychange', () =>
+    document.hidden ? pause() : connect(),
+  );
+  setInterval(() => {
+    if (document.hidden) return;
+    for (const [id, p] of pins)
+      if (parseDate(p.row.expires_at).getTime() <= Date.now()) remove(id);
+    if (!source) void refresh();
+    else {
+      drawList();
+      details();
+    }
+  }, 3000);
   connect();
-
-  return {
-    unfollow,
-    getBounds: () =>
-      L.featureGroup(peopleLayer.getLayers() as L.Marker[]).getBounds(),
-  };
+  return pins;
 }

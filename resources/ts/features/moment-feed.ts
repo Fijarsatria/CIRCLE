@@ -16,51 +16,181 @@ import {
 const viewer = $('#moment-viewer');
 if (viewer) {
   initializeFeed(viewer);
-  initializeComments();
 }
+if ($('#moment-comments')) initializeComments();
 
 function initializeFeed(viewer: HTMLElement) {
-  const slides = $$<HTMLElement>('.moment-slide', viewer);
-  const stories = $$<HTMLAnchorElement>('[data-select-moment]', viewer);
-  const steps = $$<HTMLButtonElement>('[data-step-moment]', viewer);
-  const counter = $('#moment-counter', viewer);
-  if (!slides.length || !counter) return;
-  let current = slides.findIndex((slide) => !slide.hidden);
-
-  function removeMoments(matches: (slide: HTMLElement) => boolean, focusNext = true) {
-    const active = slides[current];
-    for (let index = slides.length - 1; index >= 0; index--) {
-      if (!matches(slides[index])) continue;
-      $<HTMLVideoElement>('video', slides[index])?.pause();
-      slides[index].remove();
-      stories[index].remove();
-      slides.splice(index, 1);
-      stories.splice(index, 1);
+  const videos = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const video = entry.target as HTMLVideoElement;
+      if (!entry.isIntersecting) video.pause();
+      else if (!video.hasAttribute('src')) video.src = video.dataset.src!;
     }
-    if (!slides.length) {
-      $('.moment-stories', viewer)!.hidden = true;
-      $('.moment-pager', viewer)!.hidden = true;
-      $('#moment-feed-empty', viewer)!.hidden = false;
-      const url = new URL(location.href);
-      url.searchParams.delete('moment');
-      url.hash = '';
-      history.replaceState(null, '', url);
-      if (focusNext) $('.moment-feed-switch a[aria-current]', viewer)?.focus();
-      return;
+  });
+  const slides = () => $$<HTMLElement>('.moment-slide', viewer);
+  function removeMoments(matches: (slide: HTMLElement) => boolean) {
+    for (const slide of slides().filter(matches)) {
+      const video = $<HTMLVideoElement>('video', slide);
+      if (video) {
+        video.pause();
+        videos.unobserve(video);
+      }
+      for (const dialog of $$<HTMLDialogElement>(
+        'dialog[open][data-source-moment]',
+      )) {
+        if (dialog.dataset.sourceMoment === slide.dataset.moment)
+          dialog.close();
+      }
+      slide.remove();
     }
-    const activeIndex = slides.indexOf(active);
-    current = activeIndex >= 0 ? activeIndex : Math.min(current, slides.length - 1);
-    show(current, true);
-    if (focusNext) stories[current].focus({ preventScroll: true });
+    $('#moment-feed-empty', viewer)!.hidden = Boolean(slides().length);
   }
-
-  onActions({
-    async 'follow-author'(button, id) {
-      const controls = $$<HTMLButtonElement>(`[data-action="follow-author"][data-id="${id}"]`, viewer);
-      controls.forEach((control) => { control.disabled = true; });
+  const expire = () =>
+    removeMoments((slide) => Number(slide.dataset.expires) <= Date.now());
+  const timers: number[] = [];
+  function observe() {
+    timers.splice(0).forEach((handle) => clearTimeout(handle));
+    videos.disconnect();
+    for (const slide of slides()) {
+      const video = $<HTMLVideoElement>('video', slide);
+      if (video) videos.observe(video);
+      timers.push(
+        window.setTimeout(
+          expire,
+          Math.max(0, Number(slide.dataset.expires) - Date.now() + 20),
+        ),
+      );
+    }
+    expire();
+  }
+  observe();
+  window.addEventListener('pageshow', expire);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden)
+      $$<HTMLVideoElement>('video', viewer).forEach((video) => video.pause());
+    else expire();
+  });
+  const focus = Number(new URLSearchParams(location.search).get('moment'));
+  const target = slides().find(
+    (slide) => Number(slide.dataset.moment) === focus,
+  );
+  if (target)
+    requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
+  const tabs = $('.feed-tabs', viewer);
+  if (tabs) {
+    let activeRequest: AbortController | undefined;
+    const anchors = $$<HTMLAnchorElement>('a', tabs);
+    function highlight(link: HTMLAnchorElement) {
+      for (const a of anchors) {
+        if (a === link) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      }
+      const rail = tabs!.getBoundingClientRect(),
+        box = link.getBoundingClientRect();
+      const dx =
+        box.left < rail.left
+          ? box.left - rail.left
+          : Math.max(0, box.right - rail.right);
+      if (dx)
+        tabs!.scrollBy({
+          left: dx,
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'instant'
+            : 'smooth',
+        });
+    }
+    async function change(link: HTMLAnchorElement, push: boolean) {
+      activeRequest?.abort();
+      const request = new AbortController();
+      activeRequest = request;
+      viewer.setAttribute('aria-busy', 'true');
+      highlight(link);
       try {
-        const method = button.getAttribute('aria-pressed') === 'true' ? 'DELETE' : 'PUT';
-        const result = await api<{ following: boolean; message: string }>(`/api/follows/${id}`, method);
+        const response = await fetch(link.href, { signal: request.signal });
+        if (!response.ok || response.redirected) throw Error();
+        const doc = new DOMParser().parseFromString(
+          await response.text(),
+          'text/html',
+        );
+        const next = doc.getElementById('moment-viewer');
+        if (
+          !next?.querySelector('.feed-tabs') ||
+          !next.querySelector('.moment-stage')
+        )
+          throw Error();
+        if (request.signal.aborted) return;
+        $$<HTMLVideoElement>('video', viewer).forEach((video) => video.pause());
+        const title = $('.moment-screen-title', viewer)!;
+        $('.feed-description', title)!.textContent =
+          next.querySelector('.feed-description')?.textContent || '';
+        viewer.replaceChildren(
+          title,
+          ...Array.from(next.children).filter((el) => !el.matches('header')),
+        );
+        viewer.dataset.feed = next.dataset.feed;
+        if (push) history.pushState({}, '', link.href);
+        observe();
+        iconify();
+        $('.workspace')!.scrollTop = 0;
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          for (const section of $$('.moment-stage,#moment-feed-empty', viewer))
+            section.animate([{ opacity: 0.35 }, { opacity: 1 }], {
+              duration: 320,
+              easing: 'ease-out',
+            });
+      } catch {
+        if (!request.signal.aborted) location.assign(link.href);
+      } finally {
+        if (!request.signal.aborted) viewer.removeAttribute('aria-busy');
+      }
+    }
+    for (const a of anchors) {
+      if (a.hasAttribute('aria-current')) highlight(a);
+      a.addEventListener('click', (event) => {
+        if (
+          event.button ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        if (a.href !== location.href || viewer.hasAttribute('aria-busy'))
+          void change(a, true);
+      });
+    }
+    window.addEventListener('popstate', () => {
+      const link = anchors.find((a) => a.href === location.href);
+      if (link) void change(link, false);
+      else location.reload();
+    });
+  }
+  onActions({
+    'expand-photo'(button) {
+      $('#photo-viewer')!.dataset.sourceMoment =
+        button.closest<HTMLElement>('.moment-slide')!.dataset.moment;
+      const source = $<HTMLImageElement>('img', button)!;
+      const output = $<HTMLImageElement>('#photo-viewer img')!;
+      output.src = source.src;
+      output.alt = source.alt;
+      openDialog('photo-viewer');
+    },
+    async 'follow-author'(button, id) {
+      const controls = $$<HTMLButtonElement>(
+        `[data-action="follow-author"][data-id="${id}"]`,
+        viewer,
+      );
+      controls.forEach((control) => {
+        control.disabled = true;
+      });
+      try {
+        const method =
+          button.getAttribute('aria-pressed') === 'true' ? 'DELETE' : 'PUT';
+        const result = await api<{ following: boolean; message: string }>(
+          `/api/follows/${id}`,
+          method,
+        );
         for (const control of controls) {
           control.setAttribute('aria-pressed', String(result.following));
           control.innerHTML = result.following
@@ -72,99 +202,25 @@ function initializeFeed(viewer: HTMLElement) {
         iconify();
         toast(result.message);
       } finally {
-        controls.forEach((control) => { control.disabled = false; });
+        controls.forEach((control) => {
+          control.disabled = false;
+        });
       }
     },
   });
+  document.addEventListener('circle:moment-unsaved', (event) => {
+    const id = (event as CustomEvent<number>).detail;
+    removeMoments((slide) => Number(slide.dataset.moment) === id);
+  });
   document.addEventListener('circle:moment-deleted', (event) => {
     const id = (event as CustomEvent<number>).detail;
-    removeMoments((slide) => Number(slide.dataset.moment) === id, false);
-  });
-
-  function show(index: number, updateUrl: boolean) {
-    if (index < 0 || index >= slides.length) return;
-    const previous = slides[current];
-    if (previous !== slides[index])
-      $<HTMLVideoElement>('video', previous)?.pause();
-    previous.hidden = true;
-    current = index;
-    const slide = slides[index];
-    slide.hidden = false;
-    const video = $<HTMLVideoElement>('video[data-src]', slide);
-    if (video && !video.hasAttribute('src')) video.src = video.dataset.src!;
-    stories.forEach((story, position) => {
-      if (position === index) story.setAttribute('aria-current', 'true');
-      else story.removeAttribute('aria-current');
-    });
-    steps.forEach((button) => {
-      const next = index + Number(button.dataset.stepMoment);
-      button.disabled = next < 0 || next >= slides.length;
-    });
-    counter!.textContent = `${index + 1} / ${slides.length}`;
-    const rail = stories[index].parentElement!;
-    const railBounds = rail.getBoundingClientRect();
-    const storyBounds = stories[index].getBoundingClientRect();
-    if (
-      storyBounds.left < railBounds.left ||
-      storyBounds.right > railBounds.right
-    ) {
-      rail.scrollLeft += storyBounds.left - railBounds.left;
-    }
-    if (updateUrl) history.replaceState(null, '', stories[index].href);
-  }
-
-  stories.forEach((story) =>
-    story.addEventListener('click', (event) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
-        return;
-      event.preventDefault();
-      show(stories.indexOf(story), true);
-    }),
-  );
-  steps.forEach((button) =>
-    button.addEventListener('click', () =>
-      show(current + Number(button.dataset.stepMoment), true),
-    ),
-  );
-  viewer.addEventListener('keydown', (event) => {
-    if (
-      event.target instanceof HTMLVideoElement ||
-      !['ArrowLeft', 'ArrowRight'].includes(event.key)
-    )
-      return;
-    event.preventDefault();
-    show(current + (event.key === 'ArrowRight' ? 1 : -1), true);
-  });
-  for (const photo of $$<HTMLImageElement>('.moment-slide-media img', viewer)) {
-    let from: { x: number; y: number } | null = null;
-    photo.addEventListener('pointerdown', (event) => {
-      from =
-        event.pointerType === 'touch'
-          ? { x: event.clientX, y: event.clientY }
-          : null;
-    });
-    photo.addEventListener('pointerup', (event) => {
-      if (!from) return;
-      const x = event.clientX - from.x;
-      const y = event.clientY - from.y;
-      from = null;
-      if (Math.abs(x) > 55 && Math.abs(x) > Math.abs(y) * 1.3)
-        show(current + (x < 0 ? 1 : -1), true);
-    });
-    photo.addEventListener('pointercancel', () => {
-      from = null;
-    });
-  }
-  const hashIndex = slides.findIndex(
-    (slide) => `#${slide.id}` === location.hash,
-  );
-  show(hashIndex >= 0 ? hashIndex : Math.max(0, current), false);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && slides[current]) $<HTMLVideoElement>('video', slides[current])?.pause();
+    removeMoments((slide) => Number(slide.dataset.moment) === id);
   });
 }
 
 type Comment = {
+  reply_to: number | null;
+  quote: string | null;
   id: number;
   body: string;
   name: string;
@@ -184,6 +240,16 @@ function initializeComments() {
     dateStyle: 'medium',
     timeStyle: 'short',
   });
+  const reply = $('#comment-reply');
+  function setReply(id?: number, name?: string) {
+    if (!reply || !form) return;
+    $<HTMLInputElement>('[name="reply_to"]', form)!.value = id
+      ? String(id)
+      : '';
+    reply.hidden = !id;
+    reply.textContent = id ? 'Membalas ' + name + ' · Batalkan ×' : '';
+  }
+  reply?.addEventListener('click', () => setReply());
   let active = 0;
   let nextBefore: number | null = null;
   let load: AbortController | undefined;
@@ -210,7 +276,8 @@ function initializeComments() {
         <span class="avatar small" aria-hidden="true"><span>${escapeHtml([...comment.name][0])}</span>
           ${comment.avatar_url ? `<img data-avatar-image src="${escapeHtml(comment.avatar_url)}" width="34" height="34" alt="">` : ''}
         </span>
-        <div><strong>${escapeHtml(comment.name)}</strong><time>${date.format(parseDate(comment.created_at))}</time><p>${escapeHtml(comment.body)}</p></div>
+        <div><strong>${escapeHtml(comment.name)}</strong><time>${date.format(parseDate(comment.created_at))}</time>${comment.quote ? `<blockquote class="comment-quote">${escapeHtml(comment.quote)}</blockquote>` : ''}<p>${escapeHtml(comment.body)}</p>
+        ${form ? `<button type="button" class="text-link" data-action="reply-comment" data-id="${comment.id}">Balas</button>` : ''}</div>
         ${comment.can_delete ? `<button type="button" class="icon-btn" data-action="delete-comment" data-id="${comment.id}" aria-label="Hapus komentar"><i data-lucide="trash-2" aria-hidden="true"></i></button>` : ''}
       </article>`,
         )
@@ -232,6 +299,8 @@ function initializeComments() {
   function show(id: number) {
     if (!id) return;
     active = id;
+    dialog.dataset.sourceMoment = String(id);
+    setReply();
     nextBefore = null;
     more.hidden = true;
     list.replaceChildren();
@@ -251,6 +320,7 @@ function initializeComments() {
       await api(`/api/moments/${moment}/comments`, 'POST', new FormData(form));
       if (moment !== active || !dialog.open) return;
       form.reset();
+      setReply();
       await refresh();
     } catch (error) {
       if (moment === active && dialog.open) formError(form, error);
@@ -261,6 +331,14 @@ function initializeComments() {
   dialog.addEventListener('close', () => load?.abort());
   onActions({
     comments: (_button, id) => show(id),
+    'reply-comment'(button, id) {
+      setReply(
+        id,
+        button.parentElement?.querySelector('strong')?.textContent ??
+          'komentar',
+      );
+      form?.querySelector('textarea')?.focus();
+    },
     'comments-more'() {
       if (nextBefore) return refresh(nextBefore);
     },
@@ -276,6 +354,7 @@ function initializeComments() {
       });
     },
   });
-  if (location.hash === '#comments')
-    show(Number($('.moment-slide:not([hidden])')?.dataset.moment));
+  const requested = Number(new URLSearchParams(location.search).get('moment'));
+  if (location.hash === '#comments' && requested && $('#moment-' + requested))
+    show(requested);
 }

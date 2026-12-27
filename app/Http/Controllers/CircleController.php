@@ -90,6 +90,7 @@ class CircleController extends Controller
         DB::transaction(function () use ($circle, $invitee, $request, $inbox) {
             $group = DB::table('circles')->where('id', $circle)->lockForUpdate()->first();
             abort_unless($group, 404);
+            $this->ensureSpace($circle);
             $key = ['circle_id' => $circle, 'user_id' => $invitee->id];
             $member = DB::table('circle_members')->where($key)->lockForUpdate()->first();
             abort_if($member?->state === 'accepted', 422, 'Pengguna sudah bergabung.');
@@ -109,13 +110,25 @@ class CircleController extends Controller
         ]);
         // Tiga filter memastikan pengguna hanya merespons undangan miliknya yang masih menunggu.
         // Perubahan ini memberi akses ke Circle. Berbagi lokasi dimulai lewat endpoint terpisah.
-        $updated = DB::table('circle_members')
-            ->where(['circle_id' => $circle, 'user_id' => $request->user()->id, 'state' => 'invited'])
-            ->update(['state' => $data['accept'] ? 'accepted' : 'declined', 'updated_at' => now()]);
+        $updated = DB::transaction(function () use ($circle, $request, $data) {
+            DB::table('circles')->where('id', $circle)->lockForUpdate()->first();
+            if ($data['accept']) {
+                $this->ensureSpace($circle);
+            }
+
+            return DB::table('circle_members')
+                ->where(['circle_id' => $circle, 'user_id' => $request->user()->id, 'state' => 'invited'])
+                ->update(['state' => $data['accept'] ? 'accepted' : 'declined', 'updated_at' => now()]);
+        });
         // Nol baris berarti tidak ada undangan menunggu yang cocok dengan pengguna dan Circle.
         abort_unless($updated, 404);
 
         return response()->json(['message' => $data['accept'] ? 'Kamu bergabung. Berbagi lokasi tetap nonaktif.' : 'Undangan ditolak.']);
+    }
+
+    private function ensureSpace(int $circle): void
+    {
+        abort_if(DB::table('circle_members')->where(['circle_id' => $circle, 'state' => 'accepted'])->count() >= 10, 422, 'Circle sudah berisi 10 orang. Gunakan komunitas untuk grup yang lebih besar.');
     }
 
     // POST /api/circles/{circle}/leave. Akhiri keanggotaan dan cabut lokasi pada circle itu.

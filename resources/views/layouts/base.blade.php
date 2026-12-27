@@ -7,33 +7,22 @@
   {{-- http.ts membaca token untuk request POST, PATCH, dan DELETE. --}}
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="description" content="CIRCLE menghubungkan tempat, momen, dan orang terdekat, dengan privasi di tanganmu.">
-  <meta name="theme-color" content="#f4f2ff">
+  <meta name="theme-color" content="#faf9fe">
+  <link rel="preload" href="{{ Vite::asset('resources/fonts/plus-jakarta-sans.woff2') }}" as="font" type="font/woff2" crossorigin>
   <style>@view-transition { navigation: auto; }</style>
   <script>
     // Terapkan tema sebelum CSS dimuat agar navigasi tidak memunculkan kilatan terang.
     (() => {
-      let theme;
+      let style;
       const root = document.documentElement;
-      const animateContent = () => root.classList.add('page-motion-fallback');
-      if ('onpagereveal' in window) {
-        window.addEventListener('pagereveal', ({ viewTransition }) => {
-          if (viewTransition) viewTransition.ready.catch(animateContent);
-          else if (document.referrer) animateContent();
-        });
-        window.addEventListener('pageswap', ({ viewTransition }) => {
-          viewTransition?.ready.catch(() => {});
-        });
-      } else {
-        animateContent();
-      }
       try {
         document.documentElement.classList.toggle('compact-sidebar', localStorage.getItem('circle.sidebarCollapsed') === 'true');
       } catch {}
       try {
-        theme = localStorage.getItem('circle.theme');
+        style = localStorage.getItem('circle.style');
       } catch {}
-      document.documentElement.dataset.theme = theme === 'dark' || theme === 'light' ?
-        theme : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      root.dataset.theme = style === 'dark' || style === 'satellite' ? 'dark' : 'light';
+      if (root.dataset.theme === 'dark') document.querySelector('meta[name=theme-color]').content = '#080808';
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         try {
           if (!sessionStorage.getItem('circle.entered')) {
@@ -62,6 +51,7 @@
   </div>
   <a class="skip-link" href="#main">Langsung ke isi</a>
   @yield('body')
+  @include('partials.settings')
   @auth
     @include('partials.notifications')
   @endauth

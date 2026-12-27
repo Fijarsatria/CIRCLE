@@ -71,3 +71,25 @@ $<HTMLInputElement>('#admin-search')?.addEventListener('input', (e) => {
   for (const row of $$('[data-user-row]'))
     row.hidden = !row.dataset.userRow!.includes(q);
 });
+
+const adminLinks = $$<HTMLAnchorElement>('.admin-sidebar a[href^="#"]');
+function markSection() {
+  const next =
+    adminLinks.find((link) => link.hash === location.hash) ?? adminLinks[0];
+  for (const link of adminLinks) {
+    if (link === next) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+if (adminLinks.length) {
+  markSection();
+  window.addEventListener('hashchange', markSection);
+}
+for (const button of $$('[data-review-venue]'))
+  button.addEventListener('click', () =>
+    openModeration(
+      '/admin/venues/' + button.dataset.reviewVenue,
+      button.title,
+      button.dataset.status,
+    ),
+  );

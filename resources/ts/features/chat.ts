@@ -1,10 +1,16 @@
+import { iconify } from '../icons';
 import { api, RequestError } from '../http';
 import { $, $$, escapeHtml, parseDate, toast, userId } from '../ui';
 
 type Message = {
   id: number;
   sender_id: number;
+  sender_name?: string;
+  moment_id: number | null;
+  moment_available: boolean;
+  quote: string | null;
   body: string;
+  image: string | null;
   created_at: string;
 };
 
@@ -27,25 +33,103 @@ function initializeChat(form: HTMLFormElement) {
   const compact = matchMedia(
     '(max-width: 767px), (max-height: 540px) and (max-width: 1023px)',
   );
-  const drafts = new Map<number, string>();
-  const sending = new Set<number>();
-  let recipient = 0;
+  const drafts = new Map<string, string>();
+  const sending = new Set<string>();
+  let recipient = '';
+  const isRoom = (key: string) => /^[cg]\d+$/.test(key);
+  const endpoint = (key: string) =>
+    isRoom(key) ? '/api/rooms/' + key : '/api/messages/' + key;
   let unavailable = false;
   let read: AbortController | undefined;
-  let rendered: number[] = [];
+  let rendered: string[] = [];
+  const context = $('#chat-reply')!;
+  let reply: { reply_to?: number; moment_id?: number } = {};
+  function quote(label = '', next: typeof reply = {}) {
+    reply = next;
+    context.textContent = label ? '×  ' + label : '';
+    context.hidden = !label;
+    context.title = 'Batalkan balasan';
+  }
+  context.addEventListener('click', () => {
+    quote();
+    input.focus();
+  });
+  messages.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLElement>(
+      '[data-reply]',
+    );
+    if (!button) return;
+    const body =
+      button.parentElement!.querySelector('.bubble-body')!.textContent!;
+    quote('Balas · ' + body.slice(0, 80), {
+      reply_to: Number(button.dataset.reply),
+    });
+    input.focus();
+  });
+  const calendar = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+  });
+  const key = (row: Message) => row.id + '-' + row.moment_available;
   const clock = new Intl.DateTimeFormat('id-ID', {
     hour: '2-digit',
     minute: '2-digit',
   });
 
+  const photo = $<HTMLInputElement>('#chat-photo')!;
+  const preview = $('.attachment-preview')!;
+  const thumb = $<HTMLImageElement>('img', preview)!;
+  function clearPhoto() {
+    photo.value = '';
+    if (thumb.src) URL.revokeObjectURL(thumb.src);
+    thumb.removeAttribute('src');
+    preview.hidden = true;
+  }
+  $('button', preview)!.onclick = () => {
+    clearPhoto();
+    composer();
+  };
+  photo.onchange = () => {
+    const file = photo.files?.[0];
+    clearPhotoPreview();
+    if (file && file.size > 5242880) {
+      clearPhoto();
+      toast('Foto maksimal 5 MB.');
+    } else if (file) {
+      thumb.src = URL.createObjectURL(file);
+      preview.hidden = false;
+    }
+    composer();
+  };
+  function clearPhotoPreview() {
+    if (thumb.src) URL.revokeObjectURL(thumb.src);
+    preview.hidden = true;
+  }
   function composer() {
     const pending = sending.has(recipient);
     input.disabled = !recipient || unavailable;
-    send.disabled = input.disabled || pending || !input.value.trim();
+    photo.disabled = input.disabled || pending;
+    send.disabled =
+      input.disabled ||
+      pending ||
+      (!input.value.trim() && !photo.files?.length);
     form.setAttribute('aria-busy', String(pending));
   }
 
+  let switching = false;
+  let loadingTimer = 0;
+  function fade(element: Element) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const animation of element.getAnimations()) animation.cancel();
+    element.animate([{ opacity: 0.16 }, { opacity: 1 }], {
+      duration: 340,
+      easing: 'ease-out',
+    });
+  }
   function showFeedback(message: string) {
+    clearTimeout(loadingTimer);
+    messages.removeAttribute('aria-busy');
     feedback.textContent = message;
     feedback.hidden = !message;
   }
@@ -53,7 +137,7 @@ function initializeChat(form: HTMLFormElement) {
   function renderRows(rows: Message[], stickToBottom: boolean) {
     if (
       rows.length === rendered.length &&
-      rows.every((row, i) => row.id === rendered[i]) &&
+      rows.every((row, i) => key(row) === rendered[i]) &&
       messages.childElementCount
     ) {
       if (stickToBottom) messages.scrollTop = messages.scrollHeight;
@@ -63,11 +147,31 @@ function initializeChat(form: HTMLFormElement) {
     const atBottom =
       messages.scrollHeight - messages.scrollTop - messages.clientHeight < 48;
     const append =
-      rendered.length > 0 && rendered.every((id, i) => rows[i]?.id === id);
+      rendered.length > 0 &&
+      rendered.every((id, i) => rows[i] && key(rows[i]) === id);
     const markup = (append ? rows.slice(rendered.length) : rows)
-      .map((row) => {
+      .map((row, i) => {
+        const previous = rows[(append ? rendered.length : 0) + i - 1];
+        const date = calendar.format(parseDate(row.created_at));
+        const stamp =
+          !previous || calendar.format(parseDate(previous.created_at)) !== date
+            ? `<span class="chat-day">${date}</span>`
+            : '';
+        const reference = row.moment_id
+          ? row.moment_available
+            ? `<a class="quote" href="/moments?moment=${row.moment_id}">Balasan momen ↗</a>`
+            : '<span class="quote">Momen tidak tersedia</span>'
+          : row.quote
+            ? `<span class="quote">${escapeHtml(row.quote)}</span>`
+            : '';
         const bubble = row.sender_id === userId ? 'message mine' : 'message';
-        return `<div class="${bubble}">${escapeHtml(row.body)}<small>${clock.format(parseDate(row.created_at))}</small></div>`;
+        const sender =
+          row.sender_name && row.sender_id !== userId
+            ? '<strong class="room-author">' +
+              escapeHtml(row.sender_name) +
+              '</strong>'
+            : '';
+        return `${stamp}<div class="${bubble}">${sender}${reference}${row.image ? `<a href="${escapeHtml(row.image)}" target="_blank" rel="noopener"><img class="chat-picture" src="${escapeHtml(row.image)}" alt="Foto dalam percakapan"></a>` : ''}<span class="bubble-body">${escapeHtml(row.body)}</span><small>${clock.format(parseDate(row.created_at))}</small><button type="button" data-reply="${row.id}" aria-label="Balas pesan" title="Balas"><i data-lucide="reply"></i></button></div>`;
       })
       .join('');
 
@@ -75,7 +179,14 @@ function initializeChat(form: HTMLFormElement) {
     else
       messages.innerHTML =
         markup || '<div class="chat-empty">Belum ada pesan.</div>';
-    rendered = rows.map((row) => row.id);
+    rendered = rows.map(key);
+    iconify();
+    const last = rows[rows.length - 1];
+    const person = people.find((el) => el.dataset.chatUser! === recipient);
+    if (last && person)
+      $('.last-message', person)!.textContent =
+        (last.sender_id === userId ? 'Kamu · ' : '') + last.body;
+    person?.querySelector('.unread-chat')?.remove();
     if (atBottom || stickToBottom) messages.scrollTop = messages.scrollHeight;
   }
 
@@ -97,7 +208,7 @@ function initializeChat(form: HTMLFormElement) {
     read = controller;
     try {
       const result = await api<Conversation>(
-        `/api/messages/${peer}?with_notification_ids=1`,
+        endpoint(peer) + '?with_notification_ids=1',
         'GET',
         undefined,
         controller.signal,
@@ -106,7 +217,14 @@ function initializeChat(form: HTMLFormElement) {
       unavailable = false;
       showFeedback('');
       renderRows(result.messages, force);
-      await markConversationRead(result.unread_notification_ids, controller.signal);
+      if (switching) {
+        fade(messages);
+        switching = false;
+      }
+      await markConversationRead(
+        result.unread_notification_ids,
+        controller.signal,
+      );
     } catch (error) {
       if (
         read !== controller ||
@@ -132,8 +250,11 @@ function initializeChat(form: HTMLFormElement) {
   }
 
   function selectChat(button: HTMLButtonElement, focusHeading = false) {
+    if (recipient === button.dataset.chatUser!) return;
     if (recipient) drafts.set(recipient, input.value);
-    recipient = Number(button.dataset.chatUser);
+    quote();
+    clearPhoto();
+    recipient = button.dataset.chatUser!;
     layout.dataset.activeChat = String(recipient);
     unavailable = false;
     rendered = [];
@@ -141,32 +262,53 @@ function initializeChat(form: HTMLFormElement) {
     layout.classList.add('has-conversation');
     name.textContent = button.dataset.name ?? '';
     const sourceAvatar = $('.avatar', button);
-    if (sourceAvatar)
+    if (sourceAvatar) {
+      $('#chat-avatar')!.className = sourceAvatar.className;
       $('#chat-avatar')!.replaceChildren(
         ...[...sourceAvatar.childNodes].map((node) => node.cloneNode(true)),
       );
+    }
     const report = $('#chat-report')!;
     report.dataset.id = String(recipient);
     report.dataset.name = button.dataset.name;
-    report.hidden = false;
+    report.hidden = isRoom(recipient);
+    $('#chat-scope')!.textContent =
+      button.dataset.scope || 'Hanya kamu dan temanmu';
     for (const person of people) {
       person.classList.toggle('selected', person === button);
       person.setAttribute('aria-pressed', String(person === button));
     }
     messages.replaceChildren();
-    showFeedback('Memuat percakapan…');
+    showFeedback('');
+    switching = true;
+    messages.setAttribute('aria-busy', 'true');
+    loadingTimer = window.setTimeout(() => {
+      if (switching) showFeedback('Memuat percakapan…');
+    }, 420);
+    fade($('.chat-window header')!);
     composer();
     if (focusHeading) name.focus({ preventScroll: true });
     void loadMessages(true);
   }
 
   for (const person of people)
-    person.addEventListener('click', () => selectChat(person, compact.matches));
-  const preferred = Number(new URLSearchParams(location.search).get('with'));
+    person.addEventListener('click', () => {
+      selectChat(person, compact.matches);
+      history.replaceState(null, '', '/chat?with=' + recipient);
+    });
+  const preferred = new URLSearchParams(location.search).get('with');
   const initial = people.find(
-    (person) => Number(person.dataset.chatUser) === preferred,
+    (person) => person.dataset.chatUser! === preferred,
   );
-  if (initial) selectChat(initial);
+  if (initial) {
+    selectChat(initial);
+    const id = Number(new URLSearchParams(location.search).get('moment'));
+    if (id && !isRoom(recipient)) {
+      quote('Balas momen ' + initial.dataset.name, { moment_id: id });
+      history.replaceState(null, '', '/chat?with=' + preferred);
+    }
+  } else if (preferred)
+    toast('Percakapan tidak tersedia atau kamu bukan anggota.');
   else if (!compact.matches && people[0]) selectChat(people[0]);
   compact.addEventListener('change', (state) => {
     if (!state.matches && !recipient && people[0]) selectChat(people[0]);
@@ -175,11 +317,14 @@ function initializeChat(form: HTMLFormElement) {
   $('[data-chat-back]')?.addEventListener('click', () => {
     drafts.set(recipient, input.value);
     const previous = people.find(
-      (person) => Number(person.dataset.chatUser) === recipient,
+      (person) => person.dataset.chatUser! === recipient,
     );
     previous?.setAttribute('aria-pressed', 'false');
     previous?.classList.remove('selected');
-    recipient = 0;
+    showFeedback('');
+    switching = false;
+    history.replaceState(null, '', '/chat');
+    recipient = '';
     delete layout.dataset.activeChat;
     unavailable = false;
     read?.abort();
@@ -196,11 +341,20 @@ function initializeChat(form: HTMLFormElement) {
     const peer = recipient;
     const draft = input.value;
     const body = draft.trim();
-    if (!peer || !body || unavailable || sending.has(peer)) return;
+    const file = photo.files?.[0];
+    if (!peer || (!body && !file) || unavailable || sending.has(peer)) return;
     sending.add(peer);
     composer();
     try {
-      await api(`/api/messages/${peer}`, 'POST', { body });
+      const reference = reply;
+      const data = new FormData();
+      data.set('body', body);
+      if (file) data.set('photo', file);
+      for (const [key, value] of Object.entries(reference))
+        data.set(key, String(value));
+      await api(endpoint(peer), 'POST', data);
+      if (recipient === peer && photo.files?.[0] === file) clearPhoto();
+      if (recipient === peer && reply === reference) quote();
       if (drafts.get(peer) === draft) drafts.delete(peer);
       if (recipient === peer) {
         if (input.value === draft) input.value = '';
@@ -224,3 +378,27 @@ function initializeChat(form: HTMLFormElement) {
     } else void loadMessages();
   });
 }
+
+const chatFilter = $<HTMLInputElement>('#chat-filter');
+chatFilter?.addEventListener('input', () => {
+  const term = chatFilter.value.trim().toLocaleLowerCase('id');
+  let found = false;
+  for (const item of document.querySelectorAll<HTMLElement>(
+    '[data-chat-user]',
+  )) {
+    item.hidden = !item.dataset.name?.toLocaleLowerCase('id').includes(term);
+    if (!item.hidden) found = true;
+  }
+  for (const header of document.querySelectorAll<HTMLElement>(
+    '.room-section',
+  )) {
+    let row = header.nextElementSibling;
+    let visible = false;
+    while (row?.hasAttribute('data-chat-user')) {
+      if (!row.hasAttribute('hidden')) visible = true;
+      row = row.nextElementSibling;
+    }
+    header.hidden = !visible;
+  }
+  $('#chat-no-result')!.hidden = found || !term;
+});

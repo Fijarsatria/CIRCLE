@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\Inbox;
+use App\Services\Venues;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,14 +26,48 @@ class AdminController extends Controller
             ->leftJoin('moments as m', 'm.id', '=', 'r.moment_id')
             ->select('r.*', 'u.name as reporter', 'target.name as reported_name', 'target.status as reported_status', 'm.caption', 'm.status as moment_status')
             ->orderByDesc('r.id')->get();
-        $stats = ['users' => $users->count(), 'circles' => DB::table('circles')->count(), 'moments' => DB::table('moments')->where('status', 'published')->count(), 'reports' => $reports->where('state', 'open')->count()];
+        $stats = ['users' => $users->count(), 'circles' => DB::table('circles')->count(), 'moments' => DB::table('moments as m')->join('users as u', 'm.user_id', '=', 'u.id')->where('m.status', 'published')->where('u.status', 'active')->where('m.created_at', '>', now()->subHour())->count(), 'reports' => $reports->where('state', 'open')->count()];
         $logs = DB::table('audit_logs as a')->leftJoin('users as u', 'u.id', '=', 'a.actor_id')->orderByDesc('a.id')->limit(20)->get(['a.*', 'u.name']);
         $publicMoments = $visibility->moments(null)
             ->orderByDesc('m.id')
             ->paginate(20, ['m.id', 'm.caption', 'u.name as author'], 'moments_page')
             ->fragment('public-moments');
 
-        return view('admin', compact('users', 'reports', 'stats', 'logs', 'publicMoments'));
+        $venues = DB::table('venues')->orderByRaw("case when status='pending' then 0 else 1 end")->latest('id')->get();
+        $start = today()->subDays(6);
+        $totals = DB::table('moments')->where('created_at', '>=', $start)
+            ->selectRaw('DATE(created_at) as day, count(*) as total')->groupByRaw('DATE(created_at)')->pluck('total', 'day');
+        $days = collect(range(0, 6))->mapWithKeys(function ($n) use ($start, $totals) {
+            $day = $start->copy()->addDays($n);
+
+            return [$day->format('d/m') => $totals->get($day->toDateString(), 0)];
+        });
+        $categories = Venues::published()->selectRaw('category,count(*) as total')
+            ->groupBy('category')->orderByDesc('total')->pluck('total', 'category');
+        $ratings = DB::table('venue_ratings')->count();
+
+        return view('admin', compact('users', 'reports', 'stats', 'logs', 'publicMoments', 'venues', 'categories', 'days', 'ratings'));
+    }
+
+    public function reviewVenue(Request $request, int $venue)
+    {
+        $data = $request->validate(['status' => ['required', Rule::in(['published', 'rejected', 'hidden'])], 'reason' => 'required|string|min:5|max:500']);
+        DB::transaction(function () use ($venue, $data, $request) {
+            $row = DB::table('venues')->where('id', $venue)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            $allowed = ['pending' => ['published', 'rejected'], 'published' => ['hidden'], 'hidden' => ['published']];
+            $status = $data['status'];
+            abort_unless(in_array($status, $allowed[$row->status] ?? [], true), 409, 'Status tempat berubah. Muat ulang daftar.');
+            DB::table('venues')->where('id', $venue)->update(['status' => $status, 'updated_at' => now()]);
+            $this->audit($request, 'venue.'.$status, $venue, $data['reason']);
+            if ($row->owner_id) {
+                $label = ['published' => 'diterbitkan', 'hidden' => 'disembunyikan', 'rejected' => 'ditolak'][$status];
+                $this->inbox->send($row->owner_id, 'account', 'Tempat '.$label, $row->name.' '.$label.' oleh admin.', $data['reason'],
+                    $status === 'published' ? '/map?venue='.$venue : null);
+            }
+        }, 3);
+
+        return redirect('/admin#venues')->with('notice', 'Keputusan tempat disimpan.');
     }
 
     // POST /admin/reports/{report}. Simpan keputusan, alasan, dan audit dalam satu transaksi.
@@ -126,6 +161,7 @@ class AdminController extends Controller
         $target->status = $status;
         $target->save();
         if ($status !== 'active') {
+            DB::table('friend_shares')->where('user_id', $target->id)->orWhere('friend_id', $target->id)->delete();
             DB::table('location_shares')->where('user_id', $target->id)->delete();
             if (config('session.driver') === 'database') {
                 DB::connection(config('session.connection'))->table(config('session.table'))->where('user_id', $target->id)->delete();

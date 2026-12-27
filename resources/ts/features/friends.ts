@@ -68,8 +68,13 @@ async function loadPeople() {
           ${personDetails(person.name, person.bio, person.avatar_url)}
           <div class="person-actions">
             ${relationshipAction(person)}
-            <button type="button" class="icon-btn" data-action="report-user" data-id="${person.id}" data-name="${escapeHtml(person.name)}" aria-label="Laporkan ${escapeHtml(person.name)}" title="Laporkan"><i data-lucide="flag"></i></button>
-            <button type="button" class="icon-btn" data-action="block" data-id="${person.id}" data-name="${escapeHtml(person.name)}" aria-label="Blokir ${escapeHtml(person.name)}" title="Blokir"><i data-lucide="ban"></i></button>
+            <details class="person-menu" name="person-menu">
+              <summary class="icon-btn" aria-label="Pilihan untuk ${escapeHtml(person.name)}"><i data-lucide="ellipsis"></i></summary>
+              <div>
+            <button type="button" data-action="report-user" data-id="${person.id}" data-name="${escapeHtml(person.name)}" aria-label="Laporkan ${escapeHtml(person.name)}" title="Laporkan"><i data-lucide="flag"></i>Laporkan</button>
+            <button type="button" data-action="block" data-id="${person.id}" data-name="${escapeHtml(person.name)}" aria-label="Blokir ${escapeHtml(person.name)}" title="Blokir"><i data-lucide="ban"></i>Blokir</button>
+              </div>
+            </details>
           </div></article>`,
           )
           .join('')
@@ -178,4 +183,15 @@ onActions({
       },
     );
   },
+});
+function dismissOptions() {
+  const menu = $<HTMLDetailsElement>('.person-menu[open]');
+  if (menu) menu.open = false;
+}
+document.addEventListener('click', (event) => {
+  if (!(event.target as Element).closest('.person-menu summary'))
+    dismissOptions();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') dismissOptions();
 });

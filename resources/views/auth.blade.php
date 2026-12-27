@@ -5,10 +5,10 @@
   <main id="main" class="auth-layout" tabindex="-1">
     <section class="auth-art"><x-logo />
       <div class="auth-art-copy">
-        <h2>Terhubung dalam circle privat.</h2>
-        <p>Bagikan lokasi, simpan momen, dan tentukan titik temu bersama orang pilihanmu.</p>
+        <h2>Dekat dalam satu peta.</h2>
+        <p>Temukan tempat favorit dan ikuti cerita temanmu dalam satu jam terakhir.</p>
       </div>
-      <div class="orbit-art" aria-hidden="true"><span></span><span></span><span></span><div class="orbit-core"><i data-lucide="map-pin"></i></div></div>
+      <div class="orbit-art" aria-hidden="true"><span></span><span></span><span></span><div class="orbit-node node-store"><i data-lucide="store"></i></div><div class="orbit-node node-people"><i data-lucide="users-round"></i></div><div class="orbit-node node-camera"><i data-lucide="camera"></i></div><div class="orbit-core"><i data-lucide="map-pin"></i></div></div>
       <div class="auth-privacy"><i data-lucide="shield-check" aria-hidden="true"></i>Berbagi lokasi hanya dimulai dengan izinmu.</div>
     </section>
     <section class="auth-form">
@@ -16,7 +16,7 @@
         <a class="back-link" href="/"><i data-lucide="arrow-left" aria-hidden="true"></i>Kembali ke peta</a>
         @include('partials.theme-control')
       </div>
-      <div class="auth-card"><x-logo />
+      <div class="auth-card"><x-logo /><div class="mobile-radar" aria-hidden="true"><i data-lucide="map-pin"></i></div>
         <h1>{{ $register ? 'Buat akun' : 'Masuk ke CIRCLE' }}</h1>
         <p class="muted">
           {{ $register ? 'Buat akun. Lokasimu tetap privat sejak awal.' : 'Masuk dan lihat kabar orang terdekatmu.' }}

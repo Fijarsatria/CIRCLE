@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
     // php artisan db:seed. Siapkan akun dan contoh relasi untuk database demo yang baru.
     public function run(): void
     {
+        $this->call(BandungSeeder::class);
         // Akun dan percakapan berikut khusus demonstrasi lokal, bukan aktivitas pengguna asli.
         $names = ['Fijar', 'Azizah', 'Roby', 'Abdul'];
         $ids = [];

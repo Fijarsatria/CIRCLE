@@ -65,6 +65,50 @@ export async function api<T = { message: string }>(
   return payload as T;
 }
 
+// Posisi sekali pakai. Tidak membuat atau mengubah sesi lokasi live.
+async function attachPosition(data: FormData, form: HTMLFormElement) {
+  if (!window.isSecureContext || !navigator.geolocation)
+    throw new Error('Buka lewat HTTPS atau localhost untuk mengakses lokasi.');
+  const dialog = form.closest('dialog');
+  let cancelled = false;
+  const cancel = () => {
+    cancelled = true;
+  };
+  dialog?.addEventListener('close', cancel);
+  try {
+    const position = await new Promise<GeolocationPosition>((resolve, reject) =>
+      navigator.geolocation.getCurrentPosition(
+        resolve,
+        (error) =>
+          reject(
+            new Error(
+              error.code === 1
+                ? 'Izinkan lokasi di pengaturan browser untuk mengirim.'
+                : 'Belum mendapat posisi. Aktifkan GPS lalu coba lagi.',
+            ),
+          ),
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+      ),
+    );
+    if (cancelled || !dialog?.open || dialog.classList.contains('is-closing'))
+      return false;
+    const { latitude, longitude, accuracy } = position.coords;
+    if (accuracy > 100)
+      throw new Error(
+        'Akurasi lokasi saat ini ' +
+          Math.ceil(accuracy) +
+          ' m. Aktifkan lokasi presisi hingga akurasinya 100 m atau lebih baik.',
+      );
+    data.set('latitude', String(latitude));
+    data.set('longitude', String(longitude));
+    data.set('accuracy', String(accuracy));
+    data.set('located_at', String(Math.round(position.timestamp)));
+    return true;
+  } finally {
+    dialog?.removeEventListener('close', cancel);
+  }
+}
+
 // Form dengan data-api memakai alur validasi dan umpan balik yang sama.
 for (const form of $$<HTMLFormElement>('form[data-api]'))
   form.addEventListener('submit', async (e) => {
@@ -74,12 +118,16 @@ for (const form of $$<HTMLFormElement>('form[data-api]'))
     const error = $<HTMLElement>('.form-error', form);
     if (error) error.hidden = true;
     try {
+      const data = new FormData(form);
+      if (form.hasAttribute('data-geo') && !(await attachPosition(data, form)))
+        return;
       const result = await api<{ message: string; id?: number }>(
         form.dataset.api!,
         form.dataset.method || 'POST',
-        new FormData(form),
+        data,
       );
       toast(result.message);
+      if (form.dataset.api === '/api/venues') form.reset();
       if (form.dataset.api === '/api/reports') {
         document.dispatchEvent(new Event('circle:notifications-changed'));
       }

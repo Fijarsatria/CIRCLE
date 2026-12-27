@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Discovery;
+use App\Services\Venues;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,17 +42,40 @@ class PageController extends Controller
         ]);
     }
 
+    public function search(Request $request, Discovery $discovery)
+    {
+        $term = mb_substr(trim((string) $request->string('q')), 0, 100);
+        $results = $discovery->search($request->user(), $term);
+
+        if ($request->boolean('fragment')) {
+            return view('partials.search-results', $results);
+        }
+
+        return view('pages.search', [
+            ...$this->layoutData('search', $request),
+            ...$results,
+            'term' => $term,
+        ]);
+    }
+
     // GET /moments. Feed dan pin momen di peta memakai aturan audiens yang sama.
-    public function moments(Request $request, Visibility $visibility)
+    public function moments(Request $request, Visibility $visibility, Discovery $discovery)
     {
         $viewer = $request->user();
         $feed = $request->query('feed');
-        $feed = $viewer ? (in_array($feed, ['public', 'following'], true) ? $feed : 'all') : 'public';
+        $feed = $viewer ? (in_array($feed, ['public', 'friends', 'circle', 'self', 'following', 'saved'], true) ? $feed : 'all') : 'public';
+
+        $author = null;
+        if ($request->has('author')) {
+            $author = $discovery->people($viewer)->where('id', $request->integer('author'))->first(['id', 'name']);
+            abort_unless($author, 404);
+        }
 
         return view('pages.moments', [
+            'author' => $author,
             ...$this->layoutData('moments', $request),
             'feed' => $feed,
-            'moments' => $visibility->recentMoments($viewer, $request->integer('moment'), $feed),
+            'moments' => $visibility->recentMoments($viewer, $request->integer('moment'), $feed, $author?->id),
             'focusMoment' => $request->integer('moment'),
         ]);
     }
@@ -66,16 +91,24 @@ class PageController extends Controller
     }
 
     // GET /chat. Ambil daftar teman untuk Blade; ChatController menangani isi pesannya.
-    public function chat(Request $request, Visibility $visibility)
+    public function chat(Request $request)
     {
         $viewerId = $request->user()->id;
-        $friends = DB::table('users')
-            ->where('status', 'active')
-            ->where('id', '!=', $viewerId)
-            ->get(['id', 'name', 'bio', 'avatar_path'])
-            ->filter(fn ($friend) => $visibility->friends($viewerId, $friend->id));
+        $peers = DB::table('friendships')->where('state', 'accepted')
+            ->where(fn ($pair) => $pair->where('sender_id', $viewerId)->orWhere('receiver_id', $viewerId))
+            ->selectRaw('case when sender_id=? then receiver_id else sender_id end as peer', [$viewerId]);
+        $latest = DB::table('messages')->where(fn ($pair) => $pair->where('sender_id', $viewerId)->orWhere('receiver_id', $viewerId))
+            ->selectRaw('case when sender_id=? then receiver_id else sender_id end as peer, max(id) as last_id', [$viewerId])->groupBy('peer');
+        $friends = DB::table('users as u')->where('u.status', 'active')->whereIn('u.id', $peers)
+            ->whereNotIn('u.id', DB::table('blocks')->where('user_id', $viewerId)->select('blocked_id'))
+            ->whereNotIn('u.id', DB::table('blocks')->where('blocked_id', $viewerId)->select('user_id'))
+            ->leftJoinSub($latest, 'recent', 'recent.peer', '=', 'u.id')->leftJoin('messages as last_msg', 'last_msg.id', '=', 'recent.last_id')
+            ->orderByDesc('recent.last_id')->orderBy('u.name')
+            ->get(['u.id', 'u.name', 'u.avatar_path', 'last_msg.body as preview', 'last_msg.sender_id']);
+        $unread = DB::table('user_notifications')->where(['user_id' => $viewerId, 'type' => 'chat'])->whereNull('read_at')
+            ->groupBy('url')->selectRaw('url,count(*) as total')->pluck('total', 'url');
 
-        return view('pages.chat', [...$this->layoutData('chat', $request), 'friends' => $friends]);
+        return view('pages.chat', [...$this->layoutData('chat', $request), 'friends' => $friends, 'unread' => $unread]);
     }
 
     // GET /profile. Blade membaca data akun dari sesi login.
@@ -109,6 +142,33 @@ class PageController extends Controller
                 ->get(['c.*', 'cm.state'])
             : collect();
 
-        return ['page' => $page, 'circles' => $circles];
+        $venues = in_array($page, ['discover', 'map', 'moments']) ? Venues::directory($viewerId)->get() : collect();
+        $tagOptions = in_array($page, ['discover', 'map', 'moments']) ? $venues
+            : ($viewerId ? Venues::published()->get(['v.id', 'v.name', 'v.latitude', 'v.longitude']) : collect());
+
+        $trusted = collect();
+        $contacts = collect();
+        if ($viewerId) {
+            $relations = DB::table('friendships')->where('state', 'accepted')->where(fn ($q) => $q->where('sender_id', $viewerId)->orWhere('receiver_id', $viewerId))
+                ->selectRaw('case when sender_id=? then receiver_id else sender_id end as peer', [$viewerId]);
+            $available = DB::table('users')->where('status', 'active')->where('id', '!=', $viewerId)
+                ->whereNotIn('id', DB::table('blocks')->where('user_id', $viewerId)->select('blocked_id'))
+                ->whereNotIn('id', DB::table('blocks')->where('blocked_id', $viewerId)->select('user_id'));
+            $trusted = (clone $available)->whereIn('id', $relations)->orderBy('name')->get(['id', 'name', 'avatar_path']);
+            if (in_array($page, ['map', 'discover'])) {
+                $contacts = $available->whereIn('id', app(Visibility::class)->sharedCircles($viewerId)->select('peer.user_id'))->orderBy('name')->get(['id', 'name', 'avatar_path']);
+            }
+        } elseif ($page === 'discover') {
+            $contacts = DB::table('users')->where(['role' => 'user', 'visibility' => 'public', 'status' => 'active'])->orderBy('name')->limit(14)->get(['id', 'name', 'avatar_path']);
+        }
+        $suggested = collect();
+        if ($viewerId && in_array($page, ['map', 'discover'])) {
+            $suggested = app(Discovery::class)->people($request->user())->where('visibility', 'public')->where('id', '!=', $viewerId)
+                ->orderBy('name')->limit(12)->get(['id', 'name', 'avatar_path']);
+        }
+
+        $communities = $viewerId && in_array($page, ['chat', 'circles']) ? CommunityController::directory($viewerId)->get() : collect();
+
+        return compact('communities', 'page', 'circles', 'venues', 'tagOptions', 'trusted', 'contacts', 'suggested');
     }
 }

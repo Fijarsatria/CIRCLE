@@ -73,7 +73,8 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         // Cabut juga izin di server, sehingga koordinat lama tidak tetap terlihat penerima.
-        DB::table('location_shares')->where('user_id', $request->user()->id)->update(['state' => 'paused', 'live_token' => null, 'latitude' => null, 'longitude' => null, 'accuracy' => null, 'observed_at' => null]);
+        DB::table('friend_shares')->where('user_id', $request->user()->id)->delete();
+        DB::table('location_shares')->where('user_id', $request->user()->id)->update(['state' => 'paused', 'trip' => null, 'live_token' => null, 'latitude' => null, 'longitude' => null, 'accuracy' => null, 'observed_at' => null]);
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

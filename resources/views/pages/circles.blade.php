@@ -6,13 +6,15 @@
   <section class="page-intro">
     <div>
       <h1>Circle kamu</h1>
-      <p class="muted">Kelola grup privat dan undangan orang terdekatmu.</p>
+      <p class="muted">Grup privat hingga 10 orang, termasuk kamu.</p>
     </div>
     <button class="btn-primary" data-open="create-circle"><i data-lucide="plus"></i>Buat
       circle</button>
   </section>
   {{-- Partial ini juga dikirim ulang oleh PageController::circles saat fragment=1. --}}
-  @include('partials.circle-list')
+  <nav class="space-tabs" aria-label="Ruang"><a href="#circles" aria-current="page">Circle</a><a href="#communities">Komunitas</a></nav>
+  <div id="private-circles">@include('partials.circle-list')</div>
+  @include('partials.communities')
   <dialog id="circle-photo-dialog" class="sheet" aria-labelledby="circle-photo-title">
     <div class="dialog-heading">
       <h2 id="circle-photo-title">Foto circle</h2>

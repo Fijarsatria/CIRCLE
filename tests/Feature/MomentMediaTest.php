@@ -21,6 +21,7 @@ class MomentMediaTest extends TestCase
         $bytes = hex2bin('00000018667479706d703432000000006d70343269736f6d').str_repeat("\0", 32);
         $video = UploadedFile::fake()->createWithContent('momen.mp4', $bytes)->mimeType('video/mp4');
         $id = $this->actingAs($owner)->postJson('/api/moments', [
+            'latitude' => -6.91, 'longitude' => 107.61, 'accuracy' => 10, 'located_at' => now()->getTimestampMs(),
             'media' => $video, 'caption' => 'Video uji', 'audience' => 'self',
         ])->assertOk()->json('id');
 

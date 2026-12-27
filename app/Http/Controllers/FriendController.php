@@ -124,6 +124,8 @@ class FriendController extends Controller
             }
 
             DB::table('blocks')->insert([...$key, 'reason' => $data['reason'] ?? null]);
+            DB::table('friend_shares')->where(['user_id' => $id, 'friend_id' => $user])
+                ->orWhere(fn ($q) => $q->where(['user_id' => $user, 'friend_id' => $id]))->delete();
             $relationships = $this->friendshipPair($id, $user)->whereIn('state', ['pending', 'accepted']);
             $pendingRequests = (clone $relationships)->where('state', 'pending')->lockForUpdate()->get(['id', 'receiver_id']);
             $relationships->update(['state' => 'declined', 'updated_at' => now()]);

@@ -4,10 +4,11 @@
 @section('body')
   <div class="admin-shell">
     <aside class="admin-sidebar"><x-logo /><span class="nav-label">Administrasi</span>
-      <nav aria-label="Navigasi admin"><a href="#overview" class="nav-link selected"><i
+      <nav aria-label="Navigasi admin"><a href="#overview" class="nav-link" aria-current="location"><i
             data-lucide="layout-dashboard"></i>Ringkasan</a><a href="#reports" class="nav-link"><i
             data-lucide="flag"></i>Laporan <span class="count">{{ $stats['reports'] }}</span></a><a href="#users"
           class="nav-link"><i data-lucide="users-round"></i>Pengguna</a>
+        <a href="#venues" class="nav-link"><i data-lucide="store"></i>Tempat <span class="count">{{ $venues->where('status','pending')->count() }}</span></a>
         <a href="#public-moments" class="nav-link"><i data-lucide="images"></i>Momen publik</a><a href="#audit" class="nav-link"><i
             data-lucide="history"></i>Log tindakan</a></nav>
       <div class="rail-bottom">
@@ -37,12 +38,13 @@
         @endif
         <div class="stats-grid">
           {{-- Kartu ringkasan membaca hitungan tabel yang dibuat controller. --}}
-          @foreach ([['users', 'users-round', 'Pengguna terdaftar'], ['circles', 'orbit', 'Circle dibuat'], ['moments', 'images', 'Momen terbit'], ['reports', 'flag', 'Laporan terbuka']] as [$key, $icon, $label])
+          @foreach ([['users', 'users-round', 'Pengguna terdaftar'], ['circles', 'orbit', 'Circle dibuat'], ['moments', 'images', 'Momen aktif · 1 jam'], ['reports', 'flag', 'Laporan terbuka']] as [$key, $icon, $label])
             <article class="stat-card"><i
                 data-lucide="{{ $icon }}"></i><span>{{ $label }}</span><strong>{{ $stats[$key] }}</strong>
             </article>
           @endforeach
         </div>
+        @include('partials.admin-insights')
         <section class="admin-panel" id="reports">
           <div class="section-heading">
             <div>

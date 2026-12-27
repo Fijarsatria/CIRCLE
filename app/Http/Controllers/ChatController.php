@@ -7,6 +7,7 @@ use App\Services\Inbox;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 // PIC Roby (FR10). Melayani permintaan dari resources/ts/features/chat.ts.
 class ChatController extends Controller
@@ -32,15 +33,22 @@ class ChatController extends Controller
             : null;
 
         // Satu percakapan memuat pesan yang dikirim dan diterima oleh pasangan ini.
-        $messages = DB::table('messages')
-            ->where(['sender_id' => $viewerId, 'receiver_id' => $user])
-            ->orWhere(fn ($reply) => $reply->where(['sender_id' => $user, 'receiver_id' => $viewerId]))
-            ->latest('id')
+        $messages = $this->thread($viewerId, $user)->latest('id')
             ->limit(50)
             ->get();
 
         // Dari 50 pesan terbaru, tampilkan pesan yang lebih lama di atas panel chat.
         $messages = $messages->reverse()->values();
+        $ids = $messages->pluck('moment_id')->filter();
+        $visible = $ids->isEmpty() ? collect() : $this->visibility->moments($request->user())->whereIn('m.id', $ids)->pluck('m.id')->flip();
+        $quotes = $messages->pluck('reply_to')->filter();
+        $parents = $quotes->isEmpty() ? collect() : $this->thread($viewerId, $user)->whereIn('id', $quotes)->pluck('body', 'id');
+        foreach ($messages as $message) {
+            $message->image = $message->photo_path ? '/api/messages/'.$user.'/photo/'.$message->id : null;
+            unset($message->photo_path);
+            $message->moment_available = $visible->has($message->moment_id);
+            $message->quote = $parents->has($message->reply_to) ? mb_substr($parents->get($message->reply_to), 0, 120) : null;
+        }
         $result = $includeNoticeIds
             ? ['messages' => $messages, 'unread_notification_ids' => $unreadNoticeIds]
             : $messages;
@@ -57,23 +65,63 @@ class ChatController extends Controller
 
         // Form chat.blade.php mengirim field body. Server memeriksa panjangnya.
         $data = $request->validate([
-            'body' => 'required|string|max:2000',
+            'body' => 'nullable|required_without:photo|string|max:2000',
+            'photo' => 'sometimes|file|mimes:jpg,jpeg,png,webp|max:5120',
+            'moment_id' => 'nullable|integer|prohibits:reply_to',
+            'reply_to' => 'nullable|integer',
         ]);
+        if (isset($data['reply_to'])) {
+            abort_unless($this->thread($senderId, $user)->where('id', $data['reply_to'])->exists(), 422, 'Pesan asal tidak tersedia.');
+        }
+        if (isset($data['moment_id'])) {
+            abort_unless($this->visibility->moments($request->user())->where(['m.user_id' => $user, 'm.id' => $data['moment_id']])->exists(),
+                422, 'Momen tidak tersedia lagi. Batalkan balasan untuk mengirim sebagai pesan biasa.');
+        }
 
         // Hubungkan pesan dengan pengirim dari sesi dan penerima dari rute.
-        DB::transaction(function () use ($data, $senderId, $senderName, $user) {
-            DB::table('messages')->insert([
-                'body' => $data['body'],
-                'sender_id' => $senderId,
-                'receiver_id' => $user,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-            $this->inbox->send($user, 'chat', 'Pesan dari '.$senderName, 'Mengirim pesan baru kepadamu.', url: $this->conversationUrl($senderId));
-        });
+        $data['body'] ??= '📷 Foto';
+        if (isset($data['photo'])) {
+            $data['photo_path'] = $data['photo']->store('chat', 'local');
+            abort_unless($data['photo_path'], 503);
+            unset($data['photo']);
+        }
+        try {
+            DB::transaction(function () use ($data, $senderId, $senderName, $user) {
+                DB::table('messages')->insert([
+                    ...$data,
+                    'sender_id' => $senderId,
+                    'receiver_id' => $user,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $this->inbox->send($user, 'chat', 'Pesan dari '.$senderName, 'Mengirim pesan baru kepadamu.', url: $this->conversationUrl($senderId));
+            });
+
+        } catch (\Throwable $error) {
+            if (isset($data['photo_path'])) {
+                Storage::disk('local')->delete($data['photo_path']);
+            }
+            throw $error;
+        }
 
         // chat.ts mengambil percakapan lagi setelah penyimpanan berhasil.
         return response()->json(['message' => 'Pesan terkirim.']);
+    }
+
+    public function photo(Request $request, int $user, int $message)
+    {
+        $viewer = $request->user()->id;
+        $this->requireConversation($viewer, $user);
+        $path = $this->thread($viewer, $user)->where('id', $message)->value('photo_path');
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, headers: ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    private function thread(int $a, int $b)
+    {
+        return DB::table('messages')->where(fn ($q) => $q->where(['sender_id' => $a, 'receiver_id' => $b])
+            ->orWhere(fn ($reply) => $reply->where(['sender_id' => $b, 'receiver_id' => $a])));
     }
 
     private function conversationUrl(int $peer): string

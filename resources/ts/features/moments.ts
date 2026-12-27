@@ -1,7 +1,8 @@
+import { openCamera } from './camera';
+import { readPosition } from './location';
 import { api } from '../http';
 import {
   $,
-  busy,
   confirmAction,
   formError,
   onActions,
@@ -9,10 +10,81 @@ import {
   toast,
   userId,
 } from '../ui';
-import { readPosition } from './location';
 
 // Buka form momen atau laporan dan tampilkan pratinjau foto sebelum dikirim.
 // PIC Roby (FR08/FR09) dan Azizah (FR16 untuk laporan).
+const nearby = $<HTMLButtonElement>('#nearby-options');
+const selector = $<HTMLSelectElement>('#moment-venue');
+const nearbyStatus = $('#nearby-status');
+if (nearby && selector && nearbyStatus) {
+  const options = Array.from(selector.options).slice(1);
+  const reset = () => {
+    options.forEach((option) => (option.hidden = false));
+    nearbyStatus.hidden = true;
+    nearby.textContent =
+      'Cari tempat dalam ' + selector.dataset.distance + ' m';
+    delete nearby.dataset.filtered;
+  };
+  $('#create-moment')?.addEventListener('close', reset);
+  nearby.addEventListener('click', async () => {
+    if (nearby.dataset.filtered) return reset();
+    nearby.disabled = true;
+    nearbyStatus.hidden = false;
+    nearbyStatus.textContent = 'Memeriksa posisi perangkat…';
+    try {
+      const { coords } = await readPosition();
+      if (!nearby.closest('dialog')?.open) return;
+      if (coords.accuracy > 100)
+        throw Error(
+          'Aktifkan lokasi presisi agar akurasinya 100 m atau lebih baik.',
+        );
+      const rad = Math.PI / 180;
+      let count = 0;
+      for (const option of options) {
+        const north = (Number(option.dataset.lat) - coords.latitude) * rad;
+        const east =
+          (Number(option.dataset.lng) - coords.longitude) *
+          rad *
+          Math.cos(coords.latitude * rad);
+        const distance = Math.hypot(north, east) * 6371000;
+        option.hidden = distance > Number(selector.dataset.distance);
+        if (!option.hidden) count++;
+      }
+      if (selector.selectedOptions[0]?.hidden) selector.value = '';
+      nearbyStatus.textContent = count
+        ? count + ' tempat terdekat. Pilih dari daftar lokasi.'
+        : 'Belum ada tempat di dekatmu. Gunakan posisi saat ini.';
+      nearby.dataset.filtered = 'true';
+      nearby.textContent = 'Tampilkan seluruh tempat';
+    } catch (error) {
+      nearbyStatus.textContent =
+        error instanceof Error
+          ? error.message
+          : 'Izinkan lokasi di browser dan aktifkan GPS.';
+    } finally {
+      nearby.disabled = false;
+    }
+  });
+}
+$('#current-spot')?.addEventListener('click', async () => {
+  if (!selector || !nearbyStatus) return;
+  selector.value = '';
+  selector.dispatchEvent(new Event('change'));
+  nearbyStatus.hidden = false;
+  nearbyStatus.textContent = 'Mencari posisimu…';
+  try {
+    const { coords } = await readPosition();
+    nearbyStatus.textContent =
+      coords.accuracy <= 100
+        ? 'Posisi ditemukan · akurasi ±' +
+          Math.round(coords.accuracy) +
+          ' m. Diperiksa lagi saat dikirim.'
+        : 'Akurasi belum cukup. Aktifkan GPS presisi.';
+  } catch {
+    nearbyStatus.textContent =
+      'Aktifkan izin lokasi untuk menggunakan posisi sekarang.';
+  }
+});
 const mediaInput = $<HTMLInputElement>('#moment-media-input');
 let previewUrl: string | undefined;
 
@@ -33,80 +105,6 @@ function updateCircleField() {
 audience?.addEventListener('change', updateCircleField);
 window.addEventListener('pageshow', updateCircleField);
 updateCircleField();
-
-const momentForm = $<HTMLFormElement>('#create-moment form');
-const useLocation = $<HTMLButtonElement>('#moment-use-location');
-const clearLocation = $<HTMLButtonElement>('#moment-clear-location');
-const status = $('#moment-location-status');
-
-if (momentForm && useLocation && clearLocation && status) {
-  const latitude = $<HTMLInputElement>('[name="latitude"]', momentForm)!;
-  const longitude = $<HTMLInputElement>('[name="longitude"]', momentForm)!;
-  const placeName = $<HTMLInputElement>('[name="place_name"]', momentForm)!;
-  const dialog = momentForm.closest('dialog')!;
-  const defaultStatus = status.textContent;
-  let request = 0;
-
-  useLocation.addEventListener('click', async () => {
-    if (momentForm.getAttribute('aria-busy') === 'true') return;
-    const current = ++request;
-    useLocation.disabled = true;
-    busy(momentForm, true);
-    status.textContent = 'Sedang mengambil lokasi…';
-
-    try {
-      // Ambil satu posisi untuk foto ini. Fitur ini tidak memulai sesi berbagi lokasi.
-      const { coords } = await readPosition();
-      if (request !== current || !dialog.open) return;
-      latitude.value = coords.latitude.toFixed(7);
-      longitude.value = coords.longitude.toFixed(7);
-      status.textContent = `Lokasi ditambahkan · ${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)} · akurasi sekitar ${Math.round(coords.accuracy)} m.`;
-    } catch (error) {
-      if (request !== current || !dialog.open) return;
-      const detail =
-        error instanceof Error
-          ? error.message
-          : 'Posisi belum tersedia. Periksa izin lokasi browser dan coba lagi.';
-      status.textContent =
-        latitude.value && longitude.value
-          ? `${detail} Koordinat sebelumnya masih terisi.`
-          : detail;
-    } finally {
-      if (request === current) {
-        useLocation.disabled = false;
-        busy(momentForm, false);
-      }
-    }
-  });
-
-  clearLocation.addEventListener('click', () => {
-    if (
-      momentForm.getAttribute('aria-busy') === 'true' &&
-      !useLocation.disabled
-    )
-      return;
-    ++request;
-    if (useLocation.disabled) {
-      useLocation.disabled = false;
-      busy(momentForm, false);
-    }
-    latitude.value = '';
-    longitude.value = '';
-    placeName.value = '';
-    status.textContent = defaultStatus;
-  });
-
-  dialog.addEventListener('close', () => {
-    if (!useLocation.disabled) return;
-    ++request;
-    useLocation.disabled = false;
-    busy(momentForm, false);
-    status.textContent =
-      latitude.value && longitude.value
-        ? 'Koordinat sebelumnya masih terisi.'
-        : defaultStatus;
-  });
-}
 
 mediaInput?.addEventListener('change', () => {
   const uploadForm = mediaInput.form!;
@@ -146,14 +144,21 @@ $('#create-moment')?.addEventListener('close', () =>
 );
 
 onActions({
-  // Klik Buat momen di header membuka dialog atau mengarahkan guest untuk login.
-  'open-create'() {
+  // Klik Buat momen di navigasi membuka dialog atau mengarahkan guest untuk login.
+  'open-create'(button) {
     if (!userId) {
-      location.href = '/login';
+      location.href =
+        '/map?create=1' +
+        (button.dataset.venueId ? '&tag=' + button.dataset.venueId : '');
       return;
     }
+    const select = $<HTMLSelectElement>('#moment-venue');
+    if (select) {
+      select.value = button.dataset.venueId || '';
+      select.dispatchEvent(new Event('change'));
+    }
     updateCircleField();
-    openDialog('create-moment');
+    openCamera();
   },
   // Isikan ID momen tersembunyi sebelum laporan dikirim.
   report(_button, id) {
@@ -168,7 +173,9 @@ onActions({
     confirmAction('Hapus momen ini dari feed dan peta?', async () => {
       const result = await api(`/api/moments/${id}`, 'DELETE');
       toast(result.message);
-      document.dispatchEvent(new CustomEvent('circle:moment-deleted', { detail: id }));
+      document.dispatchEvent(
+        new CustomEvent('circle:moment-deleted', { detail: id }),
+      );
     });
   },
   'report-user'(button, id) {
@@ -189,4 +196,21 @@ function openReport(field: string, id: number, title: string, help: string) {
   $('#report-title')!.textContent = title;
   $('#report-help')!.textContent = help;
   openDialog('report-dialog');
+}
+// Setelah login, lanjutkan aksi pembuatan dari tombol tamu satu kali.
+const destination = new URL(location.href);
+if (
+  userId &&
+  destination.searchParams.get('create') === '1' &&
+  $('#create-moment')
+) {
+  const tag = destination.searchParams.get('tag');
+  const venue = $<HTMLSelectElement>('#moment-venue');
+  if (tag && venue && Array.from(venue.options).some((o) => o.value === tag))
+    venue.value = tag;
+  destination.searchParams.delete('tag');
+  destination.searchParams.delete('create');
+  history.replaceState(null, '', destination);
+  updateCircleField();
+  openCamera();
 }

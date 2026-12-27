@@ -23,6 +23,7 @@ type InboxResponse = UnreadCounts & {
   account_status: string;
   latest_id: number;
   chat_alerts?: ChatAlert[];
+  safety_alerts?: Notice[];
   items?: Notice[];
   next_before?: number | null;
 };
@@ -33,6 +34,8 @@ const feedback = $('#inbox-feedback');
 const readAll = $<HTMLButtonElement>('[data-action="inbox-read-all"]');
 const more = $<HTMLButtonElement>('[data-action="inbox-more"]');
 const icons: Record<string, string> = {
+  sos: 'shield-alert',
+  journey: 'map-pin',
   account: 'shield-alert',
   report: 'flag',
   moderation: 'shield-check',
@@ -51,6 +54,10 @@ let latest = 0;
 let nextBefore: number | null = null;
 let request = 0;
 let pending = false;
+const shownSignals = new Set<number>();
+const safetyStack = document.createElement('div');
+safetyStack.className = 'safety-stack';
+document.body.append(safetyStack);
 let writing = false;
 
 function showBadge(badge: HTMLElement, count: number) {
@@ -62,13 +69,15 @@ function updateCounts({ unread: count, unread_by_type }: UnreadCounts) {
   const label = count ? `${count} belum dibaca` : 'Semua sudah dibaca';
   for (const badge of $$('[data-notification-count]')) {
     showBadge(badge, count);
+    const trigger = badge.closest('.dock') ? 'Profil' : 'Notifikasi';
     badge.parentElement!.setAttribute(
       'aria-label',
-      count ? `Notifikasi, ${label}` : 'Notifikasi',
+      count ? `${trigger}, ${label}` : trigger,
     );
   }
   for (const badge of $$('[data-nav-notification]')) {
-    const type = badge.dataset.navNotification as keyof UnreadCounts['unread_by_type'];
+    const type = badge.dataset
+      .navNotification as keyof UnreadCounts['unread_by_type'];
     const count = unread_by_type[type];
     const label = badge.dataset.navNotificationLabel!;
     showBadge(badge, count);
@@ -124,6 +133,44 @@ async function refresh(inbox = false, before?: number, force = false) {
       );
       return;
     }
+    if (!document.hidden)
+      for (const notice of result.safety_alerts ?? []) {
+        if (shownSignals.has(notice.id)) continue;
+        const dismissal =
+          'circle.closed.' + document.body.dataset.user + '.' + notice.id;
+        if (notice.type === 'sos') {
+          try {
+            if (sessionStorage.getItem(dismissal)) continue;
+          } catch {}
+        }
+        shownSignals.add(notice.id);
+        const banner = document.createElement('article');
+        banner.dataset.id = String(notice.id);
+        banner.className = 'safety-banner ' + notice.type;
+        banner.setAttribute('role', 'alert');
+        const link = document.createElement('a');
+        link.textContent = notice.title + ' · ' + notice.message;
+        link.href = notice.url?.startsWith('/map?') ? notice.url : '/map';
+        const close = document.createElement('button');
+        close.textContent = '×';
+        close.setAttribute('aria-label', 'Tutup pemberitahuan');
+        const dismiss = () => {
+          banner.remove();
+          if (notice.type === 'sos')
+            try {
+              sessionStorage.setItem(dismissal, '1');
+            } catch {}
+        };
+        link.onclick = (event) => {
+          event.preventDefault();
+          dismiss();
+          location.assign(link.href);
+        };
+        close.onclick = dismiss;
+        banner.append(link, close);
+        safetyStack.append(banner);
+        if (notice.type !== 'sos') setTimeout(() => banner.remove(), 8500);
+      }
     const changed = result.unread !== unread;
     if (result.items && dialog?.open) {
       if (before)
@@ -142,7 +189,8 @@ async function refresh(inbox = false, before?: number, force = false) {
     }
     updateCounts(result);
     // Jangan majukan cursor saat tab tersembunyi; tampilkan saat pengguna kembali.
-    if (!document.hidden) showChatAlerts(result.chat_alerts ?? [], result.latest_id);
+    if (!document.hidden)
+      showChatAlerts(result.chat_alerts ?? [], result.latest_id);
     if (
       changed &&
       !inbox &&
@@ -180,6 +228,9 @@ async function markRead(id?: number) {
     );
     for (const item of $$('.inbox-item.unread', list!)) {
       if (id && Number(item.dataset.noticeId) !== id) continue;
+      safetyStack
+        .querySelector('[data-id="' + item.dataset.noticeId + '"]')
+        ?.remove();
       item.classList.remove('unread');
       const button = $('[data-action="inbox-read"]', item);
       if (button === document.activeElement)

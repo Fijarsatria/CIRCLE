@@ -12,6 +12,19 @@
           @endif
         </span>
         <span>{{ ['invited' => 'Undangan baru', 'left' => 'Sudah keluar', 'declined' => 'Undangan ditolak'][$circle->state] ?? ($circle->owner_id === auth()->id() ? 'Pemilik' : 'Anggota') }}</span>
+        @if ($circle->state === 'accepted' && $circle->owner_id === auth()->id())
+          <div class="circle-tools">
+            <button type="button" class="icon-btn" data-action="edit-circle-photo" data-id="{{ $circle->id }}"
+              data-name="{{ $circle->name }}" data-has-photo="{{ $circle->photo_path ? '1' : '0' }}"
+              aria-label="Ubah foto {{ $circle->name }}" title="Ubah foto circle">
+              <i data-lucide="image-up" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="icon-btn" data-action="edit-circle-badge" data-id="{{ $circle->id }}"
+              data-name="{{ $circle->name }}" data-accent="{{ $circle->accent }}" aria-label="Ubah badge untuk {{ $circle->name }}" title="Ubah badge">
+              <i data-lucide="palette" aria-hidden="true"></i>
+            </button>
+          </div>
+        @endif
       </div>
       <h2>{{ $circle->name }}</h2>
       <p class="muted">{{ $circle->description }}</p>
@@ -25,21 +38,14 @@
         </div>
       @elseif($circle->state === 'accepted')
         <div class="button-row">
+          <a class="btn-light" href="/chat?with=c{{ $circle->id }}"><i data-lucide="messages-square"></i>Chat</a>
           <button class="btn-light" data-action="members" data-id="{{ $circle->id }}"
             data-name="{{ $circle->name }}">Lihat
             anggota</button>
           @if ($circle->owner_id === auth()->id())
             {{-- Tombol mengikuti peran pada Circle ini. Pemeriksaan pemilik juga dilakukan di server. --}}
             <button class="btn-primary" data-action="invite" data-id="{{ $circle->id }}">Undang teman</button>
-            <button type="button" class="icon-btn" data-action="edit-circle-photo" data-id="{{ $circle->id }}"
-              data-name="{{ $circle->name }}" data-has-photo="{{ $circle->photo_path ? '1' : '0' }}"
-              aria-label="Ubah foto {{ $circle->name }}" title="Ubah foto circle">
-              <i data-lucide="image-up" aria-hidden="true"></i>
-            </button>
-            <button type="button" class="icon-btn" data-action="edit-circle-badge" data-id="{{ $circle->id }}"
-              data-name="{{ $circle->name }}" data-accent="{{ $circle->accent }}" aria-label="Ubah badge untuk {{ $circle->name }}" title="Ubah badge">
-              <i data-lucide="palette" aria-hidden="true"></i>
-            </button>
+
           @else<button class="danger-link" data-action="leave" data-id="{{ $circle->id }}">Keluar</button>
           @endif
         </div>
