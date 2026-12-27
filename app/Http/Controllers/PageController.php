@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Discovery;
 use App\Services\GroupDirectory;
+use App\Services\MomentLifetime;
 use App\Services\Venues;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
@@ -112,7 +113,10 @@ class PageController extends Controller
     // GET /profile. Blade membaca data akun dari sesi login.
     public function profile(Request $request)
     {
-        return view('pages.profile', $this->layoutData('profile', $request));
+        return view('pages.profile', [
+            ...$this->layoutData('profile', $request),
+            'history' => app(MomentLifetime::class)->forOwner($request->user()->id),
+        ]);
     }
 
     // GET /friends. Daftar dan permintaan dimuat oleh friends.ts melalui /api/people.

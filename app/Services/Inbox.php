@@ -16,7 +16,7 @@ class Inbox
         bool $read = false,
     ): void {
         $createdAt = now();
-        DB::table('user_notifications')->insert([
+        $id = DB::table('user_notifications')->insertGetId([
             'user_id' => $userId,
             'type' => $type,
             'title' => $title,
@@ -26,6 +26,12 @@ class Inbox
             'created_at' => $createdAt,
             'read_at' => $read ? $createdAt : null,
         ]);
+        // Kirim hanya setelah transaksi berhasil. Koneksi perangkat tidak menunda balasan HTTP.
+        if (! $read && config('circle.push.privateKey')) {
+            DB::afterCommit(function () use ($userId, $id, $type) {
+                app()->terminating(fn () => app(DevicePush::class)->deliver($userId, $id, $type));
+            });
+        }
     }
 
     public function invitationUrl(int $circle): string

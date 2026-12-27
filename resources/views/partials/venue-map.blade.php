@@ -5,7 +5,7 @@
   </div>
   <form id="filter-options" method="dialog">
     <fieldset>
-      <legend>Momen aktif · 1 jam</legend>
+      <legend>Momen aktif · 24 jam</legend>
       <p class="muted small-text">Ikon pada foto menunjukkan siapa yang boleh melihat momen.</p>
       <div class="scope-options">
         @foreach(['public'=>['globe','Publik','Siapa saja'],'friends'=>['users-round','Teman','Teman penulis'],'circle'=>['orbit','Circle','Anggota terpilih'],'self'=>['lock-keyhole','Hanya saya','Momen pribadimu']] as $key=>[$icon,$label,$help])

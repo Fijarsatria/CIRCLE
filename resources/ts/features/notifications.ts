@@ -187,6 +187,14 @@ async function refresh(inbox = false, before?: number, force = false) {
       feedback!.textContent = latest ? '' : 'Belum ada notifikasi.';
       iconify();
     }
+    if (
+      !document.hidden &&
+      result.latest_id > chatAlertCursor &&
+      result.unread > 0
+    )
+      document.dispatchEvent(
+        new CustomEvent('circle:device-notice', { detail: result.latest_id }),
+      );
     updateCounts(result);
     // Jangan majukan cursor saat tab tersembunyi; tampilkan saat pengguna kembali.
     if (!document.hidden)

@@ -14,6 +14,11 @@
     // Terapkan tema sebelum CSS dimuat agar navigasi tidak memunculkan kilatan terang.
     (() => {
       let style;
+      try {
+        const prefs=JSON.parse(localStorage.getItem('circle.look.{{ auth()->id() ?? 0 }}') || '{}');
+        document.documentElement.dataset.palette = prefs.palette || 'violet';
+        document.documentElement.dataset.icons = prefs.icons || 'line';
+      } catch {}
       const root = document.documentElement;
       try {
         document.documentElement.classList.toggle('compact-sidebar', localStorage.getItem('circle.sidebarCollapsed') === 'true');
@@ -34,6 +39,7 @@
     })();
   </script>
   <title>@yield('title', 'CIRCLE · Dekat dengan duniamu')</title>
+  <link rel="manifest" href="/circle.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/media/logo.svg">
   {{-- Vite memuat CSS dan TypeScript yang dipakai oleh seluruh halaman. --}}
   @vite(['resources/css/app.css', 'resources/ts/app.ts'])

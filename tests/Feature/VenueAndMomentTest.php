@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\MomentLifetime;
 use Database\Seeders\BandungSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -41,7 +42,7 @@ class VenueAndMomentTest extends TestCase
         $this->assertDatabaseCount('location_shares', 0);
     }
 
-    public function test_moments_disappear_at_one_hour_while_the_venue_and_rating_remain(): void
+    public function test_moments_disappear_after_24_hours_while_the_venue_and_rating_remain(): void
     {
         $this->freezeSecond();
         Storage::fake('local');
@@ -52,7 +53,7 @@ class VenueAndMomentTest extends TestCase
         $post = ['caption' => 'Petualangan pagi', 'audience' => 'public', 'photo' => $this->photo(), 'venue_id' => $venue];
         $id = $this->postJson('/api/moments', [...$post, ...$this->position()])->assertOk()->json('id');
         $this->putJson("/api/moments/{$id}/save")->assertSuccessful();
-        $this->travel(3599)->seconds();
+        $this->travel(86399)->seconds();
         $this->get("/media/{$id}")->assertOk();
         $this->get('/moments?feed=saved')->assertSee('Petualangan pagi');
         $this->travel(1)->seconds();
@@ -63,6 +64,13 @@ class VenueAndMomentTest extends TestCase
             $this->get($url)->assertOk()->assertDontSee('Petualangan pagi');
         }
         $this->get('/map?venue='.$venue)->assertSee('Roti Gempol')->assertSee('1 penilaian');
+        $file = DB::table('moments')->where('id', $id)->value('image_path');
+        app(MomentLifetime::class)->prune();
+        Storage::disk('local')->assertMissing($file);
+        $this->assertDatabaseMissing('moments', ['id' => $id]);
+        $this->assertDatabaseHas('moment_history', ['user_id' => auth()->id(), 'moment_id' => $id]);
+        $this->get('/profile')->assertOk()->assertSee('Berakhir')->assertDontSee('Petualangan pagi');
+        $this->actingAs(User::factory()->create())->get('/profile')->assertDontSee('data-entry="'.$id.'"', false);
     }
 
     public function test_review_is_required_and_stars_are_unique_per_visitor(): void
@@ -121,7 +129,7 @@ class VenueAndMomentTest extends TestCase
         $id = DB::table('messages')->value('id');
         $this->actingAs($other)->postJson($thread, ['body' => 'Lainnya', 'reply_to' => $id])->assertUnprocessable();
         $this->actingAs($friend)->getJson($thread)->assertJsonPath('0.moment_available', true);
-        $this->travel(61)->minutes();
+        $this->travel(24)->hours();
         $this->getJson($thread)->assertJsonPath('0.moment_available', false);
         $this->postJson($thread, $message)->assertUnprocessable();
     }

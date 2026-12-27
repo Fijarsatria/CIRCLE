@@ -14,7 +14,7 @@
       <div class="floating-stories" data-story-strip>
         <button type="button" class="icon-btn story-arrow" data-scroll="-1" aria-label="Geser momen ke kiri" hidden><i data-lucide="chevron-left" aria-hidden="true"></i></button>
         <div class="map-story-rail" data-scroll-track id="map-moment-list" role="group" aria-label="Pilih momen di peta">
-          <button type="button" class="map-story add-story" data-action="open-create" aria-label="Buat momen" title="Buat momen · aktif 1 jam">
+          <button type="button" class="map-story add-story" data-action="open-create" aria-label="Buat momen" title="Buat momen · aktif 24 jam">
             <span class="map-story-thumb"><i data-lucide="plus"></i></span>
             <span class="map-story-name">Buat</span>
           </button>
@@ -78,6 +78,8 @@
     </div>
 
     <div class="map-actions" aria-label="Kontrol peta">
+      @auth<button type="button" class="sos-trigger icon-btn" data-open="sos-sheet" aria-label="Kirim SOS">SOS</button>@endauth
+      <button type="button" class="atlas-layer icon-btn glass-map-control" data-open="basemaps" aria-label="Lapisan dan tampilan peta" title="Lapisan peta"><i data-lucide="layers"></i></button>
       @auth
         <button type="button" class="icon-btn glass-map-control" data-open="add-venue" aria-label="Ajukan tempat atau UMKM" title="Ajukan tempat atau UMKM"><i data-lucide="map-pin-plus"></i></button>
       @else
@@ -107,7 +109,7 @@
             <small><i data-lucide="map-pin" aria-hidden="true"></i>{{ $moment->place_name ?: 'Lokasi momen' }}</small>
           </div>
         </header>
-        <div class="pin-audience"><i data-lucide="{{ $moment->audience_icon }}"></i>{{ $moment->audience_label }} · <span data-until="{{ $moment->expires_at }}">Aktif 1 jam</span>
+        <div class="pin-audience"><i data-lucide="{{ $moment->audience_icon }}"></i>{{ $moment->audience_label }} · <span data-until="{{ $moment->expires_at }}">Aktif 24 jam</span>
           @if ($moment->circle_badge)<span>{{ $moment->audience === 'circle' ? '' : 'Satu Circle · ' }}{{ $moment->circle_badge['name'] }}</span>@endif
           @if ($moment->business_post)<span><i data-lucide="store"></i>Pengelola usaha</span>@endif
         </div>

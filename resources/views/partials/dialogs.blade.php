@@ -50,9 +50,10 @@
     <button type="button" class="icon-btn" id="current-spot" title="Gunakan lokasi saat ini" aria-label="Gunakan lokasi saat ini"><i data-lucide="locate-fixed"></i></button></div>
     <button type="button" class="text-link" id="nearby-options"><i data-lucide="map-pin"></i>Cari tempat sekitar</button>
     <p role="status" class="muted small-text" id="nearby-status" hidden></p>
-    <p class="geo-help">Lokasi GPS wajib dan terlihat oleh audiens pilihanmu selama 1 jam.</p>
+    <p class="geo-help">Lokasi GPS wajib dan terlihat oleh audiens pilihanmu selama 24 jam.</p>
     <div class="form-error" role="alert" hidden></div>
     <button class="btn-primary full"><i data-lucide="send"></i>Bagikan momen</button>
+    <button class="btn-light full" type="button" id="draft-save"><i data-lucide="bookmark"></i>Simpan draf di perangkat ini</button>
   </form>
 </dialog>
 {{-- PIC Fijar. Form ini memanggil CircleController::createCircle, lalu circles.ts menyegarkan daftar. --}}
@@ -105,6 +106,7 @@
     <h2 id="members-title">Anggota circle</h2>
     <button class="icon-btn" data-close aria-label="Tutup"><i data-lucide="x"></i></button>
   </div>
+  <p class="muted small-text">Jarak dan kecepatan berasal dari sesi live yang dibagikan ke Circle ini. Nama tempat menunjukkan perkiraan lokasi terdekat.</p>
   <div id="members-list"></div>
 </dialog>
 {{-- PIC Azizah. moments.ts mengisi moment_id sesuai kartu yang ditekan. --}}

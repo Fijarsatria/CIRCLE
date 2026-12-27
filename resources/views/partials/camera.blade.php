@@ -29,7 +29,7 @@
       <button type="button" id="lens-switch" class="stage-button" aria-label="Balik kamera"><i
           data-lucide="switch-camera"></i></button>
     </div>
-    <small id="lens-detail">Pratinjau sebelum dibagikan · Aktif 1 jam</small>
+    <small id="lens-detail">Pratinjau sebelum dibagikan · Aktif 24 jam</small>
     <input type="file" id="lens-file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm"
       hidden>
   </footer>

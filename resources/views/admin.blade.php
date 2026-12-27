@@ -38,7 +38,7 @@
         @endif
         <div class="stats-grid">
           {{-- Kartu ringkasan membaca hitungan tabel yang dibuat controller. --}}
-          @foreach ([['users', 'users-round', 'Pengguna terdaftar'], ['circles', 'orbit', 'Circle dibuat'], ['moments', 'images', 'Momen aktif · 1 jam'], ['reports', 'flag', 'Laporan terbuka']] as [$key, $icon, $label])
+          @foreach ([['users', 'users-round', 'Pengguna terdaftar'], ['circles', 'orbit', 'Circle dibuat'], ['moments', 'images', 'Momen aktif · 24 jam'], ['reports', 'flag', 'Laporan terbuka']] as [$key, $icon, $label])
             <article class="stat-card"><i
                 data-lucide="{{ $icon }}"></i><span>{{ $label }}</span><strong>{{ $stats[$key] }}</strong>
             </article>

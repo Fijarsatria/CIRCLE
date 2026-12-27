@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -92,7 +91,7 @@ class Visibility
         $moments = DB::table('moments as m')
             ->join('users as u', 'u.id', '=', 'm.user_id')
             ->where('m.status', 'published')
-            ->where('m.created_at', '>', now()->subHour())
+            ->where('m.created_at', '>', MomentLifetime::cutoff())
             ->where('u.status', 'active');
 
         if (! $viewer) {
@@ -193,7 +192,7 @@ class Visibility
             : collect();
 
         return $rows->each(function ($moment) use ($badges, $followed, $friends, $viewer) {
-            $moment->expires_at = Carbon::parse($moment->created_at)->addHour()->getTimestampMs();
+            $moment->expires_at = MomentLifetime::expiresAt($moment->created_at);
             $moment->is_friend = $friends->has($moment->user_id);
             [$moment->audience_label, $moment->audience_icon] = match ($moment->audience) {
                 'friends' => ['Teman', 'users-round'], 'circle' => ['Circle', 'orbit'],

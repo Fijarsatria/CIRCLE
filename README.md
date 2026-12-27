@@ -113,6 +113,20 @@ php artisan migrate:status
 
 Perubahan ini berakhir saat terminal ditutup. Jika port proyek selalu sama, simpan `DB_PORT` dan `APP_URL` di `.env` lokal. Periksa nama database sebelum menjalankan `php artisan migrate` untuk migrasi yang berstatus `Pending`.
 
+### Notifikasi perangkat dan pembersihan momen
+
+Jalankan perintah berikut setelah migrasi. Di Windows, sesuaikan lokasi OpenSSL dengan instalasi PHP yang dipakai. Variabel `OPENSSL_CONF` harus diatur **sebelum** memulai PHP, termasuk untuk server dan pengujian.
+
+```powershell
+$env:OPENSSL_CONF = "C:\xampp\php\extras\ssl\openssl.cnf"
+php artisan circle:push-setup
+php artisan schedule:work
+```
+
+Gunakan terminal terpisah untuk server lokal. Jangan unggah kunci di `storage/app/private/circle-vapid.json` atau isi `.env`. Pasangan `CIRCLE_PUSH_PUBLIC` dan `CIRCLE_PUSH_PRIVATE` dapat dipakai oleh instalasi yang mengelola kunci melalui variabel lingkungan. Jaga pasangan kunci yang sama di setiap rilis. Konfigurasi yang di-cache perlu diperbarui dengan `php artisan config:cache` setelah perubahan.
+
+Buka **Profil → Pengaturan → Notifikasi perangkat** di HTTPS atau localhost. Izinkan notifikasi untuk setiap browser. Di iPhone, buka dari Layar Utama. Jika pendaftaran push gagal setelah izin diberikan, notifikasi sistem hanya aktif saat tab CIRCLE terlihat. Aplikasi menampilkan mode yang aktif.
+
 ### Uji bersama
 
 Gunakan [CIRCLE di Azure](https://circle-webpro-8-42j.azurewebsites.net/) dan [daftarkan akun baru](https://circle-webpro-8-42j.azurewebsites.net/register). Database, sesi dan unggahan terpisah dari lingkungan lokal. Lihat [catatan deployment](deploy/azure/README.md) untuk konfigurasi dan pembaruan.
@@ -158,7 +172,7 @@ Pilih Terang, Jalan, Gelap atau Satelit melalui ikon lapisan. Tekan **3D** untuk
 ### Momen dan profil
 
 - Di **Momen**, gulir ke bawah untuk melihat unggahan selanjutnya. Tombol tambah membuka kamera dengan opsi balik kamera, kisi dan timer. Mikrofon mati sampai diaktifkan di mode Video. Rekaman dibatasi 30 detik. Kamera memerlukan HTTPS atau localhost serta izin browser. Galeri mendukung foto hingga 5 MB atau video MP4/WebM hingga 30 MB. Tinjau hasil, pilih audiens dan izinkan lokasi sebelum mengirim.
-- Izin lokasi wajib saat mengirim. Gunakan titik perangkat atau tandai tempat dalam radius 150 m. Momen berakhir setelah satu jam, termasuk di Tersimpan. Pengambilan posisi ini tidak mengaktifkan lokasi live.
+- Izin lokasi wajib saat mengirim. Gunakan titik perangkat atau tandai tempat dalam radius 150 m. Momen berakhir setelah 24 jam, termasuk di Tersimpan. Pengambilan posisi ini tidak mengaktifkan lokasi live.
 - **Balas pribadi** membuka chat dengan teman. Percakapan tetap ada saat momen berakhir. Kutipan pesan hanya dapat diakses dalam percakapan yang sama.
 - Buka **Komentar** untuk membaca atau mengirim komentar sesuai audiens momen. Pemilik momen menerima notifikasi saat ada komentar baru.
 - Buka **Publik** untuk menemukan momen dari akun publik, lalu pilih **Ikuti**. Tab **Mengikuti** menampilkan momen dari akun yang diikuti sesuai izin audiens masing-masing.

@@ -4,9 +4,9 @@
       <button type="button" data-open="notifications"><i data-lucide="bell"></i>Notifikasi<span
           class="notification-count" data-notification-count hidden></span></button>
     @endauth
-    @foreach (auth()->check() ? ['circles', 'friends', 'places', 'search'] : ['search', 'moments', 'places'] as $item)
-      <a href="{{ $links[$item][2] }}" @if ($activePage === $item) aria-current="page" @endif>
-        <i data-lucide="{{ $links[$item][0] }}"></i>{{ $links[$item][1] }}
+    @foreach (['circles'=>['orbit','Circle'],'friends'=>['users-round','Teman'],'places'=>['bookmark','Tersimpan'],'search'=>['search','Cari']] as $item=>[$icon,$title])
+      <a href="/{{ $item }}">
+        <i data-lucide="{{ $icon }}"></i>{{ $title }}
         @if ($item === 'friends')
           @include('partials.nav-notification-badge', ['type' => 'friend', 'label' => 'Teman'])
         @endif

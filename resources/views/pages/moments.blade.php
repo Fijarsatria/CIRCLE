@@ -48,7 +48,7 @@
         @endif
       </div>
       @if($venues->isNotEmpty() && !$author && in_array($feed, ['public','all']))
-        <h2>Jelajahi tempat</h2>
+        <div class="explore-head"><h2>Jelajahi tempat</h2><a href="/search">Cari lainnya <i data-lucide="arrow-up-right"></i></a></div>
         @include('partials.venue-cards',['venues'=>$venues->take(4)->merge($venues->where('is_business',false)->take(2))->unique('id')])
       @endif
     </div>

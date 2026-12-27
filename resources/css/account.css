@@ -1,0 +1,251 @@
+.account-hero,
+.edit-account {
+  margin-bottom: 18px;
+}
+.account-hero {
+  border-radius: 26px;
+  overflow: hidden;
+  background: var(--solid);
+  border: 1px solid var(--border);
+  box-shadow: var(--glass-shadow);
+}
+.account-cover {
+  height: 112px;
+  background:
+    radial-gradient(ellipse at 80% 120%, #ffffff50, transparent 65%),
+    var(--action);
+}
+.account-cover svg {
+  width: 100%;
+  height: 100%;
+}
+.account-info,
+.account-stats,
+.edit-account summary,
+.past-moment,
+.draft-item,
+.activity-link,
+.activity-spot,
+.explore-head,
+.venue-cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.account-info {
+  padding: 14px 24px 8px;
+}
+.account-info #profile-avatar {
+  width: 96px;
+  height: 96px;
+  margin-top: -53px;
+  border: 4px solid var(--solid);
+  font-size: 2rem;
+  flex-shrink: 0;
+}
+.account-info h1 {
+  font-size: 1.45rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.account-info small,
+.past-moment small,
+.draft-item small,
+#my-drafts,
+.activity-person small {
+  font-size: 0.81rem;
+  color: var(--muted);
+  display: block;
+  overflow-wrap: anywhere;
+}
+.account-info .btn-light {
+  margin-left: auto;
+  flex: none;
+}
+.account-hero p {
+  margin: 4px 24px 14px;
+  overflow-wrap: anywhere;
+}
+.account-hero p:empty {
+  display: none;
+}
+.account-stats {
+  margin: 10px 24px 0;
+  border-top: 1px solid var(--border);
+  padding: 5px 0;
+  justify-content: space-between;
+}
+.account-stats :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-weight: 650;
+  font-size: 0.85rem;
+  min-height: 44px;
+  text-decoration: none;
+  padding: 0;
+}
+.account-stats :is(svg, strong) {
+  color: var(--brand);
+  font-size: 1.1rem;
+}
+.edit-account summary {
+  justify-content: space-between;
+  font-weight: 750;
+  cursor: pointer;
+  min-height: 44px;
+}
+.network details.edit-account {
+  padding: 8px 18px;
+  display: block;
+  scroll-margin: 12px;
+}
+.edit-account[open] summary svg {
+  transform: rotate(180deg);
+}
+.edit-account .avatar-form {
+  margin: 14px 0;
+}
+.edit-account label:focus-within .btn-light {
+  outline: 2px solid var(--brand);
+}
+.my-library .library-tabs {
+  margin: 16px 0;
+}
+.past-moment,
+.draft-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.past-moment :is(img, video),
+.past-moment > span {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  object-fit: cover;
+  background: var(--brand-soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+}
+.past-moment > :last-child,
+.draft-item > :last-child {
+  margin-left: auto;
+}
+.draft-item button:first-child {
+  background: none;
+  text-align: left;
+  color: var(--ink);
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.activity-link,
+.activity-spot {
+  background: var(--subtle);
+  color: var(--brand-strong);
+  border: 0;
+  text-align: left;
+  min-height: 46px;
+  border-radius: 16px;
+  width: 100%;
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 0.86rem;
+  text-decoration: none;
+  gap: 8px;
+  margin: 10px 0;
+}
+.activity-link span,
+.activity-spot {
+  overflow-wrap: anywhere;
+}
+.activity-link svg:last-child,
+.activity-spot svg:last-child {
+  margin-left: auto;
+}
+.activity-link .is-live,
+.active-label {
+  color: var(--green);
+}
+.activity-person {
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.activity-person > strong {
+  margin-right: 8px;
+}
+.active-label {
+  background: var(--green-fill);
+  border-radius: 14px;
+  padding: 4px 9px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.travel-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  color: var(--muted);
+  font-size: 0.75rem;
+  gap: 8px;
+}
+.travel-stats b {
+  display: block;
+  color: var(--ink);
+  font-size: 0.93rem;
+}
+@media (max-width: 600px) {
+  .account-cover {
+    height: 90px;
+  }
+  .account-info {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    padding: 0 16px 6px;
+  }
+  .account-info #profile-avatar {
+    margin-top: -38px;
+    width: 78px;
+    height: 78px;
+  }
+  .account-info > div {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .account-info .btn-light {
+    margin-top: 8px;
+  }
+  .account-hero p,
+  .account-stats {
+    margin-inline: 16px;
+  }
+  .account-stats {
+    gap: 6px;
+  }
+  .account-stats :is(a, button) {
+    font-size: 0.76rem;
+    gap: 4px;
+  }
+  .account-hero {
+    margin-bottom: 12px;
+  }
+  .profile-shortcuts {
+    margin-bottom: 12px;
+  }
+  .profile-shortcuts .phone-grid :is(a, button) {
+    border: 1px solid var(--border);
+    background: var(--solid);
+    border-radius: 18px;
+    min-height: 76px;
+  }
+  .profile-shortcuts .phone-row {
+    border-radius: 16px;
+    background: var(--brand-soft);
+    color: var(--brand-strong);
+    padding: 12px;
+  }
+}

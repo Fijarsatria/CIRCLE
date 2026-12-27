@@ -56,6 +56,12 @@ function initializeChat(form: HTMLFormElement) {
     input.focus();
   });
   messages.addEventListener('click', (event) => {
+    if ((event.target as Element).closest('[data-greeting]')) {
+      if (!input.value) input.value = 'Halo! ';
+      composer();
+      input.focus();
+      return;
+    }
     const button = (event.target as Element).closest<HTMLElement>(
       '[data-reply]',
     );
@@ -125,8 +131,8 @@ function initializeChat(form: HTMLFormElement) {
   function fade(element: Element) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     for (const animation of element.getAnimations()) animation.cancel();
-    element.animate([{ opacity: 0.16 }, { opacity: 1 }], {
-      duration: 340,
+    element.animate([{ opacity: 0.64 }, { opacity: 1 }], {
+      duration: 225,
       easing: 'ease-out',
     });
   }
@@ -181,7 +187,12 @@ function initializeChat(form: HTMLFormElement) {
     if (append) messages.insertAdjacentHTML('beforeend', markup);
     else
       messages.innerHTML =
-        markup || '<div class="chat-empty">Belum ada pesan.</div>';
+        markup ||
+        `<div class="chat-empty greeting">
+          <div><i data-lucide="messages-square"></i></div>
+          <h3>Mulai obrolan</h3><p>Sapa ${escapeHtml(name.textContent || 'temanmu')} atau bagikan foto pertama.</p>
+          <button class="btn-light" data-greeting type="button"><i data-lucide="send"></i>Tulis sapaan</button>
+        </div>`;
     rendered = rows.map(key);
     iconify();
     const last = rows[rows.length - 1];
@@ -391,6 +402,14 @@ function initializeChat(form: HTMLFormElement) {
   });
 }
 
+let group = 'all';
+for (const tab of $$('[data-conversations]'))
+  tab.onclick = () => {
+    group = tab.dataset.conversations!;
+    for (const button of $$('[data-conversations]'))
+      button.setAttribute('aria-pressed', String(tab === button));
+    chatFilter?.dispatchEvent(new Event('input'));
+  };
 const chatFilter = $<HTMLInputElement>('#chat-filter');
 chatFilter?.addEventListener('input', () => {
   const term = chatFilter.value.trim().toLocaleLowerCase('id');
@@ -398,7 +417,10 @@ chatFilter?.addEventListener('input', () => {
   for (const item of document.querySelectorAll<HTMLElement>(
     '[data-chat-user]',
   )) {
-    item.hidden = !item.dataset.name?.toLocaleLowerCase('id').includes(term);
+    const isGroup = /^[cg]/.test(item.dataset.chatUser!);
+    item.hidden =
+      (group !== 'all' && (group === 'rooms') !== isGroup) ||
+      !item.dataset.name?.toLocaleLowerCase('id').includes(term);
     if (!item.hidden) found = true;
   }
   for (const header of document.querySelectorAll<HTMLElement>(
@@ -412,5 +434,5 @@ chatFilter?.addEventListener('input', () => {
     }
     header.hidden = !visible;
   }
-  $('#chat-no-result')!.hidden = found || !term;
+  $('#chat-no-result')!.hidden = found || (!term && group === 'all');
 });

@@ -134,8 +134,8 @@ function initializeFeed(viewer: HTMLElement) {
         $('.workspace')!.scrollTop = 0;
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
           for (const section of $$('.moment-stage,#moment-feed-empty', viewer))
-            section.animate([{ opacity: 0.35 }, { opacity: 1 }], {
-              duration: 320,
+            section.animate([{ opacity: 0.58 }, { opacity: 1 }], {
+              duration: 240,
               easing: 'ease-out',
             });
       } catch {

@@ -15,6 +15,9 @@ import './features/moment-feed';
 import './features/notifications';
 import './features/places';
 import './features/profile';
+import './features/personalization';
+import './features/push-device';
+import './features/route-session';
 import './features/discovery';
 import './features/story-strip';
 import './theme';
@@ -94,7 +97,16 @@ function updateRemainingTime() {
     const minutes = Math.ceil(
       (Number(label.dataset.until) - Date.now()) / 60000,
     );
-    label.textContent = minutes > 0 ? 'Sisa ' + minutes + ' menit' : 'Berakhir';
+    label.textContent =
+      minutes <= 0
+        ? 'Berakhir'
+        : minutes >= 60
+          ? 'Sisa ' +
+            Math.floor(minutes / 60) +
+            ' jam ' +
+            (minutes % 60 || '') +
+            (minutes % 60 ? ' menit' : '')
+          : 'Sisa ' + minutes + ' menit';
   }
 }
 if ($('#moment-viewer') || $('#social-map')) {

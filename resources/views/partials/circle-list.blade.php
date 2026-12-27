@@ -37,11 +37,13 @@
             data-accept="0">Tolak</button>
         </div>
       @elseif($circle->state === 'accepted')
+        <button type="button" class="activity-link" data-action="members" data-id="{{ $circle->id }}" data-name="{{ $circle->name }}">
+          <i data-lucide="radio"></i><span data-live-group="{{ $circle->id }}">Aktivitas anggota</span><i data-lucide="chevron-right"></i>
+        </button>
         <div class="button-row">
           <a class="btn-light" href="/chat?with=c{{ $circle->id }}"><i data-lucide="messages-square"></i>Chat</a>
           <button class="btn-light" data-action="members" data-id="{{ $circle->id }}"
-            data-name="{{ $circle->name }}">Lihat
-            anggota</button>
+            data-name="{{ $circle->name }}"><i data-lucide="users-round"></i>Anggota</button>
           @if ($circle->owner_id === auth()->id())
             {{-- Tombol mengikuti peran pada Circle ini. Pemeriksaan pemilik juga dilakukan di server. --}}
             <button class="btn-primary" data-action="invite" data-id="{{ $circle->id }}">Undang teman</button>

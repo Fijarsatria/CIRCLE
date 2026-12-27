@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class Discovery
@@ -42,7 +41,7 @@ class Discovery
             ->orderByDesc('m.id')->limit(18)
             ->get(['m.id', 'm.caption', 'm.place_name', 'm.media_type', 'm.image_path', 'm.created_at', 'u.name'])
             ->each(function ($moment) {
-                $moment->expires_at = Carbon::parse($moment->created_at)->addHour()->getTimestampMs();
+                $moment->expires_at = MomentLifetime::expiresAt($moment->created_at);
                 $moment->media_url = MomentMedia::url($moment);
                 unset($moment->image_path);
             });
@@ -51,7 +50,7 @@ class Discovery
             ->groupBy('m.place_name')->orderByDesc('id')->limit(12)
             ->get(['m.place_name as name', DB::raw('max(m.id) as id'), DB::raw('max(m.created_at) as created_at')])
             ->each(function ($pin) {
-                $pin->expires_at = Carbon::parse($pin->created_at)->addHour()->getTimestampMs();
+                $pin->expires_at = MomentLifetime::expiresAt($pin->created_at);
             });
         $places = $viewer ? DB::table('places')->where('user_id', $viewer->id)
             ->where('name', 'like', $pattern)->latest('id')->limit(12)->get(['name', 'id']) : collect();

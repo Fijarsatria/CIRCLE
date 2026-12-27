@@ -43,6 +43,11 @@ $<HTMLFormElement>('form[data-api="/api/profile"]')?.addEventListener(
     ).trim();
     for (const element of $$('[data-profile-name], .account-name'))
       element.textContent = name;
+    const bio = $('[data-profile-bio]');
+    if (bio)
+      bio.textContent = String(
+        new FormData(event.currentTarget as HTMLFormElement).get('bio') || '',
+      ).trim();
     for (const avatar of $$(avatarTargets))
       $('span', avatar)!.textContent = [...name][0] ?? '';
     $('.account-trigger')?.setAttribute('aria-label', `Menu akun ${name}`);
@@ -77,3 +82,28 @@ onActions({
     });
   },
 });
+const editor = $<HTMLDetailsElement>('#edit-profile');
+if (editor) {
+  const openEditor = () => {
+    editor.open = true;
+    editor.scrollIntoView({
+      block: 'start',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+    });
+  };
+  $('#edit-account')!.onclick = openEditor;
+  function checkLink() {
+    if (location.hash === '#edit-profile') openEditor();
+  }
+  checkLink();
+  window.addEventListener('hashchange', checkLink);
+  for (const tab of $$('[data-library]'))
+    tab.onclick = () => {
+      for (const other of $$('[data-library]')) {
+        other.setAttribute('aria-pressed', String(tab === other));
+        document.getElementById(other.dataset.library!)!.hidden = tab !== other;
+      }
+    };
+}

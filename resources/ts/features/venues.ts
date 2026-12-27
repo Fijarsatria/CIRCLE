@@ -167,7 +167,10 @@ export function mountVenues(
       showPanel(card, 'venue-' + id);
       center(map, point, 17);
     }
-    return { point, marker, kind, category, name, id, open };
+    const image = template.content
+      .querySelector('img[data-venue-image]')
+      ?.getAttribute('src');
+    return { point, marker, kind, category, name, id, open, image };
   });
   const filters = $('#filter-options')!;
   function arrange() {

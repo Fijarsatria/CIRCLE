@@ -74,7 +74,9 @@
 
     <div class="workspace">
       <main id="main" class="page-body" tabindex="-1">
-        @if($page === 'profile') @include('partials.mobile-navigation') @endif
+        @if($page !== 'map' && $page !== 'discover')
+          <a hidden class="resume-route" id="resume-route" href="{{ $home }}"><i data-lucide="navigation"></i><span></span><i data-lucide="chevron-right"></i></a>
+        @endif
         @yield('content')
       </main>
     </div>

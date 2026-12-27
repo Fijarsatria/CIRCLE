@@ -72,7 +72,7 @@ function setup(dialog: HTMLDialogElement) {
       '<i data-lucide="' + (voice ? 'mic' : 'mic-off') + '"></i>';
     detail.textContent = movie
       ? 'Maks. 30 detik · ' + (voice ? 'Suara aktif' : 'Tanpa suara')
-      : 'Pratinjau sebelum dibagikan · Aktif 1 jam';
+      : 'Pratinjau sebelum dibagikan · Aktif 24 jam';
     iconify();
   }
   async function connect() {

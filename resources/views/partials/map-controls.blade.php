@@ -3,7 +3,13 @@
   <div id="detail-body"></div>
 </aside>
 <section id="route-bar" hidden class="glass-map-control">
-  <span class="guide-symbol"><i data-lucide="navigation"></i></span><div><strong id="route-step"></strong><small id="route-summary"></small></div>
+  <span class="guide-symbol" aria-hidden="true"><i data-lucide="navigation"></i></span>
+  <div class="route-copy" role="status">
+    <small id="route-context"></small>
+    <strong id="route-step"></strong>
+    <small id="route-summary"></small>
+    <progress id="route-progress" max="1" value="0" hidden aria-label="Kemajuan perjalanan"></progress>
+  </div>
   <button type="button" class="btn-light" id="route-recalculate" hidden>Rute baru</button>
   <button type="button" id="route-start" class="btn-primary">Mulai</button>
   <button class="icon-btn" id="route-follow" type="button" hidden aria-label="Pusatkan kembali" title="Pusatkan kembali"><i data-lucide="locate-fixed"></i></button>
@@ -43,15 +49,17 @@
   <div class="dialog-heading">
     <h2>Rute perjalanan</h2><button class="icon-btn" data-close aria-label="Tutup"><i data-lucide="x"></i></button>
   </div>
-  <strong id="route-dest"></strong>
+  <div class="trip-destination"><i data-lucide="map-pinned"></i><div><small>Lokasi saya menuju</small><strong id="route-dest"></strong></div></div>
   <div class="travel-options">
     @foreach (['foot-walking' => ['Jalan kaki', 'footprints'], 'cycling-regular' => ['Sepeda', 'bike'], 'driving-car' => ['Mobil', 'car']] as $profile => [$title, $symbol])
-      <button type="button" class="btn-light" data-route-mode="{{ $profile }}"><i
-          data-lucide="{{ $symbol }}"></i>{{ $title }}</button>
+      <button type="button" class="btn-light" data-route-mode="{{ $profile }}" data-label="{{ $title }}" disabled>
+        <i data-lucide="{{ $symbol }}"></i><span>{{ $title }}<small>Menunggu GPS</small></span><i data-lucide="chevron-right"></i>
+      </button>
     @endforeach
   </div>
-  <p class="muted small-text" id="route-status" role="status">Pilih moda untuk menghitung rute. Titik awal dari GPS dan tujuan akan
-    dikirim ke openrouteservice.</p>
+  <p class="muted small-text" id="route-status" role="status"></p>
+  <button id="route-retry" type="button" class="btn-light" hidden>Hitung ulang</button>
+  <small class="muted">Estimasi dari openrouteservice berdasarkan posisi awal dan tujuan, tanpa lalu lintas langsung.</small>
 </dialog>
 <dialog class="sheet" id="recent-panel">
   <div class="dialog-heading">

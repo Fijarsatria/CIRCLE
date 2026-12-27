@@ -41,3 +41,7 @@ Skrip paket menggunakan folder dependensi bernama `vendor`, mengabaikan dependen
 - Gunakan `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` sesuai domain HTTPS, `SESSION_SECURE_COOKIE=true`, `DB_CONNECTION=sqlite`, `DB_DATABASE=/home/data/circle.sqlite`, `LARAVEL_STORAGE_PATH=/home/data/storage`, `SESSION_DRIVER=database`, `CACHE_STORE=database` dan `QUEUE_CONNECTION=sync`.
 - Kelola `APP_KEY` dan `ORS_API_KEY` di pengaturan Azure. Pertahankan kunci aplikasi saat merilis pembaruan. `MAPID_BASEMAP_KEY_PERAMBAN` digunakan oleh peramban, sehingga pembatasan domain dan kuotanya perlu dikelola di layanan penyedia.
 - Sesudah rilis, periksa `/up`, `/`, `/register` dan `/login`. Cocokkan nama aset di HTML dengan `public/build/manifest.json`. Gunakan dua sesi terpisah untuk uji pertemanan, grup dan pencabutan lokasi.
+
+## Notifikasi dan masa simpan
+
+Saat boot, `circle:push-setup` membuat kunci Web Push sekali di volume privat App Service. Jangan memasukkan berkas itu dalam ZIP rilis. Proses `schedule:work` menghapus momen yang kedaluwarsa setiap menit selama aplikasi aktif. Jika paket gratis mengistirahatkan aplikasi, akses tetap berakhir setelah 24 jam, dan pembersihan berkas dilanjutkan setelah aplikasi aktif lagi.

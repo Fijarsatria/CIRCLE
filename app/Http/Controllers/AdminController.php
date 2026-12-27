@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\Inbox;
+use App\Services\MomentLifetime;
 use App\Services\Venues;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class AdminController extends Controller
             ->leftJoin('moments as m', 'm.id', '=', 'r.moment_id')
             ->select('r.*', 'u.name as reporter', 'target.name as reported_name', 'target.status as reported_status', 'm.caption', 'm.status as moment_status')
             ->orderByDesc('r.id')->get();
-        $stats = ['users' => $users->count(), 'circles' => DB::table('circles')->count(), 'moments' => DB::table('moments as m')->join('users as u', 'm.user_id', '=', 'u.id')->where('m.status', 'published')->where('u.status', 'active')->where('m.created_at', '>', now()->subHour())->count(), 'reports' => $reports->where('state', 'open')->count()];
+        $stats = ['users' => $users->count(), 'circles' => DB::table('circles')->count(), 'moments' => DB::table('moments as m')->join('users as u', 'm.user_id', '=', 'u.id')->where('m.status', 'published')->where('u.status', 'active')->where('m.created_at', '>', MomentLifetime::cutoff())->count(), 'reports' => $reports->where('state', 'open')->count()];
         $logs = DB::table('audit_logs as a')->leftJoin('users as u', 'u.id', '=', 'a.actor_id')->orderByDesc('a.id')->limit(20)->get(['a.*', 'u.name']);
         $publicMoments = $visibility->moments(null)
             ->orderByDesc('m.id')
@@ -35,7 +36,10 @@ class AdminController extends Controller
 
         $venues = DB::table('venues')->orderByRaw("case when status='pending' then 0 else 1 end")->latest('id')->get();
         $start = today()->subDays(6);
-        $totals = DB::table('moments')->where('created_at', '>=', $start)
+        // Sertakan riwayat tanpa media agar grafik tujuh hari tetap utuh setelah pembersihan.
+        $published = DB::table('moments')->select('created_at')->where('created_at', '>=', $start)
+            ->unionAll(DB::table('moment_history')->select('created_at')->where('created_at', '>=', $start));
+        $totals = DB::query()->fromSub($published, 'uploads')
             ->selectRaw('DATE(created_at) as day, count(*) as total')->groupByRaw('DATE(created_at)')->pluck('total', 'day');
         $days = collect(range(0, 6))->mapWithKeys(function ($n) use ($start, $totals) {
             $day = $start->copy()->addDays($n);

@@ -18,6 +18,7 @@ import {
 import type { mountVenues } from './venues';
 
 type Hit = {
+  image?: string | null;
   aliases?: string;
   address?: string;
   name: string;
@@ -143,6 +144,7 @@ export function mountMapSearch(
   };
   const venues = directory.places.map((place) => ({
     name: place.name,
+    image: place.image,
     point: place.point,
     subtitle: place.category + ' · CIRCLE',
     open: place.open,
@@ -238,7 +240,12 @@ export function mountMapSearch(
           const detail = indexed(hit);
           return words.every((w) => detail.includes(w));
         })
-      : venues.slice(0, 4);
+      : [...venues]
+          .sort(
+            (a, b) =>
+              distance(a.point, centerPoint) - distance(b.point, centerPoint),
+          )
+          .slice(0, 6);
     const list: Hit[] = [];
     const ranked = [...choices, ...external]
       .map((hit) => ({ hit, value: score(hit) }))
@@ -278,6 +285,16 @@ export function mountMapSearch(
           maximumFractionDigits: 1,
         }) +
         ' km dari pusat peta</small></span><i data-lucide="arrow-up-right"></i>';
+      if (item.open && item.image) {
+        const photo = document.createElement('img');
+        photo.src = item.image;
+        photo.alt = '';
+        photo.referrerPolicy = 'no-referrer';
+        photo.loading = 'lazy';
+        photo.addEventListener('error', () => photo.remove());
+        photo.addEventListener('load', () => el.classList.add('with-photo'));
+        el.prepend(photo);
+      }
       el.onclick = () => show(item);
       items.append(el);
     }

@@ -17,6 +17,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PushDeviceController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\SafetyController;
@@ -62,6 +63,9 @@ Route::middleware('active')->group(function () {
     Route::get('/api/moments/{moment}/comments', [MomentCommentController::class, 'index'])->whereNumber('moment');
 
     Route::middleware('auth')->group(function () {
+        Route::post('/api/push-device', [PushDeviceController::class, 'store'])->middleware('throttle:10,1,push.');
+        Route::delete('/api/push-device', [PushDeviceController::class, 'destroy']);
+
         // Rute halaman. PageController mengirim HTML dari resources/views/pages.
         Route::get('/map', [PageController::class, 'map']);
         Route::get('/circles', [PageController::class, 'circles']);

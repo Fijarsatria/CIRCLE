@@ -16,11 +16,19 @@
   height: 22px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Isolasi lapisan halaman agar teks dan logo tidak bergerak. */
   ::view-transition-old(circle-page) {
-    animation: circle-leave 260ms ease-in-out both;
+    animation: fade-in 205ms ease-in-out both reverse;
   }
   ::view-transition-new(circle-page) {
-    animation: fade-in 310ms ease-in-out both;
+    animation: fade-in 240ms ease-in-out both;
+  }
+  ::view-transition-image-pair(circle-page) {
+    isolation: isolate;
+  }
+  ::view-transition-old(circle-page),
+  ::view-transition-new(circle-page) {
+    mix-blend-mode: plus-lighter;
   }
   .network .dock {
     view-transition-name: circle-dock;
@@ -32,11 +40,7 @@
     animation: none;
   }
 }
-@keyframes circle-leave {
-  to {
-    opacity: 0;
-  }
-}
+
 .moment-screen-title .brand {
   display: inline-flex;
   align-items: center;
@@ -538,55 +542,6 @@
     width: 100%;
     max-width: none;
   }
-  .atlas-head :is(.sos-trigger, .atlas-layer) {
-    position: absolute;
-    right: 0;
-    width: 46px;
-    height: 46px;
-  }
-  .atlas-head .sos-trigger {
-    top: var(--stack-y);
-  }
-  .atlas-head .atlas-layer {
-    top: calc(var(--stack-y) + var(--tools-gap));
-  }
-  .map-canvas:not(:has(.sos-trigger)) .atlas-layer {
-    top: var(--stack-y);
-  }
-  .map-canvas .map-actions {
-    display: flex;
-    position: absolute;
-    top: calc(
-      max(10px, env(safe-area-inset-top)) + var(--stack-y) + 2 *
-        var(--tools-gap)
-    );
-    right: max(10px, env(safe-area-inset-right));
-    bottom: auto;
-    flex-direction: column;
-    gap: 6px;
-    transform: none;
-    max-height: none;
-    padding: 0;
-    overflow: visible;
-  }
-  .map-canvas:not(:has(.sos-trigger)) .map-actions {
-    top: calc(
-      max(10px, env(safe-area-inset-top)) + var(--stack-y) + var(--tools-gap)
-    );
-  }
-  .map-canvas
-    .map-actions
-    > :not([data-action='locate-me'], [data-open='map-more']) {
-    display: none;
-  }
-  .map-canvas
-    .map-actions
-    :is([data-action='locate-me'], [data-open='map-more']) {
-    display: grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
-  }
   .map-canvas .map-hud {
     left: max(12px, env(safe-area-inset-left));
     bottom: calc(var(--dock) + 4px);
@@ -599,15 +554,6 @@
   }
   .map-canvas #social-map .maplibregl-ctrl-bottom-left {
     bottom: var(--dock);
-  }
-  .map-canvas:has(
-      #map-detail:not([hidden]),
-      #route-bar:not([hidden]),
-      .searching
-    )
-    .atlas-head
-    .sos-trigger {
-    top: 0;
   }
   .map-canvas:has(.searching) .atlas-search {
     width: calc(100% - 54px);
@@ -638,9 +584,7 @@
     min-height: 43px;
     line-height: 1.15;
   }
-  .map-canvas:has(#route-bar:not([hidden])) .map-actions {
-    top: calc(max(10px, env(safe-area-inset-top)) + var(--tools-gap));
-  }
+
   .map-canvas:has(#route-bar:not([hidden]))
     #social-map
     .maplibregl-ctrl-bottom-right {

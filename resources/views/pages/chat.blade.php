@@ -2,18 +2,23 @@
 
 {{-- PIC Roby (FR10). PageController::chat mengirim $friends ke halaman ini. --}}
 @section('content')
-  <section class="page-intro">
-    <div>
-      <h1>Chat</h1>
-      <p class="muted">Pesan pribadi, Circle, dan komunitas.</p>
-    </div>
-  </section>
+  <header class="chat-title">
+    <x-logo />
+    <h1 class="sr-only">Chat</h1>
+    <div><a href="/friends" class="btn-light"><i data-lucide="user-round-plus"></i>Teman</a>
+    <button type="button" class="icon-btn" data-open="notifications" aria-label="Notifikasi"><i data-lucide="bell"></i><span data-notification-count class="notification-count" hidden></span></button></div>
+  </header>
 
   <div class="chat-layout">
     <aside class="chat-list">
-      <div class="room-label"><h2>Percakapan</h2><a href="/circles#communities" class="icon-btn" aria-label="Cari komunitas"><i data-lucide="plus"></i></a></div>
+      <div class="room-label"><h2>Percakapan</h2><a href="/circles#communities" class="icon-btn new-conversation" aria-label="Cari komunitas"><i data-lucide="plus"></i></a></div>
       <label class="chat-filter"><i data-lucide="search" aria-hidden="true"></i><input type="search" placeholder="Cari percakapan" aria-label="Cari percakapan di Chat" id="chat-filter"></label>
-      <p id="chat-no-result" class="muted small-text" role="status" hidden>Nama tidak ditemukan.</p>
+      <div class="room-tabs" aria-label="Jenis percakapan">
+        @foreach(['all'=>'Semua','personal'=>'Pribadi','rooms'=>'Grup'] as $scope=>$caption)
+        <button type="button" data-conversations="{{ $scope }}" aria-pressed="{{ $scope==='all'?'true':'false' }}">{{ $caption }}</button>
+        @endforeach
+      </div>
+      <p id="chat-no-result" class="muted small-text" role="status" hidden>Tidak ada percakapan yang cocok.</p>
       @include('partials.chat-rooms')
       @if($friends->isNotEmpty())<h3 class="room-section">Teman</h3>@endif
       {{-- chat.ts membaca data-chat-user sebagai ID penerima di URL API. --}}

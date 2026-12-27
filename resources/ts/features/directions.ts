@@ -1,7 +1,15 @@
 import { LngLatBounds, type Map as GLMap, type Marker } from 'maplibre-gl';
-import { api } from '../http';
-import { $, $$, openDialog } from '../ui';
-import { readPosition } from './location';
+import { $ } from '../ui';
+import {
+  meters,
+  duration,
+  arrival,
+  project,
+  instruction,
+  heading,
+} from './guidance';
+import { routePicker } from './route-options';
+import { readTravel, saveTravel, type Route } from './route-session';
 import {
   hidePanel,
   line,
@@ -11,17 +19,14 @@ import {
   pin,
   type Point,
 } from './map-tools';
-type Route = {
-  points: Point[];
-  summary: { duration: number; distance: number };
-  steps: { instruction: string; way_points: [number, number] }[];
-};
 
 export function mountDirections(map: GLMap) {
   const bar = $('#route-bar')!;
-  const sheet = $<HTMLDialogElement>('#route-options')!;
-  const status = $('#route-status')!;
-  const help = status.textContent;
+  const context = $('#route-context')!;
+  const symbol = $('.guide-symbol', bar)!;
+  const meter = $<HTMLProgressElement>('#route-progress')!;
+  const modeArrow =
+    '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 29 16 23 4 29Z" fill="currentColor" stroke="white" stroke-width="2.4" stroke-linejoin="round"/></svg>';
   const step = $('#route-step')!;
   const summary = $('#route-summary')!;
   const start = $<HTMLButtonElement>('#route-start')!;
@@ -52,15 +57,20 @@ export function mountDirections(map: GLMap) {
   let route: Route | undefined;
   let remaining: number[] = [];
   let moveFrame = 0;
-  let navigatingTo = '';
+  let mode = '';
   const recalc = $('#route-recalculate')!;
-  recalc.onclick = () => {
-    end();
-    title = navigatingTo;
-    $('#route-dest')!.textContent = title;
-    status.textContent = help;
-    openDialog('route-options');
-  };
+  function persist() {
+    if (route)
+      saveTravel({
+        route,
+        title,
+        destination,
+        mode,
+        progress,
+        started: watch !== undefined,
+        time: Date.now(),
+      });
+  }
   function glide(to: Point) {
     if (!dot) return;
     cancelAnimationFrame(moveFrame);
@@ -80,10 +90,12 @@ export function mountDirections(map: GLMap) {
   let frame = 0,
     watch: number | undefined;
   let dot: Marker | undefined, goal: Marker | undefined;
-  let generation = 0,
-    progress = 0;
+  let progress = 0;
   function end() {
-    generation++;
+    saveTravel(null);
+    meter.hidden = true;
+    meter.value = 0;
+    symbol.dataset.turn = 'straight';
     latest = undefined;
     following = false;
     follow.hidden = true;
@@ -102,19 +114,24 @@ export function mountDirections(map: GLMap) {
     progress = 0;
   }
   $('#route-end')!.onclick = end;
-  window.addEventListener('pagehide', end);
-  const length = (d: number) =>
-    d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
-  function draw(data: Route) {
+  // Pindah halaman menjeda GPS. Hanya tombol tutup yang menghapus rute.
+  window.addEventListener('pagehide', () => {
+    if (watch !== undefined) navigator.geolocation.clearWatch(watch);
+    watch = undefined;
+    cancelAnimationFrame(moveFrame);
+    cancelAnimationFrame(frame);
+  });
+  function draw(data: Route, restore = false) {
     hidePanel();
     bar.hidden = false;
-    navigatingTo = title;
+    symbol.dataset.turn = 'straight';
+    context.textContent = mode + ' · Tiba ' + arrival(data.summary.duration);
     step.textContent = title;
     summary.textContent =
-      length(data.summary.distance) +
-      ' · ±' +
-      Math.max(1, Math.round(data.summary.duration / 60)) +
-      ' menit · © openrouteservice';
+      meters(data.summary.distance) +
+      ' · ' +
+      duration(data.summary.duration) +
+      ' · © openrouteservice';
     const pts = data.points;
     const bounds = new LngLatBounds();
     pts.forEach((point) => bounds.extend(point));
@@ -132,12 +149,19 @@ export function mountDirections(map: GLMap) {
       duration: motion() ? 550 : 0,
       pitch: map.getPitch(),
     });
-    dot = pin(map, pts[0], 'nav-dot', 'Posisi awal', '');
+    dot = pin(map, pts[0], 'guide-arrow', 'Posisi saya', modeArrow);
+    dot.setRotationAlignment('map').setRotation(heading(pts[0], pts[1]));
     goal = pin(map, pts.at(-1)!, 'nav-goal', title, '⚑');
     const d = [0];
     for (let i = 1; i < pts.length; i++)
       d.push(d[i - 1] + distance(pts[i - 1], pts[i]));
     remaining = d.map((v) => d.at(-1)! - v);
+    if (restore) {
+      line(map, 'guide', pts, '#7434e2', 7);
+      if (progress > 0)
+        line(map, 'covered', pts.slice(0, progress + 1), '#897e9e', 7);
+      return;
+    }
     const begin = performance.now() + (motion() ? 580 : 0);
     function animate(t: number) {
       const f = motion() ? Math.max(0, Math.min(1, (t - begin) / 1900)) : 1;
@@ -149,9 +173,9 @@ export function mountDirections(map: GLMap) {
         (n, k) => pts[i - 1][k] + (n - pts[i - 1][k]) * ratio,
       ) as Point;
       line(map, 'guide', [...pts.slice(0, i), head], '#7434e2', 7);
-      dot?.setLngLat(head);
+      dot?.setLngLat(head).setRotation(heading(pts[i - 1], pts[i]));
       if (f < 1) frame = requestAnimationFrame(animate);
-      else dot?.setLngLat(pts[0]);
+      else dot?.setLngLat(pts[0]).setRotation(heading(pts[0], pts[1]));
     }
     frame = requestAnimationFrame(animate);
   }
@@ -162,27 +186,12 @@ export function mountDirections(map: GLMap) {
       return;
     }
     const here: Point = [fix.coords.longitude, fix.coords.latitude];
-    const { points, steps } = route;
-    let nearest = Infinity,
-      best = progress;
-    for (let i = Math.max(0, progress - 1); i < points.length - 1; i++) {
-      const a = points[i],
-        b = points[i + 1];
-      const x = b[0] - a[0],
-        y = b[1] - a[1];
-      const u = Math.max(
-        0,
-        Math.min(
-          1,
-          ((here[0] - a[0]) * x + (here[1] - a[1]) * y) / (x * x + y * y || 1),
-        ),
-      );
-      const gap = distance(here, [a[0] + x * u, a[1] + y * u]);
-      if (gap < nearest) {
-        nearest = gap;
-        best = i;
-      }
-    }
+    const { points } = route;
+    const { gap: nearest, index: best } = project(points, here, progress);
+    const bearing = Number.isFinite(fix.coords.heading)
+      ? fix.coords.heading!
+      : heading(points[best], points[best + 1]);
+    dot?.setRotation(bearing);
     latest = here;
     glide(here);
     if (following)
@@ -195,10 +204,15 @@ export function mountDirections(map: GLMap) {
       });
     recalc.hidden = nearest <= 80;
     if (nearest > 80) {
+      context.textContent = title;
+      summary.textContent = 'Hitung ulang dari posisimu';
       step.textContent = 'Di luar rute';
       return;
     }
-    progress = Math.max(progress, best);
+    if (progress !== best) {
+      progress = best;
+      persist();
+    }
     line(
       map,
       'covered',
@@ -206,28 +220,35 @@ export function mountDirections(map: GLMap) {
       '#897e9e',
       7,
     );
-    const next = steps.find((s) => s.way_points[1] > progress);
-    step.textContent = next?.instruction || navigatingTo;
     const left = remaining[progress + 1] + distance(here, points[progress + 1]);
+    const fraction = Math.min(1, left / Math.max(1, remaining[0]));
+    const seconds = route.summary.duration * fraction;
+    const turn = instruction(route, progress, left, remaining);
+    meter.hidden = false;
+    meter.value = 1 - fraction;
+    symbol.dataset.turn = turn.icon;
+    context.textContent = meters(turn.until) + ' · ' + title;
+    step.textContent = turn.text;
     summary.textContent =
-      length(left) +
-      ' tersisa · ±' +
-      Math.max(
-        1,
-        Math.round(
-          (route.summary.duration * left) / Math.max(1, remaining[0]) / 60,
-        ),
-      ) +
-      ' menit · © openrouteservice';
+      meters(left) +
+      ' lagi · ' +
+      duration(seconds) +
+      ' · Tiba ' +
+      arrival(seconds);
     if (distance(here, points.at(-1)!) < Math.max(20, fix.coords.accuracy)) {
-      step.textContent = 'Dekat tujuan · ' + navigatingTo;
+      meter.value = 1;
+      symbol.dataset.turn = 'finish';
+      context.textContent = 'Perjalanan selesai';
+      step.textContent = 'Dekat tujuan · ' + title;
+      follow.hidden = true;
+      saveTravel(null);
       summary.textContent =
         'Periksa titik akhir di sekitar kamu · © openrouteservice';
       if (watch !== undefined) navigator.geolocation.clearWatch(watch);
       watch = undefined;
     }
   }
-  start.onclick = () => {
+  function beginNavigation() {
     if (!route) return;
     cancelAnimationFrame(frame);
     line(map, 'guide', route.points, '#7434e2', 7);
@@ -235,14 +256,20 @@ export function mountDirections(map: GLMap) {
     center();
     start.hidden = true;
     step.textContent = 'Menunggu GPS…';
+    const current = route;
     watch = navigator.geolocation.watchPosition(
-      locate,
+      (fix) => {
+        if (current === route) locate(fix);
+      },
       () => {
+        if (current !== route) return;
         step.textContent = 'GPS tidak tersedia. Periksa izin lokasi.';
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
     );
-  };
+    persist();
+  }
+  start.onclick = beginNavigation;
   map.on('style.load', () => {
     if (route) {
       line(map, 'guide', route.points, '#7434e2', 7);
@@ -250,63 +277,37 @@ export function mountDirections(map: GLMap) {
         line(map, 'covered', route.points.slice(0, progress + 1), '#897e9e', 7);
     }
   });
-  const controls = $$<HTMLButtonElement>('[data-route-mode]');
-  function loading(active: boolean) {
-    sheet.setAttribute('aria-busy', String(active));
-    controls.forEach((b) => (b.disabled = active));
-  }
-  for (const button of controls)
-    button.onclick = async () => {
-      end();
-      const task = generation;
-      loading(true);
-      try {
-        status.textContent = 'Mencari posisi awal…';
-        const { coords } = await readPosition();
-        if (task !== generation || !sheet.open) return;
-        if (coords.accuracy > 100)
-          throw Error('Gunakan GPS presisi untuk menentukan titik awal.');
-        if (
-          coords.accuracy <= 30 &&
-          distance([coords.longitude, coords.latitude], destination) < 15
-        ) {
-          status.textContent =
-            'Kamu sudah di dekat tujuan. Periksa titiknya di peta.';
-          return;
-        }
-        status.textContent = 'Menghitung rute…';
-        const result = await api<Route>('/api/directions', 'POST', {
-          profile: button.dataset.routeMode,
-          from: [coords.longitude, coords.latitude],
-          to: destination,
-        });
-        if (task !== generation || !sheet.open) return;
-        if (result.points.length < 2 || result.summary.distance < 1)
-          throw Error('Lokasi awal dan tujuan berada di titik rute yang sama.');
-        sheet.close();
-        latest = [coords.longitude, coords.latitude];
-        route = result;
-        draw(result);
-      } catch (error) {
-        if (task !== generation || !sheet.open) return;
-        status.textContent =
-          error instanceof Error
-            ? error.message
-            : 'Periksa izin GPS lalu coba lagi.';
-      } finally {
-        if (task === generation) loading(false);
-      }
-    };
-  sheet.addEventListener('close', () => {
-    generation++;
-    loading(false);
-  });
-  return (point: Point, name: string) => {
+  const pick = routePicker((data, from, to, name, chosen) => {
     end();
-    destination = point;
+    destination = to;
     title = name;
-    status.textContent = help;
-    $('#route-dest')!.textContent = name;
-    openDialog('route-options');
-  };
+    mode = chosen;
+    route = data;
+    latest = from;
+    draw(route);
+    persist();
+  });
+  recalc.onclick = () => void pick(destination, title);
+  function restore() {
+    const saved = readTravel();
+    if (!saved) {
+      if (route) end();
+      return;
+    }
+    if (route) end();
+    ({ title, mode, destination, progress, route } = saved);
+    latest = route.points[progress] || route.points[0];
+    draw(route, true);
+    if (saved.started) beginNavigation();
+    else persist();
+  }
+  if (map.isStyleLoaded()) restore();
+  else
+    map.once('style.load', () => {
+      if (!route) restore();
+    });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) restore();
+  });
+  return (point: Point, name: string) => void pick(point, name);
 }

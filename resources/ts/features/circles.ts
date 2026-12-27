@@ -1,3 +1,4 @@
+import { showActivity } from './circle-activity';
 import { api } from '../http';
 import { iconify } from '../icons';
 import {
@@ -6,7 +7,6 @@ import {
   busy,
   closeDialog,
   confirmAction,
-  escapeHtml,
   formError,
   onActions,
   openDialog,
@@ -15,7 +15,7 @@ import {
 
 // PIC Fijar (FR04). Tombol pada circle-list.blade.php memberi ID lewat data-id.
 // ui.ts meneruskan klik ke handler di bawah berdasarkan nama data-action.
-type Member = { name: string; state: string };
+
 let inviteCircle = 0;
 const badgeForm = $<HTMLFormElement>('#circle-badge-form');
 const photoForm = $<HTMLFormElement>('#circle-photo-form');
@@ -108,17 +108,8 @@ onActions({
     openDialog('circle-badge-dialog');
   },
   // Muat anggota circle dari server sebelum mengisi dialog anggota.
-  async members(button, id) {
-    // Nama anggota berasal dari data pengguna, jadi escape sebelum memasukkannya ke HTML.
-    const members = await api<Member[]>(`/api/circles/${id}`);
-    $('#members-title')!.textContent = button.dataset.name || 'Anggota circle';
-    $('#members-list')!.innerHTML = members
-      .map(
-        (member) =>
-          `<div class="person-row"><span class="avatar">${escapeHtml(member.name.charAt(0))}</span><span><strong>${escapeHtml(member.name)}</strong><small>${member.state === 'accepted' ? 'Sudah bergabung' : 'Menunggu undangan'}</small></span></div>`,
-      )
-      .join('');
-    openDialog('members-dialog');
+  members(button, id) {
+    showActivity(button, Number(id));
   },
   // Minta konfirmasi, panggil controller, lalu ambil daftar circle yang baru.
   leave(_button, id) {

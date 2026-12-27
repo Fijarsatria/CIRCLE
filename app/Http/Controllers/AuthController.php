@@ -75,6 +75,8 @@ class AuthController extends Controller
     {
         // Cabut juga izin di server, sehingga koordinat lama tidak tetap terlihat penerima.
         $sharing->stop($request->user()->id);
+        DB::table('push_devices')
+            ->where('session_hash', hash('sha256', $request->session()->getId()))->delete();
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

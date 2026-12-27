@@ -1,3 +1,4 @@
+import { clearPublishedDraft } from './features/drafts';
 import { $, $$, busy, closeDialog, formError, toast } from './ui';
 
 export class RequestError extends Error {
@@ -130,6 +131,9 @@ for (const form of $$<HTMLFormElement>('form[data-api]'))
       if (form.dataset.api === '/api/venues') form.reset();
       if (form.dataset.api === '/api/reports') {
         document.dispatchEvent(new Event('circle:notifications-changed'));
+      }
+      if (form.hasAttribute('data-moment-create') && result.id) {
+        await clearPublishedDraft();
       }
       const dialog = form.closest('dialog');
       if (dialog) closeDialog(dialog);

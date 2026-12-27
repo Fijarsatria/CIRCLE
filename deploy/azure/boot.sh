@@ -14,6 +14,9 @@ if [ ! -e /home/data/venues-initialized ]; then
 fi
 # F1 has few workers. Use the regular three-second location refresh instead of holding PHP connections open.
 export CIRCLE_LIVE_STREAM=false
+# Simpan identitas push di volume persisten App Service agar langganan tetap berlaku setelah rilis.
+export CIRCLE_PUSH_FILE=/home/data/storage/app/private/circle-vapid.json
+php artisan circle:push-setup
 php artisan config:cache
 php artisan view:cache
 

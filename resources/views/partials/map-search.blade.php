@@ -18,9 +18,6 @@
       </div>
     </section>
   </form>
-  <button type="button" class="atlas-layer" data-open="basemaps" aria-label="Lapisan dan tampilan peta"
-    title="Lapisan peta"><i data-lucide="layers"></i></button>
-  @auth<button type="button" class="sos-trigger" data-open="sos-sheet" aria-label="Kirim SOS">SOS</button>@endauth
 </div>
 <dialog class="sheet phone-sheet" id="map-more">
   <div class="dialog-heading">
