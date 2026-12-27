@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Discovery;
+use App\Services\GroupDirectory;
 use App\Services\Venues;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
@@ -12,17 +13,19 @@ use Illuminate\Support\Facades\DB;
 // Aksi simpan, kirim, dan hapus ditangani controller fitur pada rute /api.
 class PageController extends Controller
 {
+    public function __construct(private GroupDirectory $groups, private Visibility $visibility) {}
+
     // GET / atau /discover. Kedua URL memakai tampilan peta yang sama.
-    public function discover(Request $request, Visibility $visibility)
+    public function discover(Request $request)
     {
         return view('pages.map', [
             ...$this->layoutData('discover', $request),
-            'moments' => $visibility->recentMoments($request->user(), $request->integer('moment')),
+            'moments' => $this->visibility->recentMoments($request->user(), $request->integer('moment')),
         ]);
     }
 
     // GET /map. Blade menerima momen yang boleh dilihat; posisi live diminta terpisah.
-    public function map(Request $request, Visibility $visibility)
+    public function map(Request $request)
     {
         // Tautan Tempat tersimpan membawa ID. Ambil koordinat hanya jika tempat ini milik akun.
         $savedPlace = null;
@@ -37,7 +40,7 @@ class PageController extends Controller
         // Key moments menjadi $moments di map.blade.php. Blade memasukkannya sebagai JSON.
         return view('pages.map', [
             ...$this->layoutData('map', $request),
-            'moments' => $visibility->recentMoments($request->user(), $request->integer('moment')),
+            'moments' => $this->visibility->recentMoments($request->user(), $request->integer('moment')),
             'savedPlace' => $savedPlace,
         ]);
     }
@@ -59,7 +62,7 @@ class PageController extends Controller
     }
 
     // GET /moments. Feed dan pin momen di peta memakai aturan audiens yang sama.
-    public function moments(Request $request, Visibility $visibility, Discovery $discovery)
+    public function moments(Request $request, Discovery $discovery)
     {
         $viewer = $request->user();
         $feed = $request->query('feed');
@@ -75,7 +78,7 @@ class PageController extends Controller
             'author' => $author,
             ...$this->layoutData('moments', $request),
             'feed' => $feed,
-            'moments' => $visibility->recentMoments($viewer, $request->integer('moment'), $feed, $author?->id),
+            'moments' => $this->visibility->recentMoments($viewer, $request->integer('moment'), $feed, $author?->id),
             'focusMoment' => $request->integer('moment'),
         ]);
     }
@@ -94,14 +97,9 @@ class PageController extends Controller
     public function chat(Request $request)
     {
         $viewerId = $request->user()->id;
-        $peers = DB::table('friendships')->where('state', 'accepted')
-            ->where(fn ($pair) => $pair->where('sender_id', $viewerId)->orWhere('receiver_id', $viewerId))
-            ->selectRaw('case when sender_id=? then receiver_id else sender_id end as peer', [$viewerId]);
         $latest = DB::table('messages')->where(fn ($pair) => $pair->where('sender_id', $viewerId)->orWhere('receiver_id', $viewerId))
             ->selectRaw('case when sender_id=? then receiver_id else sender_id end as peer, max(id) as last_id', [$viewerId])->groupBy('peer');
-        $friends = DB::table('users as u')->where('u.status', 'active')->whereIn('u.id', $peers)
-            ->whereNotIn('u.id', DB::table('blocks')->where('user_id', $viewerId)->select('blocked_id'))
-            ->whereNotIn('u.id', DB::table('blocks')->where('blocked_id', $viewerId)->select('user_id'))
+        $friends = DB::table('users as u')->whereIn('u.id', $this->visibility->activeFriendIds($viewerId))
             ->leftJoinSub($latest, 'recent', 'recent.peer', '=', 'u.id')->leftJoin('messages as last_msg', 'last_msg.id', '=', 'recent.last_id')
             ->orderByDesc('recent.last_id')->orderBy('u.name')
             ->get(['u.id', 'u.name', 'u.avatar_path', 'last_msg.body as preview', 'last_msg.sender_id']);
@@ -135,12 +133,7 @@ class PageController extends Controller
         $viewerId = $request->user()?->id;
         // Ambil status keanggotaan bersama nama Circle. Halaman menampilkan undangan,
         // sedangkan dropdown dialog mengambil bagian yang berstatus accepted.
-        $circles = $viewerId
-            ? DB::table('circles as c')
-                ->join('circle_members as cm', 'cm.circle_id', '=', 'c.id')
-                ->where('cm.user_id', $viewerId)
-                ->get(['c.*', 'cm.state'])
-            : collect();
+        $circles = $viewerId ? $this->groups->circles($viewerId)->get() : collect();
 
         $venues = in_array($page, ['discover', 'map', 'moments']) ? Venues::directory($viewerId)->get() : collect();
         $tagOptions = in_array($page, ['discover', 'map', 'moments']) ? $venues
@@ -149,14 +142,10 @@ class PageController extends Controller
         $trusted = collect();
         $contacts = collect();
         if ($viewerId) {
-            $relations = DB::table('friendships')->where('state', 'accepted')->where(fn ($q) => $q->where('sender_id', $viewerId)->orWhere('receiver_id', $viewerId))
-                ->selectRaw('case when sender_id=? then receiver_id else sender_id end as peer', [$viewerId]);
-            $available = DB::table('users')->where('status', 'active')->where('id', '!=', $viewerId)
-                ->whereNotIn('id', DB::table('blocks')->where('user_id', $viewerId)->select('blocked_id'))
-                ->whereNotIn('id', DB::table('blocks')->where('blocked_id', $viewerId)->select('user_id'));
-            $trusted = (clone $available)->whereIn('id', $relations)->orderBy('name')->get(['id', 'name', 'avatar_path']);
+            $available = $this->visibility->availableUsers($viewerId);
+            $trusted = DB::table('users')->whereIn('id', $this->visibility->activeFriendIds($viewerId))->orderBy('name')->get(['id', 'name', 'avatar_path']);
             if (in_array($page, ['map', 'discover'])) {
-                $contacts = $available->whereIn('id', app(Visibility::class)->sharedCircles($viewerId)->select('peer.user_id'))->orderBy('name')->get(['id', 'name', 'avatar_path']);
+                $contacts = $available->whereIn('id', $this->visibility->sharedCircles($viewerId)->select('peer.user_id'))->orderBy('name')->get(['id', 'name', 'avatar_path']);
             }
         } elseif ($page === 'discover') {
             $contacts = DB::table('users')->where(['role' => 'user', 'visibility' => 'public', 'status' => 'active'])->orderBy('name')->limit(14)->get(['id', 'name', 'avatar_path']);
@@ -167,7 +156,12 @@ class PageController extends Controller
                 ->orderBy('name')->limit(12)->get(['id', 'name', 'avatar_path']);
         }
 
-        $communities = $viewerId && in_array($page, ['chat', 'circles']) ? CommunityController::directory($viewerId)->get() : collect();
+        $communities = collect();
+        $needsRooms = $page === 'chat' || ($page === 'circles' && ! $request->boolean('fragment'));
+        if ($viewerId && $needsRooms) {
+            $communities = $this->groups->communities($viewerId)
+                ->when($page === 'chat', fn ($q) => $q->whereNotNull('mine.joined_at'))->get();
+        }
 
         return compact('communities', 'page', 'circles', 'venues', 'tagOptions', 'trusted', 'contacts', 'suggested');
     }

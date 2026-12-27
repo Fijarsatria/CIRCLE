@@ -51,7 +51,6 @@ class VenueController extends Controller
         abort_unless($place, 404);
         abort_if($place->owner_id === $user, 403, 'Kamu tidak bisa menilai tempat yang kamu ajukan.');
         $key = ['user_id' => $user, 'venue_id' => $venue];
-        $old = DB::table('venue_ratings')->where($key)->value('photo_path');
         $path = $request->file('photo')?->store('reviews', 'local');
         abort_if($path === false, 503);
         $changes = ['stars' => $data['stars'], 'updated_at' => now()];
@@ -62,7 +61,14 @@ class VenueController extends Controller
             $changes['photo_path'] = $path;
         }
         try {
-            DB::table('venue_ratings')->upsert([...$key, ...$changes, 'created_at' => now()], array_keys($key), array_keys($changes));
+            // Dua penyimpanan beruntun harus menghapus foto yang benar-benar diganti.
+            $old = DB::transaction(function () use ($user, $key, $changes) {
+                DB::table('users')->where('id', $user)->lockForUpdate()->first();
+                $previous = DB::table('venue_ratings')->where($key)->value('photo_path');
+                DB::table('venue_ratings')->upsert([...$key, ...$changes, 'created_at' => now()], array_keys($key), array_keys($changes));
+
+                return $previous;
+            }, 3);
         } catch (\Throwable $error) {
             if ($path) {
                 Storage::disk('local')->delete($path);
@@ -79,11 +85,8 @@ class VenueController extends Controller
     private function visibleReviews(Request $request, int $venue)
     {
         abort_unless(Venues::published()->where('v.id', $venue)->exists(), 404);
-        $user = $request->user()?->id;
 
-        return DB::table('venue_ratings as r')->join('users as u', 'u.id', '=', 'r.user_id')->where(['r.venue_id' => $venue, 'u.status' => 'active'])
-            ->when($user, fn ($q) => $q->whereNotIn('u.id', DB::table('blocks')->where('user_id', $user)->select('blocked_id'))
-                ->whereNotIn('u.id', DB::table('blocks')->where('blocked_id', $user)->select('user_id')));
+        return Venues::reviews($request->user()?->id)->where('r.venue_id', $venue);
     }
 
     public function reviews(Request $request, int $venue)
@@ -103,6 +106,6 @@ class VenueController extends Controller
         $path = $this->visibleReviews($request, $venue)->where('u.id', $author)->value('r.photo_path');
         abort_unless($path && Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('local')->response($path,headers: ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return Storage::disk('local')->response($path, headers: ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

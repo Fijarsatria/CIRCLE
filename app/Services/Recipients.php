@@ -11,8 +11,8 @@ class Recipients
     public function __construct(private Visibility $visibility) {}
 
     public const RULES = [
-        'circles' => 'sometimes|array|max:30', 'circles.*' => 'integer|min:1|distinct',
-        'friends' => 'sometimes|array|max:50', 'friends.*' => 'integer|min:1|distinct',
+        'circles' => 'sometimes|array|list|max:30', 'circles.*' => 'integer|min:1|distinct',
+        'friends' => 'sometimes|array|list|max:50', 'friends.*' => 'integer|min:1|distinct',
     ];
 
     public function resolve(int $user, array $targets, bool $strict = false): Collection
@@ -20,7 +20,7 @@ class Recipients
         $circles = collect($targets['circles'] ?? [])->map(fn ($id) => (int) $id);
         $friends = collect($targets['friends'] ?? [])->map(fn ($id) => (int) $id);
         $allowed = DB::table('circle_members')->where(['user_id' => $user, 'state' => 'accepted'])->whereIn('circle_id', $circles)->pluck('circle_id');
-        $ok = $friends->filter(fn ($id) => $this->visibility->friends($user, $id));
+        $ok = $this->visibility->activeFriendIds($user)->whereIn('id', $friends)->pluck('id');
         if ($strict && ($ok->count() !== $friends->count() || $allowed->count() !== $circles->count())) {
             throw ValidationException::withMessages(['targets' => 'Periksa kembali pertemanan dan keanggotaan Circle.']);
         }

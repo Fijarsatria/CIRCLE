@@ -22,7 +22,12 @@ if (spaces) {
         link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    $('.workspace')!.scrollTop = 0;
+    // Tautan notifikasi membawa ID Circle supaya pengguna langsung melihat undangan yang dimaksud.
+    const invitation = /^#circle-\d+$/.test(location.hash)
+      ? document.getElementById(location.hash.slice(1))
+      : null;
+    if (invitation) invitation.scrollIntoView({ block: 'nearest' });
+    else $('.workspace')!.scrollTop = 0;
   }
   switchSection();
   window.addEventListener('hashchange', switchSection);

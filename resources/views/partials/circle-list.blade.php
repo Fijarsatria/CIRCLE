@@ -3,7 +3,7 @@
 <div id="circle-list" class="circle-grid">
   @forelse($circles as $circle)
     @php($badge = \App\Services\CircleBadge::make($circle->id, $circle->name, $circle->accent))
-    <article class="circle-card">
+    <article class="circle-card" id="circle-{{ $circle->id }}">
       <div class="circle-art" style="--circle-color:{{ $badge['color'] }}">
         <span class="circle-badge-initials" aria-hidden="true">
           {{ $badge['initials'] }}
@@ -11,7 +11,7 @@
             <img src="/circles/{{ $circle->id }}/photo" alt="" width="46" height="46" decoding="async" data-avatar-image>
           @endif
         </span>
-        <span>{{ ['invited' => 'Undangan baru', 'left' => 'Sudah keluar', 'declined' => 'Undangan ditolak'][$circle->state] ?? ($circle->owner_id === auth()->id() ? 'Pemilik' : 'Anggota') }}</span>
+        <span>{{ $circle->state === 'invited' ? 'Undangan baru' : ($circle->owner_id === auth()->id() ? 'Pemilik' : 'Anggota') }}</span>
         @if ($circle->state === 'accepted' && $circle->owner_id === auth()->id())
           <div class="circle-tools">
             <button type="button" class="icon-btn" data-action="edit-circle-photo" data-id="{{ $circle->id }}"

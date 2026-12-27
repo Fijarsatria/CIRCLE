@@ -126,6 +126,18 @@ class FriendController extends Controller
             DB::table('blocks')->insert([...$key, 'reason' => $data['reason'] ?? null]);
             DB::table('friend_shares')->where(['user_id' => $id, 'friend_id' => $user])
                 ->orWhere(fn ($q) => $q->where(['user_id' => $user, 'friend_id' => $id]))->delete();
+            // Membuka blokir nanti tidak boleh menghidupkan undangan lama atau badge chat yang tak bisa dibuka.
+            foreach ([[$id, $user], [$user, $id]] as [$owner,$peer]) {
+                $pending = DB::table('circle_members')->where(['user_id' => $peer, 'state' => 'invited'])
+                    ->whereIn('circle_id', DB::table('circles')->where('owner_id', $owner)->select('id'));
+                $circles = (clone $pending)->lockForUpdate()->pluck('circle_id');
+                $pending->update(['state' => 'declined', 'updated_at' => now()]);
+                foreach ($circles as $circle) {
+                    $this->inbox->resolveInvitation($peer, $circle);
+                }
+                DB::table('user_notifications')->where(['user_id' => $owner, 'type' => 'chat', 'url' => '/chat?with='.$peer])
+                    ->whereNull('read_at')->update(['read_at' => now()]);
+            }
             $relationships = $this->friendshipPair($id, $user)->whereIn('state', ['pending', 'accepted']);
             $pendingRequests = (clone $relationships)->where('state', 'pending')->lockForUpdate()->get(['id', 'receiver_id']);
             $relationships->update(['state' => 'declined', 'updated_at' => now()]);

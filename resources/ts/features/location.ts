@@ -1,5 +1,23 @@
 import { api, RequestError } from '../http';
-import { iconify } from '../icons';
+import {
+  audience,
+  recipients,
+  recipientLabel,
+  updateRecipientChoices,
+} from './location/recipients';
+import {
+  type Share,
+  currentSession,
+  consent,
+  consentKey,
+  deviceKey,
+  deviceShare,
+  saveTabSession,
+  rememberConsent,
+  rememberSession,
+  savedAudience,
+  rememberAudience,
+} from './location/session';
 import {
   $,
   busy,
@@ -11,20 +29,9 @@ import {
   userId,
 } from '../ui';
 
-type Share = {
-  token: string;
-  circle: string;
-  circleId?: number;
-  ids?: number[];
-  notify?: boolean;
-  automatic?: boolean;
-};
 type ShareState =
   'private' | 'waiting' | 'live' | 'accuracy' | 'retry' | 'paused' | 'stopping';
 
-const storageKey = `circle.live.${userId}`;
-const consentKey = `circle.live-consent.${userId}`;
-const deviceKey = `circle.live-session.${userId}`;
 const form = $<HTMLFormElement>('#share-form');
 const dialog = form?.closest('dialog');
 const progress = $('#share-progress');
@@ -45,7 +52,7 @@ const states: Record<ShareState, string> = {
   stopping: 'Menghentikan berbagi',
 };
 
-let share: Share | null = null;
+let share: Share | null = currentSession();
 let state: ShareState = 'private';
 let watchId: number | null = null;
 let generation = 0;
@@ -59,54 +66,6 @@ let refreshing = false;
 let latest: GeolocationPosition | undefined;
 let queued: GeolocationPosition | undefined;
 let sendTimer: number | undefined;
-
-try {
-  const saved = userId && sessionStorage.getItem(storageKey);
-  if (saved)
-    share = saved.startsWith('{')
-      ? (JSON.parse(saved) as Share)
-      : { token: saved, circle: '' };
-} catch {}
-if (share?.automatic && !consent()) share = null;
-
-function consent(): number {
-  try {
-    return Number(localStorage.getItem(consentKey)) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function rememberConsent(circleId: number, enabled: boolean) {
-  try {
-    if (enabled) localStorage.setItem(consentKey, String(circleId));
-    else localStorage.removeItem(consentKey);
-  } catch {}
-}
-
-function deviceShare(): Share | null {
-  try {
-    const saved = JSON.parse(
-      localStorage.getItem(deviceKey) ?? 'null',
-    ) as Share | null;
-    return saved?.circleId === consent() ? saved : null;
-  } catch {
-    return null;
-  }
-}
-
-function rememberSession(value: Share | null, replacedToken?: string) {
-  try {
-    if (value?.automatic)
-      localStorage.setItem(deviceKey, JSON.stringify(value));
-    else if (
-      !replacedToken ||
-      (JSON.parse(localStorage.getItem(deviceKey) ?? 'null') as Share | null)
-        ?.token === replacedToken
-    )
-      localStorage.removeItem(deviceKey);
-  } catch {}
-}
 
 function setState(next: ShareState) {
   state = next;
@@ -160,10 +119,7 @@ function setShare(value: Share | null) {
   share = value;
   lastSent = -Infinity;
   retryAt = 0;
-  try {
-    if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
-    else sessionStorage.removeItem(storageKey);
-  } catch {}
+  saveTabSession(value);
   renderSharing();
 }
 
@@ -266,19 +222,23 @@ async function sendLatest() {
       notifyMap();
     }
   } catch (error) {
-    if (share?.token !== token) return;
+    if (share?.token !== token || generation !== current) return;
     if (
       error instanceof RequestError &&
       [401, 403, 409, 419].includes(error.status)
     ) {
       pauseWatch();
-      rememberSession(null, token);
-      if (error.status === 403) rememberConsent(0, false);
-      setShare(null);
-      if (error.status === 409 && consent() && !autoAttempted)
-        void startAutomatically();
-      else
-        toast('Sesi lokasi berakhir. Kamu bisa mulai berbagi lagi dari peta.');
+      // Sesi yang dihentikan perangkat lain tidak boleh diaktifkan lagi oleh tab lama.
+      const synced = deviceShare();
+      if (synced && synced.token !== token) {
+        setShare(synced);
+        watchPosition();
+      } else {
+        rememberSession(null, token);
+        rememberConsent(0, false);
+        setShare(null);
+        toast('Sesi lokasi berakhir. Mulai lagi dari peta jika ingin berbagi.');
+      }
       notifyMap();
     } else if (generation === current) {
       setState('retry');
@@ -394,18 +354,20 @@ async function activateShare(
     'POST',
     {
       mode: 'live',
-      ...(ids.some((n) => n > 0)
-        ? { circle_ids: ids.filter((n) => n > 0) }
-        : {}),
-      ...(ids.some((n) => n < 0)
-        ? { friend_ids: ids.filter((n) => n < 0).map(Math.abs) }
-        : {}),
+      ...audience(ids),
       notify_stop: notify,
     },
   );
-  if (!stillAllowed()) {
+  if (!stillAllowed() || document.hidden) {
+    // Server sudah mengganti daftar penerima. Dialog yang dibatalkan tidak boleh memulihkan sesi lama.
+    if (share) {
+      pauseWatch();
+      setShare(null);
+    }
+    rememberSession(null);
+    rememberConsent(0, false);
     await api('/api/location/stop', 'POST', { live_token: result.live_token });
-    return;
+    return false;
   }
   pauseWatch();
   const next = {
@@ -416,24 +378,12 @@ async function activateShare(
     ids,
     notify,
   };
+  rememberAudience(ids, notify, automatic);
   rememberSession(next);
   setShare(next);
   watchPosition();
   receivePosition(position);
-}
-
-// Positive keys are Circles. Negative keys identify individual friends, only in this device's preferences.
-function recipients() {
-  return Array.from(
-    document.querySelectorAll<HTMLOptionElement>('#share-form select option'),
-  ).filter((item) => Number(item.value));
-}
-function recipientLabel(ids: number[]) {
-  return ids.length > 1
-    ? ids.length + ' penerima'
-    : recipients()
-        .find((o) => Number(o.value) === ids[0])
-        ?.textContent?.trim() || 'Penerima';
+  return true;
 }
 
 async function startAutomatically() {
@@ -453,17 +403,7 @@ async function startAutomatically() {
     rememberSession(null);
     return;
   }
-  let ids = [circleId],
-    notify = false;
-  try {
-    const pref = JSON.parse(
-      localStorage.getItem(consentKey + '.groups') || 'null',
-    );
-    if (pref?.ids?.[0] === circleId) {
-      ids = pref.ids;
-      notify = pref.notify;
-    }
-  } catch {}
+  const { ids, notify } = savedAudience(circleId);
   const options = recipients();
   if (ids.some((id) => !options.some((o) => Number(o.value) === id))) {
     rememberConsent(0, false);
@@ -536,7 +476,7 @@ form?.addEventListener('submit', async (event) => {
     )
       return;
     progress!.textContent = 'Mengaktifkan sesi berbagi…';
-    await activateShare(
+    const started = await activateShare(
       circleId,
       circleName,
       automatic,
@@ -545,16 +485,7 @@ form?.addEventListener('submit', async (event) => {
       ids,
       notify,
     );
-    if (share) {
-      try {
-        localStorage.setItem(
-          consentKey + '.groups',
-          JSON.stringify({ ids, notify }),
-        );
-      } catch {}
-      rememberConsent(circleId, automatic);
-      closeDialog(dialog);
-    }
+    if (started) closeDialog(dialog);
   } catch (error) {
     if (dialog?.open) formError(form, new Error(locationError(error)));
   } finally {
@@ -563,72 +494,6 @@ form?.addEventListener('submit', async (event) => {
     progress!.hidden = true;
   }
 });
-
-function updateRecipientChoices() {
-  if (!form) return;
-  const options = recipients();
-  form.hidden = !options.length;
-  $('#share-no-circle')!.hidden = !!options.length;
-  const list = $('#live-options')!;
-  list.replaceChildren();
-  list.scrollTop = 0;
-  const search = $<HTMLInputElement>('#live-search')!;
-  search.value = '';
-  search.hidden = options.length < 6;
-  const missing = document.createElement('p');
-  missing.id = 'live-missing';
-  missing.textContent = 'Tidak ada penerima yang cocok.';
-  missing.hidden = true;
-  search.oninput = () => {
-    const term = search.value.trim().toLocaleLowerCase('id');
-    for (const item of list.querySelectorAll('label')) {
-      item.hidden = !item.textContent?.toLocaleLowerCase('id').includes(term);
-    }
-    for (const section of list.querySelectorAll('section'))
-      section.hidden = !section.querySelector('label:not([hidden])');
-    missing.hidden = !!list.querySelector('label:not([hidden])');
-    list.scrollTop = 0;
-  };
-  const count = () => {
-    $('#live-total')!.textContent =
-      list.querySelectorAll('input:checked').length + ' dipilih';
-  };
-  for (const isFriend of [true, false]) {
-    const group = options.filter((o) => Number(o.value) < 0 === isFriend);
-    if (!group.length) continue;
-    const heading = document.createElement('h3');
-    heading.textContent = isFriend ? 'Teman' : 'Circle';
-    const section = document.createElement('section');
-    section.append(heading);
-    list.append(section);
-    for (const option of group) {
-      const label = document.createElement('label');
-      const avatar = document.createElement('span');
-      avatar.className = isFriend ? 'live-monogram' : 'live-monogram group';
-      avatar.textContent =
-        option.textContent?.trim().charAt(0).toUpperCase() || '';
-      const name = document.createElement('strong');
-      name.textContent = option.textContent?.trim() || '';
-      const check = document.createElement('input');
-      check.type = 'checkbox';
-      check.value = option.value;
-      check.checked =
-        !!share &&
-        (share.ids ?? [share.circleId]).includes(Number(option.value));
-      check.onchange = count;
-      label.append(avatar, name, check);
-      section.append(label);
-    }
-  }
-  list.append(missing);
-  count();
-  $<HTMLInputElement>('[name=auto_share]', form)!.checked = !!share?.automatic;
-  $<HTMLInputElement>('[name=notify_stop]', form)!.checked = !!share?.notify;
-  $('#stop-live')!.hidden = !share;
-  $('.btn-primary', form)!.textContent = share
-    ? 'Perbarui penerima'
-    : 'Mulai berbagi';
-}
 
 onActions({
   share() {
@@ -639,7 +504,7 @@ onActions({
       renderSharing();
       return;
     }
-    updateRecipientChoices();
+    updateRecipientChoices(form, share);
     if (form) $('.form-error', form)!.hidden = true;
     openDialog('share-location');
   },
@@ -665,9 +530,12 @@ if (userId && document.body.dataset.accountStatus === 'active') {
       clearTimeout(sendTimer);
       sendTimer = undefined;
     }
-    if (latest && Date.now() - latest.timestamp < 20000)
-      receivePosition(latest);
-    else void renewPosition();
+    // receivePosition menolak timestamp yang sama. Jadwalkan ulang antrean yang gagal tanpa membuat sampel palsu.
+    if (queued && Date.now() - queued.timestamp < 20000) scheduleSend();
+    else {
+      queued = undefined;
+      void renewPosition();
+    }
   });
   window.addEventListener('pagehide', pauseWatch);
   window.addEventListener('pageshow', () => {
@@ -684,7 +552,12 @@ if (userId && document.body.dataset.accountStatus === 'active') {
     }
   });
   window.addEventListener('storage', (event) => {
-    if (event.key !== consentKey && event.key !== deviceKey) return;
+    if (
+      event.key !== null &&
+      event.key !== consentKey &&
+      event.key !== deviceKey
+    )
+      return;
     if (share?.automatic && !consent()) {
       pauseWatch();
       setShare(null);
@@ -707,6 +580,7 @@ if (userId && document.body.dataset.accountStatus === 'active') {
       target.getAttribute('action') === '/logout'
     ) {
       pauseWatch();
+      rememberConsent(0, false);
       rememberSession(null);
       setShare(null);
     }

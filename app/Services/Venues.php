@@ -18,10 +18,19 @@ class Venues
             ->where(fn ($q) => $q->whereNull('v.owner_id')->orWhereIn('v.owner_id', DB::table('users')->where('status', 'active')->select('id')));
     }
 
+    // Daftar, jumlah bintang, dan foto harus mengikuti filter akun yang sama.
+    public static function reviews(?int $viewer): Builder
+    {
+        return DB::table('venue_ratings as r')->join('users as u', 'u.id', '=', 'r.user_id')
+            ->where('u.status', 'active')
+            ->when($viewer, fn ($q) => $q
+                ->whereNotIn('r.user_id', DB::table('blocks')->where('user_id', $viewer)->select('blocked_id'))
+                ->whereNotIn('r.user_id', DB::table('blocks')->where('blocked_id', $viewer)->select('user_id')));
+    }
+
     public static function directory(?int $user): Builder
     {
-        $ratings = DB::table('venue_ratings as r')->join('users as voter', 'voter.id', '=', 'r.user_id')
-            ->where('voter.status', 'active')->groupBy('r.venue_id')
+        $ratings = self::reviews($user)->groupBy('r.venue_id')
             ->selectRaw('r.venue_id, count(*) as votes, round(avg(r.stars),1) as score, max(case when r.user_id = ? then r.stars end) as mine', [$user ?? 0]);
 
         return self::published()->leftJoinSub($ratings, 'scores', 'scores.venue_id', '=', 'v.id')
@@ -44,9 +53,7 @@ class Venues
     public static function nearby(int $id, float $latitude, float $longitude): object
     {
         $venue = self::published()->where('v.id', $id)->first();
-        $a = $venue ? sin(deg2rad($latitude - $venue->latitude) / 2) ** 2
-            + cos(deg2rad($latitude)) * cos(deg2rad($venue->latitude)) * sin(deg2rad($longitude - $venue->longitude) / 2) ** 2 : 1;
-        if (! $venue || 12742000 * asin(sqrt(min(1, $a))) > self::RANGE) {
+        if (! $venue || GeoDistance::meters([$longitude, $latitude], [$venue->longitude, $venue->latitude]) > self::RANGE) {
             throw ValidationException::withMessages(['venue_id' => 'Pilih tempat dalam radius '.self::RANGE.' m atau gunakan posisi sekarang.']);
         }
 

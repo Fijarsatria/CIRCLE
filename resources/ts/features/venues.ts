@@ -28,6 +28,12 @@ function mountReviews(card: HTMLElement, id: string) {
   const list = $('.review-list', card)!;
   const form = $<HTMLFormElement>('.write-review form', card);
   let stars = 0;
+  let version = 0;
+  // Jika pengguna sudah mulai mengetik, respons GET yang terlambat tidak boleh mengubah draf.
+  let editing = false;
+  form?.addEventListener('input', () => {
+    editing = true;
+  });
   function choose(value: number) {
     stars = value;
     for (const el of $$('[data-value]', card)) {
@@ -39,8 +45,10 @@ function mountReviews(card: HTMLElement, id: string) {
     }
   }
   async function refresh() {
+    const current = ++version;
     try {
       const reviews = await api<Review[]>(path + '/reviews');
+      if (current !== version) return;
       list.innerHTML =
         reviews
           .map(
@@ -50,20 +58,26 @@ function mountReviews(card: HTMLElement, id: string) {
           .join('') || '<p>Belum ada ulasan. Bagikan pengalaman pertamamu.</p>';
       const mine = reviews.find((r) => r.mine);
       if (form && mine) {
-        choose(mine.stars);
-        $<HTMLTextAreaElement>('textarea', form)!.value = mine.text || '';
+        if (!editing) {
+          choose(mine.stars);
+          $<HTMLTextAreaElement>('textarea', form)!.value = mine.text || '';
+        }
         $('.venue-check', form)!.hidden = !mine.photo;
       }
     } catch {
-      list.textContent = 'Ulasan tidak dapat dimuat.';
+      if (current === version) list.textContent = 'Ulasan tidak dapat dimuat.';
     }
   }
   void refresh();
   if (!form) return;
   for (const el of $$('[data-value]', form))
-    el.onclick = () => choose(Number(el.dataset.value));
+    el.onclick = () => {
+      editing = true;
+      choose(Number(el.dataset.value));
+    };
   form.onsubmit = async (e) => {
     e.preventDefault();
+    if (form.getAttribute('aria-busy') === 'true') return;
     if (!stars) {
       formError(form, new Error('Pilih jumlah bintang dahulu.'));
       return;
@@ -77,6 +91,7 @@ function mountReviews(card: HTMLElement, id: string) {
       $('[data-score]', card)!.textContent =
         '★ ' + result.score + ' · ' + result.votes + ' penilaian';
       form.reset();
+      editing = false;
       $('.form-error', form)!.hidden = true;
       $<HTMLDetailsElement>('.write-review', card)!.open = false;
       toast('Ulasan tersimpan.');

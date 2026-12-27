@@ -21,20 +21,27 @@ class Visibility
             ->exists();
     }
 
-    // Hubungan pertemanan harus accepted dan kedua akun harus bebas dari blokir.
+    // Subquery ini dipakai juga saat penerima dipilih dalam jumlah banyak.
+    // Satu filter untuk kedua arah pertemanan mencegah perbedaan akses antara chat dan peta.
+    public function activeFriendIds(int $viewer): Builder
+    {
+        $peers = DB::table('friendships')->where('state', 'accepted')
+            ->where(fn ($pair) => $pair->where('sender_id', $viewer)->orWhere('receiver_id', $viewer))
+            ->selectRaw('case when sender_id = ? then receiver_id else sender_id end', [$viewer]);
+
+        return $this->availableUsers($viewer)->whereIn('id', $peers)->select('id');
+    }
+
+    public function availableUsers(int $viewer): Builder
+    {
+        return DB::table('users')->where('status', 'active')->where('id', '!=', $viewer)
+            ->whereNotIn('id', DB::table('blocks')->where('user_id', $viewer)->select('blocked_id'))
+            ->whereNotIn('id', DB::table('blocks')->where('blocked_id', $viewer)->select('user_id'));
+    }
+
     public function friends(int $user, int $other): bool
     {
-        if ($this->blocked($user, $other)) {
-            return false;
-        }
-
-        // Kurung pada where(fn ...) memastikan status accepted berlaku pada kedua arah undangan.
-        return DB::table('friendships')
-            ->where('state', 'accepted')
-            ->where(fn ($pair) => $pair
-                ->where(['sender_id' => $user, 'receiver_id' => $other])
-                ->orWhere(fn ($reverse) => $reverse->where(['sender_id' => $other, 'receiver_id' => $user])))
-            ->exists();
+        return $this->activeFriendIds($user)->where('id', $other)->exists();
     }
 
     // Cek anggota accepted melalui pasangan ID pengguna dan ID circle.

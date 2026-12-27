@@ -84,4 +84,22 @@ class SharedSpacesTest extends TestCase
         $this->deleteJson("/api/communities/$id/membership")->assertOk();
         $this->getJson($room)->assertForbidden();
     }
+
+    public function test_the_same_live_session_does_not_duplicate_a_friend_in_the_circle(): void
+    {
+        [$owner,$peer] = User::factory()->count(2)->create()->all();
+        DB::table('friendships')->insert(['sender_id' => $peer->id, 'receiver_id' => $owner->id, 'state' => 'accepted']);
+        $group = $this->circle($owner, [$peer]);
+        $token = $this->actingAs($owner)->postJson('/api/location/start', [
+            'mode' => 'live', 'friend_ids' => [$peer->id], 'circle_ids' => [$group],
+        ])->assertOk()->json('live_token');
+        $this->postJson('/api/location/update', ['live_token' => $token, 'latitude' => -6.9, 'longitude' => 107.6, 'accuracy' => 8])->assertOk();
+        $this->actingAs($peer)->getJson('/api/locations')->assertJsonCount(1)
+            ->assertJsonPath('0.circle_id', $group)->assertJsonMissingPath('0.live_token');
+        // Setelah keluar, izin pribadi masih berlaku. Nama grup tidak lagi ikut dikirim.
+        $this->postJson("/api/circles/$group/leave")->assertOk();
+        $this->getJson('/api/locations')->assertJsonCount(1)->assertJsonPath('0.circle_id', null);
+        $this->postJson('/api/block/'.$owner->id)->assertOk();
+        $this->getJson('/api/locations')->assertExactJson([]);
+    }
 }

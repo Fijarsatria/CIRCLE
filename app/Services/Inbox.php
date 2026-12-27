@@ -28,6 +28,22 @@ class Inbox
         ]);
     }
 
+    public function invitationUrl(int $circle): string
+    {
+        return '/circles#circle-'.$circle;
+    }
+
+    public function resolveInvitation(int $user, int $circle): void
+    {
+        $notices = DB::table('user_notifications')->where(['user_id' => $user, 'type' => 'circle'])->whereNull('read_at');
+        (clone $notices)->where('url', $this->invitationUrl($circle))->update(['read_at' => now()]);
+
+        // Notifikasi versi lama tidak memiliki ID Circle. Jangan tutup jika masih ada undangan lain.
+        if (! DB::table('circle_members')->where(['user_id' => $user, 'state' => 'invited'])->exists()) {
+            $notices->where('url', '/circles')->update(['read_at' => now()]);
+        }
+    }
+
     public function friendRequestUrl(int $friendship): string
     {
         return '/friends?request='.$friendship.'#friend-requests';

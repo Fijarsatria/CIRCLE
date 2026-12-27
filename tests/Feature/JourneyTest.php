@@ -205,6 +205,46 @@ class JourneyTest extends TestCase
         $this->get($url)->assertOk();
         $this->putJson($path.'/rating', ['stars' => 5, 'review' => 'Sangat enak', 'remove_photo' => 1])->assertOk();
         $this->get($url)->assertNotFound();
-        $this->getJson($path.'/reviews')->assertJsonCount(1)->assertJsonPath('0.text','Sangat enak');
+        $this->getJson($path.'/reviews')->assertJsonCount(1)->assertJsonPath('0.text', 'Sangat enak');
+    }
+
+    public function test_uncertain_fix_interrupts_boundary_confirmation(): void
+    {
+        $this->postJson('/api/places', ['name' => 'Rumah', 'latitude' => -6.9, 'longitude' => 107.6, 'circles' => $this->groups, 'radius' => 150])->assertOk();
+        $this->start();
+        $this->sample();
+        $this->sample();
+        $this->sample(-6.898);
+        $this->sample(-6.9, 0, 10, 80);
+        $this->sample(-6.898, 0, 10);
+        $this->assertDatabaseCount('user_notifications', 0);
+        $this->sample(-6.898);
+        $this->assertDatabaseCount('user_notifications', 1);
+    }
+
+    public function test_inactive_friend_is_not_a_valid_direct_recipient_on_update(): void
+    {
+        $this->token = $this->postJson('/api/location/start', ['mode' => 'live', 'friend_ids' => [$this->peer->id]])->assertOk()->json('live_token');
+        $this->sample();
+        DB::table('users')->where('id', $this->peer->id)->update(['status' => 'suspended']);
+        $this->postJson('/api/location/update', ['latitude' => -6.9, 'longitude' => 107.6, 'accuracy' => 5, 'live_token' => $this->token])->assertConflict();
+    }
+
+    public function test_sender_can_only_submit_one_circle_selector_and_lists_have_consecutive_keys(): void
+    {
+        $this->postJson('/api/location/start', ['mode' => 'live', 'circle_id' => $this->groups[0], 'circle_ids' => $this->groups])->assertUnprocessable();
+        $this->postJson('/api/location/start', ['mode' => 'live', 'circle_ids' => ['home' => $this->groups[0]]])->assertUnprocessable();
+    }
+
+    public function test_rating_summary_uses_the_same_authors_as_the_visible_reviews(): void
+    {
+        $this->seed(BandungSeeder::class);
+        $venue = DB::table('venues')->value('id');
+        $url = "/api/venues/$venue";
+        $this->actingAs($this->peer)->putJson($url.'/rating', ['stars' => 1])->assertOk();
+        $this->actingAs($this->owner)->postJson('/api/block/'.$this->peer->id)->assertOk();
+        $this->getJson($url.'/reviews')->assertJsonCount(0);
+        $this->putJson($url.'/rating', ['stars' => 5])->assertOk()->assertJsonPath('votes', 1)->assertJsonPath('score', 5);
+        $this->actingAs($this->other)->getJson($url.'/reviews')->assertJsonCount(2);
     }
 }

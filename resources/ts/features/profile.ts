@@ -35,14 +35,19 @@ if (input) {
 }
 
 const avatarTargets = '#profile-avatar, [data-account-avatar]';
-$<HTMLFormElement>('form[data-api="/api/profile"]')?.addEventListener('circle:saved', (event) => {
-  const name = String(new FormData(event.currentTarget as HTMLFormElement).get('name')).trim();
-  for (const element of $$('[data-profile-name], .account-name'))
-    element.textContent = name;
-  for (const avatar of $$(avatarTargets))
-    $('span', avatar)!.textContent = [...name][0] ?? '';
-  $('.account-trigger')?.setAttribute('aria-label', `Menu akun ${name}`);
-});
+$<HTMLFormElement>('form[data-api="/api/profile"]')?.addEventListener(
+  'circle:saved',
+  (event) => {
+    const name = String(
+      new FormData(event.currentTarget as HTMLFormElement).get('name'),
+    ).trim();
+    for (const element of $$('[data-profile-name], .account-name'))
+      element.textContent = name;
+    for (const avatar of $$(avatarTargets))
+      $('span', avatar)!.textContent = [...name][0] ?? '';
+    $('.account-trigger')?.setAttribute('aria-label', `Menu akun ${name}`);
+  },
+);
 
 function setAvatar(saved: boolean) {
   const url = `/avatar/${userId}?v=${Date.now()}`;

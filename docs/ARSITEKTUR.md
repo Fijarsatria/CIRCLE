@@ -29,6 +29,8 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 | Peta guest dan user | `/` dan `/discover` → `PageController::discover()`. `/map` → `PageController::map()` | `map.blade.php` menyediakan `#social-map`. `map.ts` membuat peta di elemen itu dengan MapLibre GL JS dan gaya MAPID | `moments`, `circle_members`, `location_shares` |
 | Buat circle, undang, terima, keluar | `/circles` → `PageController`. `/api/circles*` → `CircleController` | `circles.blade.php`, `partials/circle-list.blade.php`, `circles.ts` | `circles`, `circle_members` |
 | Berbagi dan hentikan lokasi | `/api/location/*`, `/api/locations`, `/api/locations/stream` → `LocationController` | `map.blade.php`, dialog `share-location`, `location.ts` untuk GPS dan `map.ts` untuk pin | `location_shares`, `circle_members` |
+| Komunitas dan chat grup | `/api/communities` → `CommunityController`. `/api/rooms/{room}` → `RoomController` | `communities.ts` mengatur keanggotaan, `chat.ts` membuka ruang | `communities`, `community_members`, `room_messages` |
+| Tempat publik dan ulasan | `/api/venues/{venue}/reviews` dan `/api/venues/{venue}/rating` → `VenueController` | `venues.ts` menangani bintang, teks dan foto | `venues`, `venue_ratings` |
 | Momen dan media | `/moments` → `PageController`. `/api/moments`, `/media/{moment}` → `MomentController` | `moments.blade.php`, `moment-feed.ts`, dialog unggahan | `moments`, foto dan video di `storage/app/private/moments/` |
 | Komentar momen | `/api/moments/{moment}/comments` → `MomentCommentController` | Dialog komentar dan `moment-feed.ts` | `moment_comments`, `user_notifications` |
 | Foto circle | `/api/circles/{circle}/photo`, `/circles/{circle}/photo` → `CirclePhotoController` | `circles.blade.php`, `circles.ts` | `circles.photo_path`, gambar di `storage/app/private/circle-photos/` |
@@ -63,11 +65,28 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 
 Gunakan `php artisan route:list --path=api/circles` untuk menampilkan rute dan controller saat presentasi.
 
+## Menelusuri bug
+
+Mulai dari [rute](../routes/web.php) untuk melihat controller dan izin yang digunakan setiap permintaan. Berikut contoh penelusuran ketika seseorang masih melihat pin setelah penerimanya diubah.
+
+1. **Periksa pilihan di perangkat pengirim.** [recipients.ts](../resources/ts/features/location/recipients.ts) memisahkan ID teman dan Circle sebelum dikirim. [session.ts](../resources/ts/features/location/session.ts) membedakan sesi manual di tab saat ini dari izin otomatis pada perangkat.
+2. **Periksa sesi di server.** [LocationController](../app/Http/Controllers/LocationController.php) memvalidasi permintaan. [LocationSharing](../app/Services/LocationSharing.php) mengganti penerima dan token dalam satu transaksi. Permintaan dari sesi lama tidak boleh memindahkan pin sesi baru.
+3. **Cek semua jalur akses.** [LivePositions](../app/Services/LivePositions.php) dipakai oleh pembacaan biasa dan aliran SSE. Teman yang dikeluarkan dari daftar langsung bisa saja masih termasuk dalam Circle yang dipilih. Periksa keanggotaan dan blokir di [Visibility](../app/Services/Visibility.php).
+4. **Bandingkan respons dengan peta.** [live-map.ts](../resources/ts/features/live-map.ts) menggambar satu pin per orang. Jika ID tidak muncul lagi dalam respons, pin harus hilang. [location.ts](../resources/ts/features/location.ts) menangani sambungan yang pulih dan penghentian sesi.
+5. **Ulangi kasus dengan tes.** [SharedSpacesTest](../tests/Feature/SharedSpacesTest.php) menguji penerima langsung yang juga anggota Circle. Jalankan `php artisan test --filter=SharedSpacesTest` untuk memeriksa perubahan tanpa memakai data pengguna.
+
+| Gejala | Mulai dari sini | Pengujian |
+|---|---|---|
+| Anggota yang keluar masih tampil atau jumlah undangan salah | [GroupDirectory](../app/Services/GroupDirectory.php) memilih daftar. [Inbox](../app/Services/Inbox.php) mencocokkan notifikasi dengan undangan. | [CircleLifecycleTest](../tests/Feature/CircleLifecycleTest.php) |
+| Notifikasi tiba atau keluar terlalu cepat | [Journey](../app/Services/Journey.php) menyaring sampel. [AreaMonitor](../app/Services/AreaMonitor.php) memeriksa batas area. [Recipients](../app/Services/Recipients.php) memilih penerima. | [JourneyTest](../tests/Feature/JourneyTest.php) |
+| Kutipan atau foto masih terlihat setelah keluar dari grup | [RoomController](../app/Http/Controllers/RoomController.php) memeriksa keanggotaan untuk pesan dan lampiran. [chat.ts](../resources/ts/features/chat.ts) membedakan ruang Circle `c12`, komunitas `g12` dan percakapan pribadi `12`. | [SharedSpacesTest](../tests/Feature/SharedSpacesTest.php) |
+| Jumlah suara berbeda dari ulasan yang dapat dilihat | [Venues](../app/Services/Venues.php) menyaring penulis sebelum menghitung nilai. | [JourneyTest](../tests/Feature/JourneyTest.php) |
+
 ## Cakupan demo
 
-Versi ini memakai sesi Laravel, MySQL XAMPP, penyimpanan foto lokal, dan polling chat. Akun demo dapat dilihat dari layar masuk. Detail rancangan awal ada di [PRD](PRD_CIRCLE.md).
+Lingkungan lokal menggunakan MySQL XAMPP. Deployment Azure menggunakan SQLite dengan penyimpanan persisten. Untuk mencoba akun contoh, gunakan seeder hanya pada database pengembangan. Detail rancangan awal ada di [PRD](PRD_CIRCLE.md).
 
-`location.ts` memakai `watchPosition` selama tab terlihat. Pilihan otomatis terikat akun, perangkat dan daftar Circle. Satu sesi memiliki satu token dan satu baris untuk setiap Circle. Mengubah penerima mengawali jejak baru. `live-map.ts` menyatukan pin per orang dan menginterpolasi posisi. Penerima memakai SSE atau polling 3 detik. Server memeriksa status akun, keanggotaan, blokir dan usia posisi. Setelah 60 detik tanpa pembaruan, posisi tidak tersedia lagi.
+`location.ts` memakai `watchPosition` selama tab terlihat. Pilihan otomatis terikat akun, perangkat dan daftar penerima. Satu token menghubungkan penerima Circle di `location_shares` dan teman langsung di `friend_shares`. Mengubah penerima mengawali jejak baru. `live-map.ts` menyatukan pin per orang dan menginterpolasi posisi. Penerima memakai SSE atau polling 3 detik. Server memeriksa status akun, keanggotaan, blokir dan usia posisi. Setelah 60 detik tanpa pembaruan, posisi tidak tersedia lagi.
 
 `Journey` membatasi jejak ke 240 titik dan maksimal 30 menit. Akurasi lebih buruk dari 40 m atau jeda di atas 35 detik memulai segmen baru. Kecepatan dihitung dalam km/jam dari GPS atau perpindahan terukur. Pemeriksaan kondisi memakai dua bacaan GPS minimal 35 km/jam disusul dua bacaan maksimal 3 km/jam dalam 9 detik, akurasi maksimal 20 m dan sela sampel 1–6 detik. Ambang ini eksperimental. Perangkat hanya menanyakan kondisi, SOS memerlukan tindakan pengguna.
 
@@ -81,6 +100,6 @@ Feed vertikal membaca sampai 30 momen terbaru yang disaring oleh `Visibility`. M
 
 Pin publik permanen memakai `venues`, terpisah dari tempat privat di `places`. Pengajuan baru berstatus `pending`. Pemilik dapat melihat keputusan di Notifikasi. Hanya tempat terbit dari akun aktif atau direktori yang dapat ditandai. Penghitungan jarak menggunakan koordinat perangkat dan rumus Haversine. Server memeriksa akurasi hingga 100 m, umur sampel maksimal dua menit, toleransi waktu perangkat 15 detik ke depan, dan radius 150 m untuk tag tempat. Koordinat dari browser dapat dimanipulasi. Saat pengguna menandai tempat, hanya koordinat tempat yang ditulis ke momen.
 
-Chat menerima foto JPEG, PNG atau WebP hingga 5 MB. Lampiran hanya dapat dibuka melalui percakapan yang masih diizinkan. Tempat pribadi menerima foto atau video hingga 30 MB dan hanya dapat diakses pemilik. Teks dan foto ulasan tempat terbit dapat dilihat publik. Rating dihitung dari satu baris untuk tiap pasangan pengguna dan tempat. Hanya suara akun aktif yang masuk rata-rata. Kartu di peta memuat foto eksternal yang dikreditkan atau foto lokal yang aksesnya mengikuti status pengajuan. Tautan sumber tersedia di `database/seeders/bandung.json`.
+Chat menerima foto JPEG, PNG atau WebP hingga 5 MB. Lampiran hanya dapat dibuka melalui percakapan yang masih diizinkan. Tempat pribadi menerima foto atau video hingga 30 MB dan hanya dapat diakses pemilik. Teks dan foto ulasan tempat terbit dapat dilihat publik. Rating dihitung dari satu baris untuk tiap pasangan pengguna dan tempat. Rata-rata hanya mencakup akun aktif yang ulasannya boleh dilihat oleh pengguna saat ini. Kartu di peta memuat foto eksternal yang dikreditkan atau foto lokal yang aksesnya mengikuti status pengajuan. Tautan sumber tersedia di `database/seeders/bandung.json`.
 
 Tindakan moderasi, alasan, dan notifikasi terkait disimpan dalam transaksi yang sama. Pelapor melihat hasil laporan. Pemilik akun atau momen melihat alasan tindakan yang berdampak padanya. Akun dibatasi hanya dapat mengakses status akun, notifikasi miliknya, dan logout.

@@ -48,7 +48,7 @@
           aria-label="Laporkan pengguna" title="Laporkan pengguna" hidden><i data-lucide="flag" aria-hidden="true"></i></button>
       </header>
 
-      {{-- loadMessages() mengisi #messages dari GET /api/messages/{user}. --}}
+      {{-- loadMessages() membaca /api/messages/{user} untuk teman dan /api/rooms/{room} untuk grup. --}}
       <p id="chat-feedback" class="chat-feedback" role="status" hidden></p>
       <div id="messages" class="messages" role="log" aria-label="Pesan" tabindex="0">
         <div class="chat-empty">

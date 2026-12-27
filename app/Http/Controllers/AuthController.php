@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\LocationSharing;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -70,11 +71,10 @@ class AuthController extends Controller
     }
 
     // POST /logout. Jeda lokasi, akhiri sesi, lalu kembali ke peta publik.
-    public function logout(Request $request)
+    public function logout(Request $request, LocationSharing $sharing)
     {
         // Cabut juga izin di server, sehingga koordinat lama tidak tetap terlihat penerima.
-        DB::table('friend_shares')->where('user_id', $request->user()->id)->delete();
-        DB::table('location_shares')->where('user_id', $request->user()->id)->update(['state' => 'paused', 'trip' => null, 'live_token' => null, 'latitude' => null, 'longitude' => null, 'accuracy' => null, 'observed_at' => null]);
+        $sharing->stop($request->user()->id);
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

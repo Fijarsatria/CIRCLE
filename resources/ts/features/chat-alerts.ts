@@ -34,9 +34,8 @@ export function showChatAlerts(items: ChatAlert[], latestId: number) {
       </div>
       <button type="button" class="icon-btn" aria-label="Tutup notifikasi chat"><i data-lucide="x" aria-hidden="true"></i></button>`;
     $('strong', element)!.textContent = item.title;
-    $('p', element)!.textContent = count > 1
-      ? `Mengirim ${count} pesan baru kepadamu.`
-      : item.message;
+    $('p', element)!.textContent =
+      count > 1 ? `Mengirim ${count} pesan baru kepadamu.` : item.message;
     $<HTMLAnchorElement>('a', element)!.href = url;
 
     let timer: number | undefined;
@@ -60,7 +59,10 @@ export function showChatAlerts(items: ChatAlert[], latestId: number) {
     host.append(element);
     banners.set(url, { element, count });
     while (banners.size > 3)
-      banners.values().next().value!.element.dispatchEvent(new Event('dismiss'));
+      banners
+        .values()
+        .next()
+        .value!.element.dispatchEvent(new Event('dismiss'));
     resume();
   }
   iconify();

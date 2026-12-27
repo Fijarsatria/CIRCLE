@@ -7,15 +7,6 @@ use Illuminate\Support\Facades\DB;
 
 class CommunityController extends Controller
 {
-    public static function directory(int $user)
-    {
-        return DB::table('communities as c')
-            ->select('c.*')
-            ->selectSub(DB::table('community_members')->selectRaw('count(*)')->whereColumn('community_id', 'c.id'), 'members')
-            ->leftJoin('community_members as mine', fn ($q) => $q->on('mine.community_id', '=', 'c.id')->where('mine.user_id', $user))
-            ->addSelect('mine.joined_at')->orderByDesc('mine.joined_at')->orderBy('c.name');
-    }
-
     public function create(Request $request)
     {
         $details = $request->validate(['name' => 'required|string|max:60|unique:communities,name', 'description' => 'required|string|max:240']);

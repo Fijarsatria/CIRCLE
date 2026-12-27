@@ -3,18 +3,18 @@
 namespace App\Services;
 
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 
 class Journey
 {
-    public function __construct(private Recipients $people, private Inbox $inbox) {}
+    public const MAX_GAP_SECONDS = 35;
 
-    private function meters(array $a, array $b): float
-    {
-        $h = sin(deg2rad($a[1] - $b[1]) / 2) ** 2 + cos(deg2rad($a[1])) * cos(deg2rad($b[1])) * sin(deg2rad($a[0] - $b[0]) / 2) ** 2;
+    private const MAX_ACCURACY_METERS = 40;
 
-        return 12742000 * asin(sqrt(min(1, $h)));
-    }
+    private const STOP_AFTER_METERS = 1000;
+
+    private const STOP_SECONDS = 180;
+
+    public function __construct(private Recipients $people, private Inbox $inbox, private AreaMonitor $areas) {}
 
     // Jejak dibatasi per sesi. Jeda sinyal tidak dihitung sebagai waktu diam.
     public function record(User $user, object $share, array $sample, array $circles, array $friends = []): array
@@ -23,13 +23,13 @@ class Journey
         $point = [(float) $sample['longitude'], (float) $sample['latitude'], $time];
         $trip = json_decode($share->trip ?? 'null', true);
         $speed = isset($sample['speed']) ? round($sample['speed'] * 3.6, 1) : null;
-        $accurate = $sample['accuracy'] <= 40;
+        $accurate = $sample['accuracy'] <= self::MAX_ACCURACY_METERS;
         $gap = $time - ($trip['last'] ?? 0);
-        if (! $trip || $gap > 35 || ! $accurate || ! $trip['reliable']) {
+        if (! $trip || $gap > self::MAX_GAP_SECONDS || ! $accurate || ! $trip['reliable']) {
             $trip = ['trail' => [$point], 'distance' => 0, 'stationary' => null, 'alerted' => false, 'fast' => 0, 'last' => $time];
         }
         $previous = end($trip['trail']);
-        $distance = $this->meters($previous, $point);
+        $distance = GeoDistance::meters($previous, $point);
         $dt = max(1, $time - $previous[2]);
         $moved = $distance >= max(12, $sample['accuracy'] * 1.2);
         if ($moved && $distance / $dt > 75) {
@@ -80,52 +80,14 @@ class Journey
         $trip['speed'] = $accurate ? $speed : null;
         $trip['last'] = $time;
         $trip['reliable'] = $accurate;
-        if ($share->notify_stop && ! $trip['alerted'] && $trip['distance'] >= 1000 && $trip['stationary'] && $time - $trip['stationary'] >= 180) {
+        if ($share->notify_stop && ! $trip['alerted'] && $trip['distance'] >= self::STOP_AFTER_METERS && $trip['stationary'] && $time - $trip['stationary'] >= self::STOP_SECONDS) {
             foreach ($this->people->resolve($user->id, ['circles' => $circles, 'friends' => $friends]) as $peer) {
                 $this->inbox->send($peer, 'journey', 'Jeda perjalanan', $user->name.' terpantau diam selama 3 menit setelah menempuh sekitar '.round($trip['distance'] / 1000, 1).' km.', url: '/map?person='.$user->id);
             }
             $trip['alerted'] = true;
         }
-        if ($accurate) {
-            $this->boundaries($user, $point, $sample['accuracy'], $share->live_token);
-        }
+        $this->areas->observe($user, $point, $accurate ? $sample['accuracy'] : null, $share->live_token);
 
         return [$trip, $prompt];
-    }
-
-    private function boundaries(User $user, array $point, float $accuracy, string $token): void
-    {
-        $places = DB::table('places')->where('user_id', $user->id)->whereNotNull('alerts')->lockForUpdate()->get();
-        foreach ($places as $place) {
-            $settings = json_decode($place->alerts, true);
-            $distance = $this->meters($point, [$place->longitude, $place->latitude]);
-            $state = json_decode($place->boundary ?? 'null', true);
-            $now = $point[2];
-            if (! $state || $state['token'] !== $token || $now - $state['time'] > 35) {
-                $state = ['token' => $token, 'inside' => null];
-            }
-            $state['time'] = $now;
-            $radius = $settings['radius'];
-            $inside = $distance + $accuracy < $radius ? true : ($distance - $accuracy > $radius ? false : null);
-            $update = [];
-            if ($inside === null || $inside === $state['inside']) {
-                unset($state['candidate']);
-            } elseif (($state['candidate'] ?? null) !== $inside) {
-                $state['candidate'] = $inside;
-                $state['since'] = $now;
-            } elseif ($now - $state['since'] >= 12) {
-                if ($inside) {
-                    $update['last_visit'] = now();
-                }
-                if ($state['inside'] !== null) {
-                    foreach ($this->people->resolve($user->id, $settings) as $peer) {
-                        $this->inbox->send($peer, 'journey', $inside ? 'Tiba di area' : 'Keluar area', $user->name.($inside ? ' tiba di ' : ' keluar dari ').$place->name.'.', url: '/map?person='.$user->id);
-                    }
-                }
-                $state['inside'] = $inside;
-                unset($state['candidate']);
-            }
-            DB::table('places')->where('id', $place->id)->update([...$update, 'boundary' => json_encode($state)]);
-        }
     }
 }

@@ -63,27 +63,16 @@ Route::middleware('active')->group(function () {
 
     Route::middleware('auth')->group(function () {
         // Rute halaman. PageController mengirim HTML dari resources/views/pages.
-        Route::post('/api/venues', [VenueController::class, 'store'])->middleware('throttle:5,1,venues.');
-        Route::put('/api/venues/{venue}/rating', [VenueController::class, 'rate'])->whereNumber('venue')->middleware('throttle:30,1,rating.');
-        Route::post('/api/sos', [SafetyController::class, 'send'])->middleware('throttle:5,1,sos.');
-        Route::get('/api/sos/{signal}', [SafetyController::class, 'show'])->whereNumber('signal');
-        Route::put('/api/places/{place}/media', [PlaceController::class, 'replaceMedia'])->whereNumber('place');
-        Route::get('/api/places/{place}/media', [PlaceController::class, 'media'])->whereNumber('place');
-        Route::patch('/api/places/{place}/alerts', [PlaceController::class, 'alerts'])->whereNumber('place');
-        Route::get('/api/messages/{user}/photo/{message}', [ChatController::class, 'photo'])->whereNumber(['user', 'message']);
         Route::get('/map', [PageController::class, 'map']);
         Route::get('/circles', [PageController::class, 'circles']);
-        Route::post('/api/communities', [CommunityController::class, 'create'])->middleware('throttle:5,1,communities.');
-        Route::match(['post', 'delete'], '/api/communities/{community}/membership', [CommunityController::class, 'membership'])->whereNumber('community');
-        Route::prefix('/api/rooms/{room}')->where(['room' => '[cg][1-9][0-9]*'])->group(function () {
-            Route::get('/', [RoomController::class, 'read']);
-            Route::post('/', [RoomController::class, 'send'])->middleware('throttle:40,1,rooms.');
-            Route::get('/photo/{message}', [RoomController::class, 'photo'])->whereNumber('message');
-        });
         Route::get('/chat', [PageController::class, 'chat']);
         Route::get('/profile', [PageController::class, 'profile']);
         Route::get('/places', [PageController::class, 'places']);
         Route::get('/friends', [PageController::class, 'friends']);
+
+        // Tempat publik dan ulasan. Tempat pribadi memiliki rute sendiri di bawah.
+        Route::post('/api/venues', [VenueController::class, 'store'])->middleware('throttle:5,1,venues.');
+        Route::put('/api/venues/{venue}/rating', [VenueController::class, 'rate'])->whereNumber('venue')->middleware('throttle:30,1,rating.');
 
         // Momen (Roby) dan laporan (Azizah). moments.ts menyiapkan dialog yang mengirim form ini.
         Route::put('/api/moments/{moment}/save', [SavedMomentController::class, 'store'])->whereNumber('moment');
@@ -106,6 +95,10 @@ Route::middleware('active')->group(function () {
         Route::post('/api/circles/{circle}/respond', [CircleController::class, 'respond']);
         Route::post('/api/circles/{circle}/leave', [CircleController::class, 'leave']);
 
+        // Komunitas memiliki keanggotaan sendiri, terpisah dari penerima lokasi Circle.
+        Route::post('/api/communities', [CommunityController::class, 'create'])->middleware('throttle:5,1,communities.');
+        Route::match(['post', 'delete'], '/api/communities/{community}/membership', [CommunityController::class, 'membership'])->whereNumber('community');
+
         // Peta live (FR05–FR07, Fijar). map.ts meminta posisi yang boleh dilihat oleh akun.
         // location.ts memakai start, update, dan stop untuk mengirim posisi atas persetujuan pemilik.
         Route::get('/api/locations', [LocationController::class, 'locations']);
@@ -114,9 +107,21 @@ Route::middleware('active')->group(function () {
         Route::post('/api/location/update', [LocationController::class, 'updateLocation'])->middleware('throttle:40,1,location.');
         Route::post('/api/location/stop', [LocationController::class, 'stopShare']);
 
+        // SOS memeriksa daftar penerima setiap kali sinyal dibuka.
+        Route::post('/api/sos', [SafetyController::class, 'send'])->middleware('throttle:5,1,sos.');
+        Route::get('/api/sos/{signal}', [SafetyController::class, 'show'])->whereNumber('signal');
+
         // Chat (Roby). {user} adalah lawan bicara. GET membaca pesan, POST mengirim pesan.
         Route::get('/api/messages/{user}', [ChatController::class, 'messages']);
         Route::post('/api/messages/{user}', [ChatController::class, 'sendMessage'])->middleware('throttle:40,1');
+        Route::get('/api/messages/{user}/photo/{message}', [ChatController::class, 'photo'])->whereNumber(['user', 'message']);
+
+        // c diikuti ID Circle, g diikuti ID komunitas. Lampiran mengikuti izin ruang.
+        Route::prefix('/api/rooms/{room}')->where(['room' => '[cg][1-9][0-9]*'])->group(function () {
+            Route::get('/', [RoomController::class, 'read']);
+            Route::post('/', [RoomController::class, 'send'])->middleware('throttle:40,1,rooms.');
+            Route::get('/photo/{message}', [RoomController::class, 'photo'])->whereNumber('message');
+        });
 
         // Teman dan blokir (Abdul). friends.ts mengambil hasil pencarian dan undangan masuk.
         Route::put('/api/follows/{user}', [FollowController::class, 'store'])->whereNumber('user')->middleware('throttle:60,1,follow.');
@@ -128,6 +133,9 @@ Route::middleware('active')->group(function () {
         Route::delete('/api/block/{user}', [FriendController::class, 'unblock']);
 
         // Tempat tersimpan (Azizah). Controller membatasi data berdasarkan pemilik tempat.
+        Route::put('/api/places/{place}/media', [PlaceController::class, 'replaceMedia'])->whereNumber('place');
+        Route::get('/api/places/{place}/media', [PlaceController::class, 'media'])->whereNumber('place');
+        Route::patch('/api/places/{place}/alerts', [PlaceController::class, 'alerts'])->whereNumber('place');
         Route::get('/api/places', [PlaceController::class, 'places']);
         Route::post('/api/places', [PlaceController::class, 'savePlace']);
         Route::delete('/api/places/{place}', [PlaceController::class, 'deletePlace']);

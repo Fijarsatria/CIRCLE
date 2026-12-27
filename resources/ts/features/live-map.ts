@@ -45,9 +45,9 @@ export function mountLivePeople(map: GLMap) {
   const pins = new Map<number, LivePin>();
   let selected = 0,
     requested = Number(new URLSearchParams(location.search).get('person'));
-  let pending = false,
-    disconnected = false,
-    source: EventSource | null = null;
+  let pending: AbortController | null = null;
+  let disconnected = false;
+  let source: EventSource | null = null;
   const duration = (seconds: number) =>
     seconds < 60 ? 'kurang dari semenit' : Math.floor(seconds / 60) + ' menit';
   function state(r: Position) {
@@ -191,6 +191,7 @@ export function mountLivePeople(map: GLMap) {
     disconnected = false;
     const seen = new Set<number>();
     for (const row of rows) {
+      if (parseDate(row.expires_at).getTime() <= Date.now()) continue;
       const id = row.user_id;
       if (seen.has(id)) {
         pins.get(id)?.groups.push(row.circle_name);
@@ -214,7 +215,8 @@ export function mountLivePeople(map: GLMap) {
         item = { marker, row, point, frame: 0, groups: [] };
         pins.set(id, item);
       }
-      if (item.row.observed_at !== row.observed_at) move(item, point);
+      if (item.point[0] !== point[0] || item.point[1] !== point[1])
+        move(item, point);
       item.row = row;
       item.groups = [row.circle_name];
       $('small', item.marker.getElement())!.textContent =
@@ -230,44 +232,66 @@ export function mountLivePeople(map: GLMap) {
       requested = 0;
     }
   }
+  // Respons polling lama tidak boleh mengembalikan pin yang sudah dicabut lewat SSE.
+  function cancelRefresh() {
+    pending?.abort();
+    pending = null;
+  }
   async function refresh() {
     if (pending || document.hidden) return;
-    pending = true;
+    const request = new AbortController();
+    pending = request;
+    const timeout = window.setTimeout(() => request.abort(), 10000);
     try {
-      const rows = await api<Position[]>('/api/locations');
-      if (!document.hidden) sync(rows);
+      const rows = await api<Position[]>(
+        '/api/locations',
+        'GET',
+        undefined,
+        request.signal,
+      );
+      if (pending === request && !document.hidden) sync(rows);
     } catch (error) {
+      if (pending !== request) return;
       if (error instanceof RequestError && [401, 403].includes(error.status))
         sync([]);
       disconnected = true;
       drawList();
     } finally {
-      pending = false;
+      clearTimeout(timeout);
+      if (pending === request) pending = null;
     }
   }
   function connect() {
     if (document.hidden) return;
     void refresh();
     if (!window.EventSource || source) return;
-    source = new EventSource('/api/locations/stream');
-    source.onmessage = (e) => sync(JSON.parse(e.data));
-    source.addEventListener('revoked', () => {
-      sync([]);
-      source?.close();
-      source = null;
+    const stream = new EventSource('/api/locations/stream');
+    source = stream;
+    stream.onmessage = (e) => {
+      if (source !== stream || document.hidden) return;
+      cancelRefresh();
+      sync(JSON.parse(e.data));
+    };
+    stream.addEventListener('revoked', () => {
+      if (source === stream) pause();
     });
-    source.onerror = () => {
-      source?.close();
+    stream.onerror = () => {
+      if (source !== stream) return;
+      stream.close();
       source = null;
       void refresh();
     };
   }
   function pause() {
+    cancelRefresh();
     source?.close();
     source = null;
     sync([]);
   }
-  document.addEventListener('circle:location', refresh);
+  document.addEventListener('circle:location', () => {
+    cancelRefresh();
+    void refresh();
+  });
   window.addEventListener('pagehide', pause);
   window.addEventListener('pageshow', connect);
   document.addEventListener('visibilitychange', () =>
@@ -277,11 +301,9 @@ export function mountLivePeople(map: GLMap) {
     if (document.hidden) return;
     for (const [id, p] of pins)
       if (parseDate(p.row.expires_at).getTime() <= Date.now()) remove(id);
+    drawList();
+    details();
     if (!source) void refresh();
-    else {
-      drawList();
-      details();
-    }
   }, 3000);
   connect();
   return pins;

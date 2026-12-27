@@ -36,6 +36,7 @@ function initializeChat(form: HTMLFormElement) {
   const drafts = new Map<string, string>();
   const sending = new Set<string>();
   let recipient = '';
+  // Angka saja menunjuk teman. Awalan c menunjuk Circle dan g menunjuk komunitas.
   const isRoom = (key: string) => /^[cg]\d+$/.test(key);
   const endpoint = (key: string) =>
     isRoom(key) ? '/api/rooms/' + key : '/api/messages/' + key;
@@ -71,7 +72,9 @@ function initializeChat(form: HTMLFormElement) {
     day: 'numeric',
     month: 'short',
   });
-  const key = (row: Message) => row.id + '-' + row.moment_available;
+  // Hak membaca kutipan bisa berubah walaupun ID dan jumlah pesan masih sama.
+  const key = (row: Message) =>
+    JSON.stringify([row.id, row.moment_available, row.quote, row.sender_name]);
   const clock = new Intl.DateTimeFormat('id-ID', {
     hour: '2-digit',
     minute: '2-digit',
@@ -183,9 +186,10 @@ function initializeChat(form: HTMLFormElement) {
     iconify();
     const last = rows[rows.length - 1];
     const person = people.find((el) => el.dataset.chatUser! === recipient);
-    if (last && person)
-      $('.last-message', person)!.textContent =
-        (last.sender_id === userId ? 'Kamu · ' : '') + last.body;
+    if (person)
+      $('.last-message', person)!.textContent = last
+        ? (last.sender_id === userId ? 'Kamu · ' : '') + last.body
+        : 'Mulai percakapan';
     person?.querySelector('.unread-chat')?.remove();
     if (atBottom || stickToBottom) messages.scrollTop = messages.scrollHeight;
   }
@@ -237,6 +241,14 @@ function initializeChat(form: HTMLFormElement) {
         [401, 403, 404].includes(error.status)
       ) {
         unavailable = true;
+        // Jangan tinggalkan kutipan atau pratinjau setelah akses ruang dicabut.
+        quote();
+        clearPhoto();
+        const entry = people.find((el) => el.dataset.chatUser === peer);
+        if (entry) {
+          $('.last-message', entry)!.textContent = 'Percakapan tidak tersedia';
+          entry.querySelector('.unread-chat')?.remove();
+        }
         rendered = [];
         messages.replaceChildren();
       }

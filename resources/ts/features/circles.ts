@@ -76,6 +76,7 @@ onActions({
       accept: button.dataset.accept === '1',
     });
     await refreshCircleList();
+    document.dispatchEvent(new Event('circle:notifications-changed'));
     toast(result.message);
   },
   // Ingat ID circle yang dipilih sebelum membuka formulir undangan.
@@ -88,7 +89,8 @@ onActions({
     photoForm.reset();
     photoForm.dataset.circle = String(id);
     $('.form-error', photoForm)!.hidden = true;
-    $('[data-action="remove-circle-photo"]', photoForm)!.hidden = button.dataset.hasPhoto !== '1';
+    $('[data-action="remove-circle-photo"]', photoForm)!.hidden =
+      button.dataset.hasPhoto !== '1';
     $('#circle-photo-title')!.textContent = `Foto ${button.dataset.name}`;
     openDialog('circle-photo-dialog');
   },
@@ -142,7 +144,11 @@ async function savePhoto(form: HTMLFormElement, method: 'POST' | 'DELETE') {
   busy(form, true);
   $('.form-error', form)!.hidden = true;
   try {
-    const result = await api(`/api/circles/${form.dataset.circle}/photo`, method, data);
+    const result = await api(
+      `/api/circles/${form.dataset.circle}/photo`,
+      method,
+      data,
+    );
     closeDialog(form.closest('dialog')!);
     await refreshCircleList();
     toast(result.message);

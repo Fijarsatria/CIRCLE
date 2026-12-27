@@ -160,6 +160,8 @@ Email dan kata sandi demo tersedia di [DatabaseSeeder.php](database/seeders/Data
 
 ## Peta fitur
 
+Untuk memperbaiki fitur, lihat [panduan menelusuri bug dari antarmuka sampai database](docs/ARSITEKTUR.md#menelusuri-bug) beserta tes yang relevan.
+
 | Fitur | Halaman | Logika server | Tabel utama |
 | --- | --- | --- | --- |
 | Daftar, masuk, dan keluar | `/register`, `/login` | [AuthController](app/Http/Controllers/AuthController.php) | `users`, `sessions` |

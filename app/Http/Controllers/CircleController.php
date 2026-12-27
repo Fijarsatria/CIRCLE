@@ -71,9 +71,11 @@ class CircleController extends Controller
         return DB::table('circle_members as cm')
             ->join('users as u', 'u.id', '=', 'cm.user_id')
             ->where('cm.circle_id', $circle)
-            ->where('u.status', 'active')
-            ->get(['u.id', 'u.name', 'cm.state'])
-            ->filter(fn ($peer) => ! $this->visibility->blocked($request->user()->id, $peer->id))->values();
+            ->whereIn('cm.state', ['accepted', 'invited'])
+            ->where(fn ($q) => $q->where('u.id', $request->user()->id)
+                ->orWhereIn('u.id', $this->visibility->availableUsers($request->user()->id)->select('id')))
+            ->orderBy('cm.state')->orderBy('u.name')
+            ->get(['u.id', 'u.name', 'cm.state']);
     }
 
     // POST /api/circles/{circle}/invite. Pemilik memilih akun lewat email. Status awal invited.
@@ -88,7 +90,11 @@ class CircleController extends Controller
         // Periksa kondisi akun dan blokir dua arah. Keanggotaan yang sudah diterima tetap dipertahankan.
         abort_if($invitee->id === $request->user()->id || $invitee->status !== 'active' || $this->visibility->blocked($invitee->id, $request->user()->id), 422, 'Pengguna tidak dapat diundang.');
         DB::transaction(function () use ($circle, $invitee, $request, $inbox) {
-            $group = DB::table('circles')->where('id', $circle)->lockForUpdate()->first();
+            // Kunci pasangan akun dalam urutan yang sama seperti proses blokir.
+            $owner = $request->user()->id;
+            $accounts = User::whereKey([$owner, $invitee->id])->orderBy('id')->lockForUpdate()->get();
+            abort_unless($accounts->find($invitee->id)?->status === 'active' && ! $this->visibility->blocked($owner, $invitee->id), 422, 'Pengguna tidak dapat diundang.');
+            $group = DB::table('circles')->where(['id' => $circle, 'owner_id' => $owner])->lockForUpdate()->first();
             abort_unless($group, 404);
             $this->ensureSpace($circle);
             $key = ['circle_id' => $circle, 'user_id' => $invitee->id];
@@ -96,32 +102,32 @@ class CircleController extends Controller
             abort_if($member?->state === 'accepted', 422, 'Pengguna sudah bergabung.');
             abort_if($member?->state === 'invited', 422, 'Undangan sebelumnya masih menunggu jawaban.');
             DB::table('circle_members')->updateOrInsert($key, ['state' => 'invited', 'created_at' => now(), 'updated_at' => now()]);
-            $inbox->send($invitee->id, 'circle', 'Undangan Circle', $request->user()->name." mengundangmu ke {$group->name}.", url: '/circles');
+            $inbox->send($invitee->id, 'circle', 'Undangan Circle', $request->user()->name." mengundangmu ke {$group->name}.", url: $inbox->invitationUrl($circle));
         }, 3);
 
         return response()->json(['message' => 'Undangan terkirim.']);
     }
 
     // POST /api/circles/{circle}/respond. Undangan menjadi accepted atau declined berdasarkan pilihan penerima.
-    public function respond(Request $request, int $circle)
+    public function respond(Request $request, int $circle, Inbox $inbox)
     {
         $data = $request->validate([
             'accept' => 'required|boolean',
         ]);
-        // Tiga filter memastikan pengguna hanya merespons undangan miliknya yang masih menunggu.
-        // Perubahan ini memberi akses ke Circle. Berbagi lokasi dimulai lewat endpoint terpisah.
-        $updated = DB::transaction(function () use ($circle, $request, $data) {
-            DB::table('circles')->where('id', $circle)->lockForUpdate()->first();
+        $user = $request->user()->id;
+        DB::transaction(function () use ($circle, $user, $data, $inbox) {
+            // Baca ulang undangan di dalam transaksi. Hanya satu permintaan bisa mengambil kursi terakhir.
+            $group = DB::table('circles')->where('id', $circle)->lockForUpdate()->first();
+            abort_unless($group, 404);
+            $invitation = DB::table('circle_members')->where(['circle_id' => $circle, 'user_id' => $user, 'state' => 'invited']);
+            abort_unless((clone $invitation)->lockForUpdate()->first(), 404);
             if ($data['accept']) {
+                abort_unless($this->visibility->availableUsers($user)->where('id', $group->owner_id)->exists(), 404);
                 $this->ensureSpace($circle);
             }
-
-            return DB::table('circle_members')
-                ->where(['circle_id' => $circle, 'user_id' => $request->user()->id, 'state' => 'invited'])
-                ->update(['state' => $data['accept'] ? 'accepted' : 'declined', 'updated_at' => now()]);
-        });
-        // Nol baris berarti tidak ada undangan menunggu yang cocok dengan pengguna dan Circle.
-        abort_unless($updated, 404);
+            $invitation->update(['state' => $data['accept'] ? 'accepted' : 'declined', 'updated_at' => now()]);
+            $inbox->resolveInvitation($user, $circle);
+        }, 3);
 
         return response()->json(['message' => $data['accept'] ? 'Kamu bergabung. Berbagi lokasi tetap nonaktif.' : 'Undangan ditolak.']);
     }
