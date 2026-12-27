@@ -94,6 +94,25 @@ Buka [CIRCLE di localhost](http://127.0.0.1:8000). XAMPP MySQL tetap menyala saa
 
 Jika proyek sudah terpasang, jalankan `php artisan migrate` untuk memperbarui database. Jalankan `npm run build` untuk membangun ulang tampilan. Unggahan video dibatasi 30 MB. Atur `upload_max_filesize` dan `post_max_size` PHP pada 40 MB agar batas tersebut tersedia untuk berkas dan data formulir.
 
+### Jika Artisan gagal di PowerShell
+
+Gunakan `Get-Command php -All` dan `php -v` untuk mengetahui PHP yang aktif. Jika PowerShell memakai PHP 8.4.0 dari Herd sementara XAMPP sudah memiliki PHP 8.4.1 atau lebih baru, prioritaskan XAMPP untuk terminal saat ini. Jalankan perintah ini sebelum `composer install` atau `php artisan`.
+
+```powershell
+$env:Path = "C:\xampp\php;$env:Path"
+php -v
+```
+
+Jika muncul `SQLSTATE[HY000] [2002]`, cocokkan `DB_PORT` dengan port MySQL yang sedang berjalan. Port standar XAMPP adalah 3306. Untuk sesi yang menjalankan MySQL di 13306 dan CIRCLE di 8000, gunakan contoh berikut di terminal proyek.
+
+```powershell
+$env:DB_PORT = "13306"
+$env:APP_URL = "http://127.0.0.1:8000"
+php artisan migrate:status
+```
+
+Perubahan ini berakhir saat terminal ditutup. Jika port proyek selalu sama, simpan `DB_PORT` dan `APP_URL` di `.env` lokal. Periksa nama database sebelum menjalankan `php artisan migrate` untuk migrasi yang berstatus `Pending`.
+
 ### Uji bersama
 
 Gunakan [CIRCLE di Azure](https://circle-webpro-8-42j.azurewebsites.net/) dan [daftarkan akun baru](https://circle-webpro-8-42j.azurewebsites.net/register). Database, sesi dan unggahan terpisah dari lingkungan lokal. Lihat [catatan deployment](deploy/azure/README.md) untuk konfigurasi dan pembaruan.
