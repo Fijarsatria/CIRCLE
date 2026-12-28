@@ -17,7 +17,12 @@ export type MapMoment = {
   place_name: string | null;
   caption: string | null;
 };
-type Story = { story: HTMLElement; m: MapMoment; open: () => void };
+type Story = {
+  story: HTMLElement | null;
+  hidden: boolean;
+  m: MapMoment;
+  open: () => void;
+};
 
 export function mountStories(entries: Story[]) {
   const dialog = $<HTMLDialogElement>('#story-viewer')!;
@@ -34,8 +39,11 @@ export function mountStories(entries: Story[]) {
   let paused = false,
     ready = false,
     muted = true;
+  let fromRail = false;
   const visible = () =>
-    entries.filter((e) => !e.story.hidden && e.m.expires_at > Date.now());
+    entries.filter(
+      (e) => !e.hidden && (!fromRail || e.story) && e.m.expires_at > Date.now(),
+    );
   const video = () => $<HTMLVideoElement>('video', visual);
   const blocked = () =>
     document.hidden || !!$('dialog[open]:not(#story-viewer)') || paused;
@@ -183,9 +191,16 @@ export function mountStories(entries: Story[]) {
     previous = performance.now();
     frame = requestAnimationFrame(tick);
   }
-  for (const item of entries) item.story.onclick = () => open(item);
+  for (const item of entries) {
+    if (item.story)
+      item.story.onclick = () => {
+        fromRail = true;
+        open(item);
+      };
+  }
   onActions({
     'view-story'(_, id) {
+      fromRail = false;
       const item = entries.find((e) => e.m.id === id);
       if (item) open(item);
     },

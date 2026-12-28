@@ -51,8 +51,9 @@ const styleURL = () =>
 // Momen tetap dapat dibuka jika perangkat tidak mendukung WebGL.
 const moments: MapMoment[] = JSON.parse($('#map-moments')!.textContent!);
 const entries = moments.map((m) => ({
+  hidden: false,
   m,
-  story: $('[data-action="focus-moment"][data-id="' + m.id + '"]')!,
+  story: $('[data-action="focus-moment"][data-id="' + m.id + '"]'),
   open: (): void => toast('Peta belum tersedia.'),
 }));
 mountStories(entries);
@@ -298,16 +299,17 @@ function boot() {
     }
 
     entry.open = open;
-    return { marker, story, m, point, open };
+    return { marker, entry, point, open, m };
   });
 
   function sync() {
     const scopes = $$<HTMLInputElement>('[data-scope]:checked', controls).map(
       (c) => c.value,
     );
-    for (const { marker, story, m } of pins) {
+    for (const { marker, entry, m } of pins) {
       const hidden = m.expires_at <= Date.now() || !scopes.includes(m.audience);
-      story.hidden = marker.getElement().hidden = hidden;
+      entry.hidden = marker.getElement().hidden = hidden;
+      if (entry.story) entry.story.hidden = hidden;
       if (hidden) hidePanel('moment-' + m.id);
     }
     venues.arrange();
@@ -433,7 +435,7 @@ function boot() {
     recenter() {
       hidePanel();
       const bounds = new LngLatBounds();
-      for (const p of pins) if (!p.story.hidden) bounds.extend(p.point);
+      for (const p of pins) if (!p.entry.hidden) bounds.extend(p.point);
       for (const p of venues.places) bounds.extend(p.point);
       live?.forEach((item) => bounds.extend(item.point));
       if (self) bounds.extend(self.getLngLat());

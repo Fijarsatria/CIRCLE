@@ -133,6 +133,18 @@ class Visibility
     }
 
     // Ambil maksimal 30 momen terbaru untuk feed dan pin momen pada halaman peta.
+    // Pisahkan kuota orang dekat agar unggahan publik yang ramai tidak menenggelamkan mereka.
+    public function mapMoments(?User $viewer, ?int $focus): Collection
+    {
+        $pins = $this->recentMoments($viewer, $focus);
+        if (! $viewer) {
+            return $pins;
+        }
+
+        return $this->recentMoments($viewer, null, 'network')
+            ->concat($pins)->unique('id')->values();
+    }
+
     public function recentMoments(?User $viewer, ?int $focus = null, ?string $feed = null, ?int $author = null): Collection
     {
         $query = $this->moments($viewer);
@@ -151,7 +163,11 @@ class Visibility
             ? DB::table('follows')->where('follower_id', $viewer->id)
             : null;
 
-        if ($feed === 'public') {
+        if ($feed === 'network' && $viewer) {
+            $query->where(fn ($q) => $q->where('m.user_id', $viewer->id)
+                ->orWhereIn('m.user_id', $this->activeFriendIds($viewer->id))
+                ->orWhereIn('m.user_id', $this->sharedCircles($viewer->id)->select('peer.user_id')));
+        } elseif ($feed === 'public') {
             $query->where(['m.audience' => 'public', 'u.visibility' => 'public']);
         } elseif (in_array($feed, ['friends', 'circle', 'self'], true)) {
             $query->where('m.audience', $feed);

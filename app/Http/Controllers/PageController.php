@@ -21,7 +21,7 @@ class PageController extends Controller
     {
         return view('pages.map', [
             ...$this->layoutData('discover', $request),
-            'moments' => $this->visibility->recentMoments($request->user(), $request->integer('moment')),
+            'moments' => $this->visibility->mapMoments($request->user(), $request->integer('moment')),
         ]);
     }
 
@@ -41,7 +41,7 @@ class PageController extends Controller
         // Key moments menjadi $moments di map.blade.php. Blade memasukkannya sebagai JSON.
         return view('pages.map', [
             ...$this->layoutData('map', $request),
-            'moments' => $this->visibility->recentMoments($request->user(), $request->integer('moment')),
+            'moments' => $this->visibility->mapMoments($request->user(), $request->integer('moment')),
             'savedPlace' => $savedPlace,
         ]);
     }
@@ -151,13 +151,6 @@ class PageController extends Controller
             if (in_array($page, ['map', 'discover'])) {
                 $contacts = $available->whereIn('id', $this->visibility->sharedCircles($viewerId)->select('peer.user_id'))->orderBy('name')->get(['id', 'name', 'avatar_path']);
             }
-        } elseif ($page === 'discover') {
-            $contacts = DB::table('users')->where(['role' => 'user', 'visibility' => 'public', 'status' => 'active'])->orderBy('name')->limit(14)->get(['id', 'name', 'avatar_path']);
-        }
-        $suggested = collect();
-        if ($viewerId && in_array($page, ['map', 'discover'])) {
-            $suggested = app(Discovery::class)->people($request->user())->where('visibility', 'public')->where('id', '!=', $viewerId)
-                ->orderBy('name')->limit(12)->get(['id', 'name', 'avatar_path']);
         }
 
         $communities = collect();
@@ -167,6 +160,6 @@ class PageController extends Controller
                 ->when($page === 'chat', fn ($q) => $q->whereNotNull('mine.joined_at'))->get();
         }
 
-        return compact('communities', 'page', 'circles', 'venues', 'tagOptions', 'trusted', 'contacts', 'suggested');
+        return compact('communities', 'page', 'circles', 'venues', 'tagOptions', 'trusted', 'contacts');
     }
 }

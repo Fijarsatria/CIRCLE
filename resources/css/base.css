@@ -165,6 +165,28 @@ button:disabled {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
 }
+/* Satu batas netral saat mengetik. Navigasi tombol tetap memakai indikator keyboard. */
+:is(
+  input:not([type]),
+  input:is(
+    [type='text'],
+    [type='email'],
+    [type='password'],
+    [type='search'],
+    [type='url'],
+    [type='tel'],
+    [type='number']
+  ),
+  textarea
+):focus {
+  outline: none;
+  border-color: var(--muted);
+}
+@media (forced-colors: active) {
+  :is(input, textarea):focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
 :where(a, button, summary) {
   transition:
     color var(--fast) var(--ease),

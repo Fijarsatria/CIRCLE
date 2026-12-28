@@ -3,6 +3,10 @@
 @section('content')
   @php
     $pinned = $moments->whereNotNull('latitude')->whereNotNull('longitude')->values();
+    $people = $trusted->merge($contacts)->unique('id');
+    $network = $people->pluck('id')->push(auth()->id());
+    $stories = $pinned->whereIn('user_id', $network)->unique('user_id')->take(12);
+    $nearby = $people->whereNotIn('id', $pinned->pluck('user_id'))->take(12 - $stories->count());
   @endphp
   <h1 class="sr-only">Peta</h1>
   <section class="map-canvas" aria-label="Peta CIRCLE">
@@ -18,7 +22,7 @@
             <span class="map-story-thumb"><i data-lucide="plus"></i></span>
             <span class="map-story-name">Buat</span>
           </button>
-          @foreach ($pinned as $moment)
+          @foreach ($stories as $moment)
             <button type="button" class="map-story" data-action="focus-moment" data-id="{{ $moment->id }}"
               data-audience="{{ $moment->audience }}" aria-pressed="false"
               aria-haspopup="dialog" title="{{ $moment->audience_label }} · {{ $moment->name }}{{ $moment->place_name ? ' · ' . $moment->place_name : '' }}" aria-label="Momen {{ $moment->audience_label }} · {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}">
@@ -36,12 +40,12 @@
               <span class="story-scope">{{ $moment->audience_label }}</span>
             </button>
           @endforeach
-          @foreach($trusted->merge($contacts)->merge($suggested)->unique('id')->whereNotIn('id',$pinned->pluck('user_id')->all())->take(24) as $person)
+          @foreach($nearby as $person)
             <button type="button" class="map-story quiet-person" data-peer="{{ $person->id }}" data-person="{{ $person->name }}" data-friend="{{ (int)$trusted->contains('id',$person->id) }}" title="{{ $person->name }} · Belum ada momen aktif">
              <span class="map-story-thumb"><x-avatar :user-id="$person->id" :name="$person->name" :photo="(bool)$person->avatar_path"/></span>
              <span class="map-story-name">{{ Str::before($person->name,' ') }}</span>
              @auth
-              <span class="story-scope">{{ $contacts->contains('id',$person->id) ? 'Circle' : ($trusted->contains('id',$person->id) ? 'Teman' : 'Publik') }}</span>
+              <span class="story-scope">{{ $contacts->contains('id',$person->id) ? 'Circle' : 'Teman' }}</span>
              @endauth
             </button>
           @endforeach

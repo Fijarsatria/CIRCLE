@@ -1,0 +1,86 @@
+name: Deploy Circle
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: circleid-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, gd, mbstring, bcmath, gmp
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Build and test
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate
+          npm ci
+          npm run build
+          php artisan test
+      - name: Package only production files
+        run: |
+          composer install --no-dev --no-interaction --no-scripts --prefer-dist --no-progress --optimize-autoloader
+          mkdir -p release
+          echo "$GITHUB_SHA" > public/build/revision.txt
+          printf '<?php http_response_code(404); exit; __halt_compiler();\n' > release/release.php
+          tar -czf - app config bootstrap/app.php bootstrap/providers.php database/migrations \
+            database/seeders/BandungSeeder.php database/seeders/bandung.json resources/views \
+            routes public artisan composer.json vendor >> release/release.php
+          cp deploy/azure/boot.sh release/
+          (cd release && zip -q ../circle.zip boot.sh release.php)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: circle-release
+          path: circle.zip
+          retention-days: 1
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: circle-release
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy to Azure and check the live revision
+        run: |
+          az webapp deploy -g circle-webpro-rg -n circleid --src-path circle.zip --type zip --track-status false --output none
+          site=https://circleid.azurewebsites.net
+          for attempt in {1..30}; do
+            if [[ "$(curl -fsS --max-time 12 "$site/build/revision.txt?$GITHUB_SHA")" == "$GITHUB_SHA" ]] &&
+              curl -fsS --max-time 15 "$site/up" -o /dev/null &&
+              curl -fsS --max-time 15 "$site/" -o /dev/null; then
+              echo "Verified $GITHUB_SHA on $site"
+              exit 0
+            fi
+            sleep 6
+          done
+          exit 1

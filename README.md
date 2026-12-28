@@ -129,7 +129,7 @@ Buka **Profil → Pengaturan → Notifikasi perangkat** di HTTPS atau localhost.
 
 ### Uji bersama
 
-Gunakan [CIRCLE di Azure](https://circle-webpro-8-42j.azurewebsites.net/) dan [daftarkan akun baru](https://circle-webpro-8-42j.azurewebsites.net/register). Database, sesi dan unggahan terpisah dari lingkungan lokal. Lihat [catatan deployment](deploy/azure/README.md) untuk konfigurasi dan pembaruan.
+Gunakan [CIRCLE di Azure](https://circleid.azurewebsites.net/) dan [daftarkan akun baru](https://circleid.azurewebsites.net/register). Database, sesi dan unggahan terpisah dari lingkungan lokal. Lihat [catatan deployment](deploy/azure/README.md) untuk konfigurasi dan pembaruan.
 
 ### Peta dan navigasi
 

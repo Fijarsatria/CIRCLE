@@ -96,6 +96,27 @@ class CircleAccessTest extends TestCase
         return DB::table('moments')->insertGetId(['user_id' => $owner->id, 'caption' => 'Private caption', 'image_path' => 'demo/coffee.svg', 'audience' => $audience, 'circle_id' => $circle, 'created_at' => now(), 'updated_at' => now()]);
     }
 
+    public function test_map_keeps_public_pins_out_of_the_personal_story_strip(): void
+    {
+        $viewer = $this->user();
+        $friend = $this->user();
+        $this->friendship($viewer, $friend);
+        $this->moment($friend);
+        $latest = $this->moment($friend);
+        $stranger = $this->user(['visibility' => 'public']);
+        for ($i = 0; $i < 31; $i++) {
+            $public = $this->moment($stranger, 'public');
+        }
+        DB::table('moments')->update(['latitude' => -6.91, 'longitude' => 107.61]);
+
+        $this->get('/')->assertOk()->assertDontSee('data-action="focus-moment"', false);
+        $page = $this->actingAs($viewer)->get('/map')->assertOk();
+        $page->assertSee('id="pin-card-'.$public.'"', false)
+            ->assertSee('data-action="focus-moment" data-id="'.$latest.'"', false)
+            ->assertDontSee('data-peer="'.$stranger->id.'"', false);
+        $this->assertSame(1, substr_count($page->getContent(), 'data-action="focus-moment"'));
+    }
+
     private function friendship(User $a, User $b): void
     {
         DB::table('friendships')->insert(['sender_id' => $a->id, 'receiver_id' => $b->id, 'state' => 'accepted', 'created_at' => now(), 'updated_at' => now()]);

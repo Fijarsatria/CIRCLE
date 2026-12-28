@@ -898,3 +898,32 @@ form[data-geo][aria-busy='true'] .btn-primary.full::after {
 #moment-venue {
   max-width: 100%;
 }
+.auth-form {
+  position: relative;
+  isolation: isolate;
+}
+.auth-trails {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 28px;
+  color: var(--brand);
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at 85% 78%,
+    var(--brand-soft),
+    transparent 63%
+  );
+  mask-image: linear-gradient(transparent, black 13%, black 92%, transparent);
+}
+.auth-form .auth-card {
+  background: color-mix(in srgb, var(--solid) 96%, transparent);
+}
+@media (max-width: 799px) {
+  .auth-form .auth-trails {
+    inset-inline: -12px;
+    width: calc(100% + 24px);
+  }
+}
