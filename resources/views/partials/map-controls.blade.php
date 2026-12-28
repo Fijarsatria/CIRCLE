@@ -28,8 +28,12 @@
   <p class="muted small-text">Tema aplikasi mengikuti lapisan peta. Satelit dan Gelap memakai tema gelap.</p>
   <div class="layer-controls">
     <h3>Sudut pandang</h3>
-    <div class="atlas-options"><button type="button" data-dimension="2">2D · Datar</button><button type="button"
-        data-dimension="3">3D · Miring</button></div>
+    <div class="atlas-options">
+      <button type="button" data-view-angle="flat">2D datar</button>
+      <button type="button" data-view-angle="overhead">3D atas</button>
+      <button type="button" data-view-angle="angled">3D miring</button>
+    </div>
+    <p class="muted small-text">Untuk memiringkan peta, tahan klik kanan lalu geser ke atas, atau usap ke atas dengan dua jari.</p>
     <h3>Nama dan ikon tempat</h3>
     <div class="atlas-options">
       @foreach (['off' => 'Mati', 'sparse' => 'Jarang', 'normal' => 'Normal', 'dense' => 'Rapat'] as $key => $label)

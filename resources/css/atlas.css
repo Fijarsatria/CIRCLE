@@ -411,7 +411,7 @@ button.pin-preview {
 #basemaps .atlas-options button {
   min-width: 0;
 }
-@media (max-height: 680px) {
+@media (max-height: 680px), (max-width: 800px) {
   #basemaps .basemap-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 5px;
@@ -431,10 +431,10 @@ button.pin-preview {
   }
   #basemaps .small-text {
     font-size: 0.77rem;
-    margin-bottom: 6px;
+    margin-block: 6px;
   }
   #basemaps .atlas-options button {
-    min-height: 37px;
+    min-height: 44px;
   }
 }
 @container (max-height:410px) {

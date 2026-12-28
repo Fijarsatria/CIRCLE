@@ -20,18 +20,12 @@ import { mountLivePeople } from './live-map';
 import { readPosition } from './location';
 import { mountStories, type MapMoment } from './stories';
 import { applyStyleTheme } from '../theme';
+import { mountMapDimension } from './map-dimension';
 import { layerOptions } from './layer-options';
 import { mountMapSearch } from './map-search';
 import { mountVenues } from './venues';
 import { mountDirections } from './directions';
-import {
-  showPanel,
-  hidePanel,
-  center,
-  pin,
-  motion,
-  type Point,
-} from './map-tools';
+import { showPanel, hidePanel, center, pin, type Point } from './map-tools';
 
 const host = $('#social-map')!;
 const feedback = $('#map-feedback')!;
@@ -66,9 +60,10 @@ function boot() {
     zoom: 14.9,
     minZoom: 3,
     maxZoom: 20,
-    maxPitch: 0,
-    touchPitch: false,
-    dragRotate: false,
+    maxPitch: 70,
+    touchPitch: true,
+    dragRotate: true,
+    pitchWithRotate: true,
     style: styleURL(),
     transformRequest(url) {
       const request = new URL(url, location.href);
@@ -114,83 +109,8 @@ function boot() {
       { pixelRatio: 2 },
     );
   });
-  const tilt = $('#tilt-map')!;
-  let three = false;
-  let styleReady = false;
-  map.touchZoomRotate.disableRotation();
-  function buildings() {
-    const style = map.getStyle();
-    if (!style?.sources) return;
-    // Gaya Jalan juga membawa ekstrusi bawaan. Satu-satunya sumber 3D harus sakelar pengguna.
-    for (const layer of style.layers)
-      if (layer.type === 'fill-extrusion') map.removeLayer(layer.id);
-    if (map.getTerrain()) map.setTerrain(null);
-    if (!three) return;
-    if (!map.getSource('mapidtiles'))
-      map.addSource('mapidtiles', {
-        type: 'vector',
-        tiles: ['https://basemap.mapid.io/data/mapidtiles/{z}/{x}/{y}.pbf'],
-        maxzoom: 14,
-      });
-    map.addLayer(
-      {
-        id: 'circle-buildings',
-        type: 'fill-extrusion',
-        source: 'mapidtiles',
-        'source-layer': 'building',
-        minzoom: 14,
-        paint: {
-          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
-          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-          'fill-extrusion-color': theme === 'dark' ? '#55505f' : '#e1d8ea',
-          'fill-extrusion-opacity': theme === 'satellite' ? 0.56 : 0.84,
-        },
-      },
-      style.layers.find((l) => l.type === 'symbol')?.id,
-    );
-  }
-  function reflectTilt() {
-    host.dataset.dimension = three ? '3' : '2';
-    tilt.textContent = three ? '2D' : '3D';
-    tilt.setAttribute('aria-pressed', String(three));
-    tilt.title = three ? 'Kembali ke 2D' : 'Mode 3D';
-    tilt.setAttribute('aria-label', tilt.title);
-    for (const el of $$('button[data-dimension]'))
-      el.setAttribute(
-        'aria-pressed',
-        String(el.dataset.dimension === host.dataset.dimension),
-      );
-  }
-  function switchDimension(value: boolean) {
-    if (three === value) return;
-    three = value;
-    reflectTilt();
-    map.stop();
-    if (three) map.setMaxPitch(70);
-    if (styleReady) buildings();
-    map.easeTo({
-      pitch: three ? 56 : 0,
-      bearing: three ? -23 : 0,
-      zoom: three ? Math.max(16, map.getZoom()) : map.getZoom(),
-      duration: motion() ? 640 : 0,
-    });
-    if (!three) {
-      const flat = () => {
-        if (!three) map.setMaxPitch(0);
-      };
-      if (map.isMoving()) map.once('moveend', flat);
-      else flat();
-    }
-  }
-  tilt.onclick = () => switchDimension(!three);
-  for (const el of $$('button[data-dimension]'))
-    el.onclick = () => switchDimension(el.dataset.dimension === '3');
-  map.on('style.load', () => {
-    styleReady = true;
-    buildings();
-  });
+  const changeStyle = mountMapDimension(map, () => theme);
   layerOptions(map);
-  reflectTilt();
   map.on('error', (event) => {
     if (
       !map.isStyleLoaded() &&
@@ -229,8 +149,7 @@ function boot() {
       } catch {}
       highlight();
 
-      styleReady = false;
-      map.setStyle(styleURL(), { diff: false });
+      changeStyle(styleURL());
     };
   highlight();
   document.addEventListener('circle:map-style', (event) => {
@@ -238,8 +157,7 @@ function boot() {
     if (styles.includes(style) && style !== theme) {
       theme = style;
       highlight();
-      styleReady = false;
-      map.setStyle(styleURL(), { diff: false });
+      changeStyle(styleURL());
     }
   });
   if (params.has('layers')) {

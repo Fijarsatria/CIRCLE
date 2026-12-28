@@ -1,6 +1,7 @@
 <div class="atlas-head">
   <form class="atlas-search" role="search" id="atlas-search" autocomplete="off">
     <div class="atlas-input">
+      <img class="atlas-logo" src="/media/logo.svg" width="30" height="30" alt="Circle">
       <button type="submit" class="atlas-submit" aria-label="Cari tempat lebih luas"><i data-lucide="search"></i></button>
       <input id="atlas-query" type="search" maxlength="90" placeholder="Cari tempat atau jalan"
         aria-label="Cari di peta" aria-controls="atlas-results" enterkeyhint="search" autocomplete="off">
