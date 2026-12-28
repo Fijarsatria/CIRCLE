@@ -55,9 +55,11 @@ function mountReviews(card: HTMLElement, id: string) {
             (r) =>
               `<article><strong>${esc(r.name)}</strong><span>${'★'.repeat(r.stars)}</span><small>${parseDate(r.updated_at).toLocaleDateString('id-ID', { dateStyle: 'medium' })}</small><p>${esc(r.text)}</p>${r.photo ? `<a href="${esc(r.photo)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(r.photo)}" alt="Foto ulasan"></a>` : ''}</article>`,
           )
-          .join('') || '<p>Belum ada ulasan. Bagikan pengalaman pertamamu.</p>';
+          .join('') ||
+        `<div class="reviews-empty"><strong>Belum ada ulasan</strong>${form ? '<small>Ceritakan apa yang kamu sukai dari tempat ini.</small>' : ''}</div>`;
       const mine = reviews.find((r) => r.mine);
       if (form && mine) {
+        $('[data-review-label]', card)!.textContent = 'Ubah ulasanmu';
         if (!editing) {
           choose(mine.stars);
           $<HTMLTextAreaElement>('textarea', form)!.value = mine.text || '';

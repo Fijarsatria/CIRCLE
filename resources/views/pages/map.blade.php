@@ -90,7 +90,7 @@
       <button type="button" class="icon-btn glass-map-control" data-open="map-more" aria-label="Alat peta"><i data-lucide="ellipsis"></i></button>
       <button type="button" class="icon-btn glass-map-control" data-action="locate-me" aria-label="Posisi saya" title="Posisi saya"><i data-lucide="locate-fixed" aria-hidden="true"></i></button>
       <button type="button" class="icon-btn glass-map-control" data-action="recenter" aria-label="Tampilkan semua pin" title="Tampilkan semua pin"><i data-lucide="focus" aria-hidden="true"></i></button>
-      <div class="map-zoom glass-map-control">
+      <div class="map-zoom">
         <button type="button" class="icon-btn" data-action="map-zoom-in" aria-label="Perbesar peta"><i data-lucide="plus" aria-hidden="true"></i></button>
         <button type="button" class="icon-btn" data-action="map-zoom-out" aria-label="Perkecil peta"><i data-lucide="minus" aria-hidden="true"></i></button>
       </div>

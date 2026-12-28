@@ -72,14 +72,19 @@
         @auth<button type="button" class="btn-light" data-save-venue><i data-lucide="bookmark"></i>Simpan</button>@endauth
         <button class="btn-light" type="button" data-action="open-create" data-venue-id="{{ $venue->id }}"><i data-lucide="camera"></i>Momen</button>
       </div>
-      <details class="place-info"><summary>Informasi lokasi</summary>
-        <p>{{ $venue->category }} · {{ $venue->latitude }}, {{ $venue->longitude }}</p>
-        <a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query={{ $venue->latitude }},{{ $venue->longitude }}">Buka di Google Maps ↗</a>
+      <details class="place-info">
+        <summary><i data-lucide="map-pin"></i>Informasi lokasi<i data-lucide="chevron-down"></i></summary>
+        <div class="place-coordinates">
+          <small>Koordinat GPS</small>
+          <strong>{{ $venue->latitude }}, {{ $venue->longitude }}</strong>
+          <a class="text-link" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query={{ $venue->latitude }},{{ $venue->longitude }}">Buka di Google Maps ↗</a>
+        </div>
       </details>
-      <h4>Ulasan pengunjung</h4>
+      <h4 class="review-heading"><i data-lucide="message-circle"></i>Ulasan pengunjung</h4>
       @auth
       @if(!$venue->is_owner)
-       <details class="write-review"><summary>Tulis atau ubah ulasan</summary>
+       <details class="write-review">
+       <summary><i data-lucide="star"></i><span data-review-label>Tulis ulasan</span><i data-lucide="chevron-down"></i></summary>
        <form>
         <div class="place-stars" role="group" aria-label="Rating">
          @foreach(range(1,5) as $star)

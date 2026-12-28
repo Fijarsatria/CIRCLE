@@ -12,7 +12,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  background: #5c25c4;
+  background: var(--action);
   color: white;
   border: 2px solid white;
   box-shadow: 0 2px 4px #24113336;
@@ -22,14 +22,6 @@
 .relation svg {
   width: 14px;
   height: 14px;
-}
-.map-story.add-story .map-story-thumb {
-  background: white;
-}
-.map-story.add-story svg {
-  background: #6d2dd5;
-  padding: 20%;
-  border: 0;
 }
 .add-story .map-story-name {
   width: auto;

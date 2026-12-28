@@ -35,6 +35,7 @@
   color: white;
 }
 .map-story-rail .add-story .map-story-thumb > svg {
+  background: transparent;
   width: 21px;
   height: 21px;
   padding: 0;
@@ -455,14 +456,70 @@
   width: 16px;
   height: 16px;
 }
-.detail-drawer details {
-  border-block: 1px solid var(--border);
+.destination details {
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  border-radius: 18px;
 }
-.detail-drawer summary {
-  color: var(--brand-strong);
+.destination summary,
+.review-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.destination summary {
+  list-style: none;
+  color: var(--ink);
   font-weight: 700;
-  padding: 12px 0;
+  font-size: 0.9rem;
+  padding: 12px 14px;
   cursor: pointer;
+  border-radius: 17px;
+}
+.destination summary::-webkit-details-marker {
+  display: none;
+}
+.destination summary:hover,
+.destination .write-review summary {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+}
+.destination summary svg,
+.review-heading svg {
+  color: var(--brand);
+  width: 19px;
+  height: 19px;
+}
+.destination summary svg:last-child {
+  margin-left: auto;
+  transition: transform 180ms ease;
+}
+.destination details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.place-coordinates,
+.destination .write-review form {
+  padding: 12px 14px 16px;
+  margin: 0;
+}
+.place-coordinates,
+.reviews-empty {
+  display: grid;
+  gap: 5px;
+  font-size: 0.88rem;
+}
+.place-coordinates small {
+  color: var(--muted);
+}
+.place-coordinates strong {
+  font-variant-numeric: tabular-nums;
+}
+.reviews-empty {
+  padding: 18px 10px 8px;
+  text-align: center;
+}
+.reviews-empty small {
+  font-size: 0.82rem;
 }
 .detail-drawer form {
   display: grid;

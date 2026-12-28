@@ -9,7 +9,18 @@
   bottom: 38px;
   transform: none;
   max-height: calc(100% - 52px);
-  overflow: auto;
+  /* Biarkan bayangan tiap tombol meluas tanpa terpotong di sisi kolom. */
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+}
+@media (min-width: 801px) and (max-height: 580px) {
+  .map-canvas .map-actions {
+    flex-wrap: wrap-reverse;
+    width: 46px;
+  }
 }
 .map-canvas .map-actions > * {
   flex-shrink: 0;
@@ -34,16 +45,13 @@
   width: 46px;
   height: 46px;
 }
-.map-canvas .map-actions .map-zoom {
-  border-radius: 25px;
-}
 #social-map .guide-arrow {
   border: 0;
   background: transparent;
   width: 42px;
   height: 42px;
   padding: 0;
-  color: #6233d5;
+  color: var(--brand);
   filter: drop-shadow(0 3px 5px #27175960);
   z-index: 200;
 }
