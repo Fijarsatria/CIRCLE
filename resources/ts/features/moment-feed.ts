@@ -49,6 +49,7 @@ function initializeFeed(viewer: HTMLElement) {
     removeMoments((slide) => Number(slide.dataset.expires) <= Date.now());
   const timers: number[] = [];
   function observe() {
+    document.dispatchEvent(new Event('circle:feed-updated'));
     timers.splice(0).forEach((handle) => clearTimeout(handle));
     videos.disconnect();
     for (const slide of slides()) {

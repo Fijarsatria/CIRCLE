@@ -160,6 +160,10 @@ class PageController extends Controller
                 ->when($page === 'chat', fn ($q) => $q->whereNotNull('mine.joined_at'))->get();
         }
 
-        return compact('communities', 'page', 'circles', 'venues', 'tagOptions', 'trusted', 'contacts');
+        $suggestions = in_array($page, ['friends', 'circles', 'chat'])
+            ? Venues::directory($viewerId)->limit(4)->get()
+            : $venues->take(4);
+
+        return compact('suggestions', 'communities', 'page', 'circles', 'venues', 'tagOptions', 'trusted', 'contacts');
     }
 }

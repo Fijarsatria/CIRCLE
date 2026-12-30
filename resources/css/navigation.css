@@ -51,6 +51,9 @@ html:has(.network) {
   padding-left: 8px;
   margin-bottom: clamp(12px, 3.4dvh, 36px);
 }
+.collapsed-logo {
+  display: none;
+}
 .rail-brand .icon-btn {
   border-color: transparent;
   background: transparent;
@@ -262,10 +265,31 @@ html:has(.network) {
     padding-inline: 14px;
   }
   .compact-sidebar .rail-brand {
-    flex-direction: column;
+    justify-content: center;
     padding: 0;
-    margin-bottom: 10px;
-    gap: 6px;
+  }
+  .compact-sidebar .rail-brand .brand {
+    display: none;
+  }
+  .compact-sidebar #sidebar-toggle {
+    position: relative;
+  }
+  .compact-sidebar #sidebar-toggle .collapsed-logo {
+    display: block;
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    transition: opacity 160ms ease;
+  }
+  .compact-sidebar #sidebar-toggle svg {
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+  .compact-sidebar #sidebar-toggle:is(:hover, :focus-visible) .collapsed-logo {
+    opacity: 0;
+  }
+  .compact-sidebar #sidebar-toggle:is(:hover, :focus-visible) svg {
+    opacity: 1;
   }
   .compact-sidebar
     .rail

@@ -50,7 +50,13 @@ if (nearby && selector && nearbyStatus) {
         option.hidden = distance > Number(selector.dataset.distance);
         if (!option.hidden) count++;
       }
-      if (selector.selectedOptions[0]?.hidden) selector.value = '';
+      if (
+        selector.selectedOptions[0]?.hidden ||
+        selector.selectedOptions[0]?.dataset.tag
+      ) {
+        selector.value = '';
+        selector.dispatchEvent(new Event('change'));
+      }
       nearbyStatus.textContent = count
         ? count + ' tempat terdekat. Pilih dari daftar lokasi.'
         : 'Belum ada tempat di dekatmu. Gunakan posisi saat ini.';

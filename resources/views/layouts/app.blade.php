@@ -26,6 +26,7 @@
         <x-logo />
         <button class="icon-btn" type="button" id="sidebar-toggle" aria-controls="circle-sidebar" aria-expanded="true"
           aria-label="Perkecil sidebar" title="Perkecil sidebar">
+          <img class="collapsed-logo" src="/media/logo.svg" width="36" height="36" alt="">
           <x-nav-icon name="panel-left" />
         </button>
         <button class="icon-btn close-rail" type="button" data-close aria-label="Tutup menu"><x-nav-icon name="x" /></button>
@@ -77,7 +78,14 @@
         @if($page !== 'map' && $page !== 'discover')
           <a hidden class="resume-route" id="resume-route" href="{{ $home }}"><i data-lucide="navigation"></i><span></span><i data-lucide="chevron-right"></i></a>
         @endif
-        @yield('content')
+        @if(in_array($page, ['moments', 'friends', 'circles', 'chat', 'search']))
+          <div class="social-layout">
+            <div class="social-primary">@yield('content')</div>
+            @include('partials.social-aside')
+          </div>
+        @else
+          @yield('content')
+        @endif
       </main>
     </div>
     <nav class="dock" aria-label="Navigasi ponsel">

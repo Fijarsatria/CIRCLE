@@ -69,6 +69,34 @@ class CircleAccessTest extends TestCase
         $this->assertDatabaseHas('moments', ['caption' => $moment['caption'], 'audience' => 'circle', 'circle_id' => $circle]);
     }
 
+    public function test_moment_map_tag_is_bound_to_the_author_expiry_and_gps(): void
+    {
+        Storage::fake('local');
+        config(['circle.ors_key' => 'test-token']);
+        \Illuminate\Support\Facades\Http::fake(['api.heigit.org/*' => [
+            'features' => [[
+                'properties' => ['name' => 'Jaya Sentosa'],
+                'geometry' => ['type' => 'Point', 'coordinates' => [107.61, -6.91]],
+            ]],
+        ]]);
+        $author = $this->user();
+        $this->actingAs($author);
+        $tag = $this->postJson('/api/map/search', ['q' => 'Jaya Sentosa', 'for_moment' => true])
+            ->assertOk()->json('0.tag');
+        $this->assertNotEmpty($tag);
+        $post = ['latitude' => -6.9102, 'longitude' => 107.61, 'accuracy' => 10, 'located_at' => now()->getTimestampMs(),
+            'caption' => 'Istirahat', 'audience' => 'friends', 'photo' => $this->fakeMomentPhoto(), 'map_tag' => $tag];
+        $this->postJson('/api/moments', [...$post, 'latitude' => -6.95])->assertJsonValidationErrors('map_tag');
+        $this->postJson('/api/moments', [...$post, 'map_tag' => 'invalid'])->assertJsonValidationErrors('map_tag');
+        $this->actingAs($this->user())->postJson('/api/moments', $post)->assertJsonValidationErrors('map_tag');
+        $this->actingAs($author)->postJson('/api/moments', $post)->assertOk();
+        $this->assertDatabaseHas('moments', ['place_name' => 'Jaya Sentosa', 'latitude' => -6.91, 'audience' => 'friends']);
+        $this->get('/map')->assertSee('>Anda</span>', false)->assertDontSee('data-until=', false);
+        $this->getJson('/api/moments')->assertJsonPath('0.is_mine', true)->assertJsonPath('0.audience_label', 'Teman');
+        $this->travel(61)->minutes();
+        $this->postJson('/api/moments', [...$post, 'located_at' => now()->getTimestampMs()])->assertJsonValidationErrors('map_tag');
+    }
+
     private function user(array $extra = []): User
     {
         return User::factory()->create($extra);

@@ -50,7 +50,7 @@
     <button type="button" class="icon-btn" id="current-spot" title="Gunakan lokasi saat ini" aria-label="Gunakan lokasi saat ini"><i data-lucide="locate-fixed"></i></button></div>
     <button type="button" class="text-link" id="nearby-options"><i data-lucide="map-pin"></i>Cari tempat sekitar</button>
     <p role="status" class="muted small-text" id="nearby-status" hidden></p>
-    <p class="geo-help">Lokasi GPS wajib dan terlihat oleh audiens pilihanmu selama 24 jam.</p>
+    <p class="geo-help">Pilih tempat dalam radius {{ \App\Services\Venues::RANGE }} m. Lokasi GPS wajib dan terlihat oleh audiens pilihanmu selama 24 jam.</p>
     <div class="form-error" role="alert" hidden></div>
     <button class="btn-primary full"><i data-lucide="send"></i>Bagikan momen</button>
     <button class="btn-light full" type="button" id="draft-save"><i data-lucide="bookmark"></i>Simpan draf di perangkat ini</button>

@@ -1,3 +1,4 @@
+import { postedAgo } from './moment-time';
 import { $, $$, openDialog, closeDialog, onActions, toast } from '../ui';
 import { iconify } from '../icons';
 
@@ -9,6 +10,8 @@ export type MapMoment = {
   longitude: number;
   venue_id: number | null;
   expires_at: number;
+  posted_at: number;
+  is_mine: boolean;
   audience: string;
   audience_label: string;
   audience_icon: string;
@@ -125,11 +128,11 @@ export function mountStories(entries: Story[]) {
     const avatar = $('.avatar', card)!;
     $('#story-avatar')!.replaceChildren(avatar.cloneNode(true));
     $('.story-who strong', dialog)!.textContent = m.name;
-    $('.story-who small', dialog)!.textContent =
-      m.audience_label +
-      ' · ' +
-      Math.max(1, Math.ceil((m.expires_at - Date.now()) / 60000)) +
-      ' menit lagi';
+    const byline = $('.story-who small', dialog)!;
+    const age = document.createElement('time');
+    age.dataset.posted = String(m.posted_at);
+    age.textContent = postedAgo(m.posted_at);
+    byline.replaceChildren((m.is_mine ? 'Anda' : m.audience_label) + ' · ', age);
     bars.innerHTML = list
       .map(
         (_, i) =>

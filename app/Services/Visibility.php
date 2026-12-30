@@ -208,6 +208,8 @@ class Visibility
             : collect();
 
         return $rows->each(function ($moment) use ($badges, $followed, $friends, $viewer) {
+            $moment->is_mine = $viewer && (int) $moment->user_id === $viewer->id;
+            $moment->posted_at = \Illuminate\Support\Carbon::parse($moment->created_at)->getTimestampMs();
             $moment->expires_at = MomentLifetime::expiresAt($moment->created_at);
             $moment->is_friend = $friends->has($moment->user_id);
             [$moment->audience_label, $moment->audience_icon] = match ($moment->audience) {

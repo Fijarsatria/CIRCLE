@@ -192,10 +192,10 @@ function boot() {
       map,
       point,
       'moment-pin',
-      m.name + ' · ' + m.audience_label,
+      m.name + ' · ' + (m.is_mine ? 'Anda' : m.audience_label),
       thumb +
         '<span class="audience-dot"><i data-lucide="' +
-        m.audience_icon +
+        (m.is_mine ? 'user-round' : m.audience_icon) +
         '"></i></span>',
       open,
     );
@@ -210,6 +210,8 @@ function boot() {
       )!.content.firstElementChild!.cloneNode(true) as HTMLElement;
       const video = $<HTMLVideoElement>('video', card);
       if (video) video.src = m.media_url;
+      $('[data-pin-route]', card)!.onclick = () =>
+        route(point, m.place_name || 'Lokasi momen');
       showPanel(card, 'moment-' + m.id);
       center(map, point);
       for (const el of $$('[data-action="focus-moment"]'))

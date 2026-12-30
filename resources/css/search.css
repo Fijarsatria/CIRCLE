@@ -13,9 +13,28 @@
   box-shadow: var(--glass-shadow);
   margin-bottom: 26px;
 }
-.discover-form:focus-within {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
+.discover-form,
+.chat-filter,
+.search-form,
+.atlas-head .atlas-search,
+#picker input[type='search'] {
+  transition:
+    box-shadow 240ms ease,
+    border-color 240ms ease,
+    background-color 240ms ease;
+}
+:is(
+  .discover-form,
+  .chat-filter,
+  .search-form,
+  .atlas-head .atlas-search,
+  #picker input[type='search']
+):focus-within {
+  outline: none;
+  border-color: color-mix(in srgb, var(--brand) 52%, var(--border));
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--brand) 8%, transparent),
+    0 4px 26px color-mix(in srgb, var(--brand) 20%, transparent);
 }
 .discover-form > svg {
   color: var(--muted);

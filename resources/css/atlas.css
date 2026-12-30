@@ -259,7 +259,17 @@
   right: auto;
   max-width: calc(100cqw - 30px);
 }
-#social-map :is(.business-pin, .moment-pin) {
+#social-map .moment-pin {
+  width: calc(54px * var(--pin-scale, 1));
+  height: calc(54px * var(--pin-scale, 1));
+  box-shadow: 0 0 0 3px var(--solid), 0 6px 16px #170c2b4a;
+}
+#social-map .moment-pin .audience-dot {
+  z-index: 2;
+  right: -5px;
+  bottom: -4px;
+}
+#social-map .business-pin {
   width: calc(37px * var(--pin-scale, 1));
   height: calc(37px * var(--pin-scale, 1));
 }

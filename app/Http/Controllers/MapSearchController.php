@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\MomentTag;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -10,7 +11,7 @@ class MapSearchController extends Controller
 {
     public function __invoke(Request $request)
     {
-        $data = $request->validate(['q' => 'required|string|min:2|max:90', 'world' => 'sometimes|boolean']);
+        $data = $request->validate(['q' => 'required|string|min:2|max:90', 'world' => 'sometimes|boolean', 'for_moment' => 'sometimes|boolean']);
         $key = config('circle.ors_key');
         abort_unless($key, 503, 'Pencarian luar sedang tidak tersedia.');
 
@@ -43,6 +44,12 @@ class MapSearchController extends Controller
 
             return ['name' => $name, 'subtitle' => $address ?: 'OpenStreetMap', 'point' => [(float) $xy[0], (float) $xy[1]]];
         })->filter()->values();
+
+        if ($request->boolean('for_moment') && $request->user()) {
+            $results = $results->map(fn ($hit) => $hit + [
+                'tag' => MomentTag::issue($hit, $request->user()->id),
+            ]);
+        }
 
         return response()->json($results)->header('Cache-Control', 'private, no-store');
     }

@@ -25,9 +25,9 @@
           @foreach ($stories as $moment)
             <button type="button" class="map-story" data-action="focus-moment" data-id="{{ $moment->id }}"
               data-audience="{{ $moment->audience }}" aria-pressed="false"
-              aria-haspopup="dialog" title="{{ $moment->audience_label }} · {{ $moment->name }}{{ $moment->place_name ? ' · ' . $moment->place_name : '' }}" aria-label="Momen {{ $moment->audience_label }} · {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}">
+              aria-haspopup="dialog" title="{{ $moment->is_mine ? 'Anda' : $moment->audience_label }} · {{ $moment->name }}{{ $moment->place_name ? ' · ' . $moment->place_name : '' }}" aria-label="Momen {{ $moment->is_mine ? 'Anda' : $moment->audience_label }} · {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}">
               <span class="map-story-thumb">
-                <span class="audience-dot"><i data-lucide="{{ $moment->audience_icon }}"></i></span>
+                <span class="audience-dot"><i data-lucide="{{ $moment->is_mine ? 'user-round' : $moment->audience_icon }}"></i></span>
                 @if ($moment->has_avatar)
                   <img data-avatar-image src="/avatar/{{ $moment->user_id }}" alt="">
                 @elseif ($moment->media_type === 'video')
@@ -37,7 +37,7 @@
                 @endif
               </span>
               <span class="map-story-name">{{ Str::before($moment->name, ' ') }}</span>
-              <span class="story-scope">{{ $moment->audience_label }}</span>
+              <span class="story-scope" title="Audiens · {{ $moment->audience_label }}">{{ $moment->is_mine ? 'Anda' : $moment->audience_label }}</span>
             </button>
           @endforeach
           @foreach($nearby as $person)
@@ -113,7 +113,7 @@
             <small><i data-lucide="map-pin" aria-hidden="true"></i>{{ $moment->place_name ?: 'Lokasi momen' }}</small>
           </div>
         </header>
-        <div class="pin-audience"><i data-lucide="{{ $moment->audience_icon }}"></i>{{ $moment->audience_label }} · <span data-until="{{ $moment->expires_at }}">Aktif 24 jam</span>
+        <div class="pin-audience"><i data-lucide="{{ $moment->is_mine ? 'user-round' : $moment->audience_icon }}"></i>{{ $moment->is_mine ? 'Anda' : $moment->audience_label }} · <span data-posted="{{ $moment->posted_at }}">Baru saja</span>
           @if ($moment->circle_badge)<span>{{ $moment->audience === 'circle' ? '' : 'Satu Circle · ' }}{{ $moment->circle_badge['name'] }}</span>@endif
           @if ($moment->business_post)<span><i data-lucide="store"></i>Pengelola usaha</span>@endif
         </div>
@@ -123,10 +123,15 @@
           </div>
         @else
           <button type="button" class="pin-preview" data-action="view-story" data-id="{{ $moment->id }}" aria-label="Buka momen {{ $moment->name }}">
+            <img class="preview-backdrop" src="{{ $moment->media_url }}" aria-hidden="true" alt="">
             <img src="{{ $moment->media_url }}" alt="">
           </button>
         @endif
         @if ($moment->caption)<p>{{ $moment->caption }}</p>@endif
+        <div class="pin-actions">
+          <button type="button" class="btn-light" data-pin-route><i data-lucide="navigation"></i>Rute</button>
+          <button type="button" class="btn-light" data-action="comments" data-id="{{ $moment->id }}"><i data-lucide="message-circle"></i>Komentar</button>
+        </div>
         <footer>
           <button type="button" class="btn-primary" data-action="view-story" data-id="{{ $moment->id }}">Lihat momen</button>
           @if ($moment->venue_id && $venues->contains('id',$moment->venue_id))

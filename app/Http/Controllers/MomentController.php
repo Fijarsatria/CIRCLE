@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\MomentTag;
 use App\Services\Venues;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
@@ -55,6 +56,7 @@ class MomentController extends Controller
             'circle_id' => 'exclude_unless:audience,circle|required|integer|exists:circles,id',
             ...Venues::positionRules(),
             'venue_id' => 'nullable|integer|min:1',
+            'map_tag' => 'nullable|string|max:4096|prohibits:venue_id',
         ], ['accuracy.between' => 'Akurasi lokasi harus 100 m atau lebih baik.', 'located_at.between' => 'Lokasi sudah kedaluwarsa. Coba kirim lagi.', 'circle_id.required' => 'Pilih circle.']);
         if ($data['audience'] === 'circle') {
             $this->visibility->requireMember($request->user()->id, (int) $data['circle_id']);
@@ -67,12 +69,14 @@ class MomentController extends Controller
             $data['place_name'] = $place->name;
             $data['latitude'] = $place->latitude;
             $data['longitude'] = $place->longitude;
+        } elseif (! empty($data['map_tag'])) {
+            $data = array_replace($data, MomentTag::resolve($data['map_tag'], $request->user()->id, $data['longitude'], $data['latitude']));
         } else {
             foreach (['latitude', 'longitude'] as $axis) {
                 $data[$axis] = round($data[$axis], 4);
             }
         }
-        unset($data['located_at'], $data['accuracy']);
+        unset($data['map_tag'], $data['located_at'], $data['accuracy']);
         $file = $request->file('media') ?? $request->file('photo');
         $video = in_array($file->getMimeType(), ['video/mp4', 'video/webm', 'application/mp4'], true);
         abort_if(! $video && $file->getSize() > config('circle.photo_limit_kb') * 1024, 422, 'Ukuran foto maksimal 5 MB.');

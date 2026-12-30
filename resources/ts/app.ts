@@ -1,4 +1,5 @@
 import './features/communities';
+import { postedAgo } from './features/moment-time';
 // Vite memuat kode bersama dan interaksi dari setiap fitur Blade.
 import './http';
 import './features/safety';
@@ -87,30 +88,19 @@ document.addEventListener(
 );
 iconify();
 
-function updateRemainingTime() {
+function updateMomentTimes() {
   for (const link of document.querySelectorAll<HTMLElement>(
     '[data-active-expiry]',
   )) {
     if (Number(link.dataset.activeExpiry) <= Date.now()) link.remove();
   }
-  for (const label of document.querySelectorAll<HTMLElement>('[data-until]')) {
-    const minutes = Math.ceil(
-      (Number(label.dataset.until) - Date.now()) / 60000,
-    );
-    label.textContent =
-      minutes <= 0
-        ? 'Berakhir'
-        : minutes >= 60
-          ? 'Sisa ' +
-            Math.floor(minutes / 60) +
-            ' jam ' +
-            (minutes % 60 || '') +
-            (minutes % 60 ? ' menit' : '')
-          : 'Sisa ' + minutes + ' menit';
+  for (const label of document.querySelectorAll<HTMLElement>('[data-posted]')) {
+    label.textContent = postedAgo(Number(label.dataset.posted));
   }
 }
 if ($('#moment-viewer') || $('#social-map')) {
-  updateRemainingTime();
-  window.setInterval(updateRemainingTime, 15000);
-  document.addEventListener('circle:pin-open', updateRemainingTime);
+  updateMomentTimes();
+  window.setInterval(updateMomentTimes, 15000);
+  document.addEventListener('circle:pin-open', updateMomentTimes);
+  document.addEventListener('circle:feed-updated', updateMomentTimes);
 }

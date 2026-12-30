@@ -4,8 +4,8 @@
     <div class="moment-author">
       <x-avatar :user-id="$moment->user_id" :name="$moment->name" :photo="(bool) $moment->has_avatar" />
       <div>
-        <h2>{{ $moment->name }} @if($moment->is_friend)<small class="connection-label">· Temanmu</small>@endif</h2>
-        <small>{{ \Carbon\Carbon::parse($moment->created_at)->locale('id')->diffForHumans() }} · <span data-until="{{ $moment->expires_at }}"></span></small>
+        <h2>{{ $moment->name }} @if($moment->is_mine)<small class="connection-label">· Anda</small>@endif @if($moment->is_friend)<small class="connection-label">· Temanmu</small>@endif</h2>
+        <small data-posted="{{ $moment->posted_at }}">Baru saja</small>
       </div>
       @auth
         @if (auth()->id() === (int) $moment->user_id)

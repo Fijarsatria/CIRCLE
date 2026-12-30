@@ -179,7 +179,12 @@
   margin-top: 6px;
   font-size: 0.8rem;
 }
+.push-choice > div {
+  min-width: 0;
+}
 .push-choice button {
+  flex: none;
+  white-space: nowrap;
   margin-left: auto;
 }
 @media (max-width: 420px) {

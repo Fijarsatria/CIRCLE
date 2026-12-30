@@ -1,3 +1,4 @@
+import { setupPlaceSearch } from './moment-tag';
 import { $, $$, escapeHtml, openDialog } from '../ui';
 import { iconify } from '../icons';
 
@@ -11,8 +12,9 @@ picker.innerHTML =
 document.body.append(picker);
 const options = $('.choices', picker)!;
 const search = $<HTMLInputElement>('input', picker)!;
+const placeSearch = setupPlaceSearch(picker, search, options);
 search.oninput = () => {
-  for (const el of $$('button', options))
+  for (const el of $$('button:not([data-map-result])', options))
     el.hidden = !el.textContent
       ?.toLowerCase()
       .includes(search.value.toLowerCase());
@@ -75,7 +77,9 @@ for (const select of $$<HTMLSelectElement>('select:not([multiple])')) {
     const items = Array.from(select.options).filter(
       (o) => !o.hidden && !o.disabled && (!select.required || o.value),
     );
-    search.hidden = items.length < 8;
+    const tagging = select.id === 'moment-venue';
+    placeSearch(tagging ? select : null);
+    search.hidden = !tagging && items.length < 8;
     for (const item of items) {
       const row = document.createElement('button');
       row.type = 'button';
