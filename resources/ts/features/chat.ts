@@ -2,6 +2,8 @@ import { iconify } from '../icons';
 import { api, RequestError } from '../http';
 import { $, $$, escapeHtml, parseDate, toast, userId } from '../ui';
 
+type Receipt = 'sent' | 'delivered' | 'read';
+
 type Message = {
   id: number;
   sender_id: number;
@@ -12,6 +14,8 @@ type Message = {
   body: string;
   image: string | null;
   created_at: string;
+  receipt?: Receipt | null;
+  unread?: boolean;
 };
 
 type Conversation = {
@@ -143,12 +147,77 @@ function initializeChat(form: HTMLFormElement) {
     feedback.hidden = !message;
   }
 
+  const receiptLabels: Record<Receipt, string> = {
+    sent: 'Terkirim',
+    delivered: 'Diterima',
+    read: 'Dibaca',
+  };
+
+  function updateReceipts(rows: Message[]) {
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    let iconsChanged = false;
+    for (const badge of $$('[data-receipt]', messages)) {
+      const status = byId.get(Number(badge.dataset.receipt))?.receipt;
+      if (!status || badge.dataset.status === status) continue;
+      badge.dataset.status = status;
+      badge.title = receiptLabels[status];
+      badge.setAttribute('aria-label', receiptLabels[status]);
+      const icon = document.createElement('i');
+      icon.dataset.lucide = status === 'sent' ? 'check' : 'check-check';
+      icon.setAttribute('aria-hidden', 'true');
+      badge.replaceChildren(icon);
+      iconsChanged = true;
+    }
+    if (iconsChanged) iconify();
+  }
+
+  let incomingUnread = new Set<number>();
+  let sendingRead = false;
+
+  async function acknowledgeVisibleMessages() {
+    if (
+      sendingRead ||
+      document.hidden ||
+      $('dialog[open]') ||
+      !recipient ||
+      isRoom(recipient)
+    )
+      return;
+    const view = messages.getBoundingClientRect();
+    if (!view.height || !view.width) return;
+    const ids = $$('[data-message-id]', messages)
+      .filter((bubble) => {
+        if (!incomingUnread.has(Number(bubble.dataset.messageId))) return false;
+        const rect = bubble.getBoundingClientRect();
+        return rect.bottom > view.top && rect.top < view.bottom;
+      })
+      .map((bubble) => Number(bubble.dataset.messageId));
+    if (!ids.length) return;
+
+    sendingRead = true;
+    const currentPeer = recipient;
+    try {
+      await api('/api/chat/receipts', 'POST', { ids, state: 'read' });
+      if (recipient === currentPeer)
+        ids.forEach((id) => incomingUnread.delete(id));
+    } catch {
+      // Polling berikutnya kembali mencoba selama pesan masih tampak.
+    } finally {
+      sendingRead = false;
+    }
+  }
+
+  messages.addEventListener('scroll', () => void acknowledgeVisibleMessages(), {
+    passive: true,
+  });
+
   function renderRows(rows: Message[], stickToBottom: boolean) {
     if (
       rows.length === rendered.length &&
       rows.every((row, i) => key(row) === rendered[i]) &&
       messages.childElementCount
     ) {
+      updateReceipts(rows);
       if (stickToBottom) messages.scrollTop = messages.scrollHeight;
       return;
     }
@@ -173,14 +242,22 @@ function initializeChat(form: HTMLFormElement) {
           : row.quote
             ? `<span class="quote">${escapeHtml(row.quote)}</span>`
             : '';
-        const bubble = row.sender_id === userId ? 'message mine' : 'message';
+        const mine = row.sender_id === userId;
+        const bubble = mine ? 'message mine' : 'message';
+        const grouped = previous?.sender_id === row.sender_id && !stamp;
+        const receipt =
+          mine && row.receipt
+            ? '<span class="chat-receipt" role="img" data-receipt="' +
+              row.id +
+              '"></span>'
+            : '';
         const sender =
           row.sender_name && row.sender_id !== userId
             ? '<strong class="room-author">' +
               escapeHtml(row.sender_name) +
               '</strong>'
             : '';
-        return `${stamp}<div class="${bubble}">${sender}${reference}${row.image ? `<a href="${escapeHtml(row.image)}" target="_blank" rel="noopener"><img class="chat-picture" src="${escapeHtml(row.image)}" alt="Foto dalam percakapan"></a>` : ''}<span class="bubble-body">${escapeHtml(row.body)}</span><small>${clock.format(parseDate(row.created_at))}</small><button type="button" data-reply="${row.id}" aria-label="Balas pesan" title="Balas"><i data-lucide="reply"></i></button></div>`;
+        return `${stamp}<div class="${bubble}${grouped ? ' grouped' : ''}" data-message-id="${row.id}">${sender}${reference}${row.image ? `<a href="${escapeHtml(row.image)}" target="_blank" rel="noopener"><img class="chat-picture" src="${escapeHtml(row.image)}" alt="Foto dalam percakapan"></a>` : ''}<span class="bubble-body">${escapeHtml(row.body)}</span><span class="bubble-meta"><time>${clock.format(parseDate(row.created_at))}</time>${receipt}</span><button type="button" data-reply="${row.id}" aria-label="Balas pesan" title="Balas"><i data-lucide="reply"></i></button></div>`;
       })
       .join('');
 
@@ -194,6 +271,7 @@ function initializeChat(form: HTMLFormElement) {
           <button class="btn-light" data-greeting type="button"><i data-lucide="send"></i>Tulis sapaan</button>
         </div>`;
     rendered = rows.map(key);
+    updateReceipts(rows);
     iconify();
     const last = rows[rows.length - 1];
     const person = people.find((el) => el.dataset.chatUser! === recipient);
@@ -231,7 +309,11 @@ function initializeChat(form: HTMLFormElement) {
       if (read !== controller || recipient !== peer || document.hidden) return;
       unavailable = false;
       showFeedback('');
+      incomingUnread = new Set(
+        result.messages.filter((row) => row.unread).map((row) => row.id),
+      );
       renderRows(result.messages, force);
+      void acknowledgeVisibleMessages();
       if (switching) {
         fade(messages);
         switching = false;
@@ -277,6 +359,7 @@ function initializeChat(form: HTMLFormElement) {
     if (recipient) drafts.set(recipient, input.value);
     quote();
     clearPhoto();
+    incomingUnread.clear();
     recipient = button.dataset.chatUser!;
     layout.dataset.activeChat = String(recipient);
     unavailable = false;

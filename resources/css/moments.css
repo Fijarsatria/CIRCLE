@@ -353,7 +353,7 @@
     animation: fade-in 150ms ease-out;
   }
 }
-.comment-sheet .comment-list {
+.moment-comments-panel .comment-list {
   display: grid;
   gap: 7px;
   margin: 9px 0;
@@ -385,12 +385,12 @@
 .comment-item .icon-btn {
   color: var(--danger);
 }
-.comment-sheet form {
+.moment-comments-panel form {
   padding-top: 12px;
   margin-top: 10px;
   border-top: 1px solid var(--border);
 }
-.comment-sheet form > button {
+.moment-comments-panel form > button {
   justify-self: end;
 }
 
@@ -545,5 +545,46 @@
 @media (max-height: 540px) {
   .moment-slide-media {
     height: clamp(220px, 70dvh, 370px);
+  }
+}
+
+.moment-comments-panel {
+  margin-block-start: 14px;
+  padding: clamp(12px, 3vw, 20px);
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--brand-soft) 48%, var(--solid));
+  border-radius: 0 0 20px 20px;
+  text-align: start;
+}
+.pin-card .moment-comments-panel {
+  margin-inline: 0;
+  border-radius: 16px;
+}
+.comment-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.comment-panel-heading h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.moment-comments-panel #comment-status:empty {
+  display: none;
+}
+.moment-comments-panel .comment-item {
+  border-color: transparent;
+  background: var(--solid);
+  overflow-wrap: anywhere;
+}
+.moment-comments-panel textarea {
+  width: 100%;
+  border-radius: 16px;
+  resize: vertical;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .moment-comments-panel:not([hidden]) {
+    animation: fade-in 180ms ease-out;
   }
 }

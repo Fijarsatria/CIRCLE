@@ -22,6 +22,7 @@ type UnreadCounts = {
 type InboxResponse = UnreadCounts & {
   account_status: string;
   latest_id: number;
+  delivery_ids?: number[];
   chat_alerts?: ChatAlert[];
   safety_alerts?: Notice[];
   items?: Notice[];
@@ -132,6 +133,14 @@ async function refresh(inbox = false, before?: number, force = false) {
         result.account_status === 'active' ? '/map' : '/account-status',
       );
       return;
+    }
+    if (!document.hidden && result.delivery_ids?.length) {
+      void api('/api/chat/receipts', 'POST', {
+        ids: result.delivery_ids,
+        state: 'delivered',
+      }).catch(() => {
+        // Jika koneksi terputus, polling berikutnya masih menerima ID yang sama.
+      });
     }
     if (!document.hidden)
       for (const notice of result.safety_alerts ?? []) {

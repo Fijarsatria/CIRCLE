@@ -232,11 +232,14 @@ type Comment = {
 type CommentPage = { items: Comment[]; next_before: number | null };
 
 function initializeComments() {
-  const dialog = $<HTMLDialogElement>('#moment-comments')!;
-  const list = $('#comment-list')!;
+  const panel = $('#moment-comments')!;
+  const anchor = document.createComment('Tempat panel komentar saat ditutup');
+  panel.before(anchor);
+  let trigger: HTMLButtonElement | undefined;
+  const list = $('#comment-list', panel)!;
   const status = $('#comment-status')!;
   const form = $<HTMLFormElement>('#comment-form');
-  const more = $<HTMLButtonElement>('[data-action="comments-more"]', dialog)!;
+  const more = $<HTMLButtonElement>('[data-action="comments-more"]', panel)!;
   const date = new Intl.DateTimeFormat('id-ID', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -297,17 +300,40 @@ function initializeComments() {
     }
   }
 
-  function show(id: number) {
-    if (!id) return;
+  function close(restoreFocus = false) {
+    load?.abort();
+    active = 0;
+    panel.hidden = true;
+    anchor.after(panel);
+    trigger?.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) trigger?.focus();
+    trigger = undefined;
+  }
+
+  function show(button: HTMLButtonElement, id: number) {
+    const card = button.closest('.moment-slide, .pin-card');
+    if (!id || !card) return;
+    if (trigger === button && !panel.hidden) {
+      close(true);
+      return;
+    }
+
+    close();
     active = id;
-    dialog.dataset.sourceMoment = String(id);
+    trigger = button;
+    button.setAttribute('aria-expanded', 'true');
     setReply();
     nextBefore = null;
     more.hidden = true;
     list.replaceChildren();
     form?.reset();
     if (form) $('.form-error', form)!.hidden = true;
-    openDialog(dialog.id);
+
+    // Pakai panel yang sama di kartu feed dan panel detail yang dibuka dari peta.
+    card.append(panel);
+    panel.hidden = false;
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'nearest' });
     void refresh();
   }
 
@@ -319,19 +345,29 @@ function initializeComments() {
     const moment = active;
     try {
       await api(`/api/moments/${moment}/comments`, 'POST', new FormData(form));
-      if (moment !== active || !dialog.open) return;
+      if (moment !== active || panel.hidden || !panel.isConnected) return;
       form.reset();
       setReply();
       await refresh();
     } catch (error) {
-      if (moment === active && dialog.open) formError(form, error);
+      if (moment === active && !panel.hidden && panel.isConnected)
+        formError(form, error);
     } finally {
       busy(form, false);
     }
   });
-  dialog.addEventListener('close', () => load?.abort());
+  for (const event of [
+    'circle:feed-updated',
+    'circle:pin-open',
+    'circle:pin-closed',
+  ]) {
+    document.addEventListener(event, () => {
+      if (!panel.isConnected) close();
+    });
+  }
   onActions({
-    comments: (_button, id) => show(id),
+    comments: (button, id) => show(button as HTMLButtonElement, id),
+    'close-comments': () => close(true),
     'reply-comment'(button, id) {
       setReply(
         id,
@@ -350,12 +386,17 @@ function initializeComments() {
           `/api/moments/${moment}/comments/${id}`,
           'DELETE',
         );
-        if (moment === active && dialog.open) await refresh();
+        if (moment === active && !panel.hidden && panel.isConnected)
+          await refresh();
         toast(result.message);
       });
     },
   });
   const requested = Number(new URLSearchParams(location.search).get('moment'));
-  if (location.hash === '#comments' && requested && $('#moment-' + requested))
-    show(requested);
+  if (location.hash === '#comments' && requested) {
+    const button = $<HTMLButtonElement>(
+      '#moment-' + requested + ' [data-action="comments"]',
+    );
+    if (button) requestAnimationFrame(() => show(button, requested));
+  }
 }

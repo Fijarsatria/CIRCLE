@@ -56,7 +56,7 @@
       <p class="moment-caption">{{ $moment->caption }}</p>
     @endif
     <div class="moment-slide-actions">
-      <button type="button" class="btn-light" aria-label="Komentar" data-action="comments"
+      <button type="button" class="btn-light" aria-label="Komentar" data-action="comments" aria-expanded="false" aria-controls="moment-comments"
         data-id="{{ $moment->id }}"><i data-lucide="message-circle" aria-hidden="true"></i>Komentar</button>
       @if($moment->is_friend)
         <a class="text-link private-reply" href="/chat?with={{ $moment->user_id }}&moment={{ $moment->id }}"><i data-lucide="reply"></i>Balas pribadi</a>

@@ -74,8 +74,6 @@ export function mountStories(entries: Story[]) {
     const delta = Math.max(0, Math.min(120, t - previous));
     previous = t;
     if (current.m.expires_at <= Date.now()) {
-      const comment = $<HTMLDialogElement>('#moment-comments');
-      if (comment?.open) comment.close();
       dialog.close();
       toast('Momen sudah berakhir.');
       return;
@@ -132,7 +130,10 @@ export function mountStories(entries: Story[]) {
     const age = document.createElement('time');
     age.dataset.posted = String(m.posted_at);
     age.textContent = postedAgo(m.posted_at);
-    byline.replaceChildren((m.is_mine ? 'Anda' : m.audience_label) + ' · ', age);
+    byline.replaceChildren(
+      (m.is_mine ? 'Anda' : m.audience_label) + ' · ',
+      age,
+    );
     bars.innerHTML = list
       .map(
         (_, i) =>

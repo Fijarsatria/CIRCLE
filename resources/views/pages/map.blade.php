@@ -130,7 +130,7 @@
         @if ($moment->caption)<p>{{ $moment->caption }}</p>@endif
         <div class="pin-actions">
           <button type="button" class="btn-light" data-pin-route><i data-lucide="navigation"></i>Rute</button>
-          <button type="button" class="btn-light" data-action="comments" data-id="{{ $moment->id }}"><i data-lucide="message-circle"></i>Komentar</button>
+          <button type="button" class="btn-light" data-action="comments" aria-expanded="false" aria-controls="moment-comments" data-id="{{ $moment->id }}"><i data-lucide="message-circle"></i>Komentar</button>
         </div>
         <footer>
           <button type="button" class="btn-primary" data-action="view-story" data-id="{{ $moment->id }}">Lihat momen</button>

@@ -117,6 +117,7 @@ Route::middleware('active')->group(function () {
         Route::get('/api/sos/{signal}', [SafetyController::class, 'show'])->whereNumber('signal');
 
         // Chat (Roby). {user} adalah lawan bicara. GET membaca pesan, POST mengirim pesan.
+        Route::post('/api/chat/receipts', [ChatController::class, 'acknowledge'])->middleware('throttle:120,1');
         Route::get('/api/messages/{user}', [ChatController::class, 'messages']);
         Route::post('/api/messages/{user}', [ChatController::class, 'sendMessage'])->middleware('throttle:40,1');
         Route::get('/api/messages/{user}/photo/{message}', [ChatController::class, 'photo'])->whereNumber(['user', 'message']);

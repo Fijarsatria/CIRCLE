@@ -1,7 +1,7 @@
-<dialog class="sheet comment-sheet" id="moment-comments" aria-labelledby="comments-heading">
-    <div class="dialog-heading">
+<section class="moment-comments-panel" id="moment-comments" aria-labelledby="comments-heading" tabindex="-1" hidden>
+    <div class="comment-panel-heading">
       <h2 id="comments-heading">Komentar</h2>
-      <button type="button" class="icon-btn" data-close aria-label="Tutup komentar" autofocus><i data-lucide="x"
+      <button type="button" class="icon-btn" data-action="close-comments" aria-label="Tutup komentar"><i data-lucide="x"
           aria-hidden="true"></i></button>
     </div>
     <p class="muted small-text" id="comment-status" role="status"></p>
@@ -11,14 +11,12 @@
       <form id="comment-form">
         <input type="hidden" name="reply_to">
         <button type="button" class="reply-context" id="comment-reply" hidden></button>
-        <label>Komentarmu
-          <textarea name="body" maxlength="500" rows="2" required aria-describedby="comment-audience"></textarea>
-        </label>
-        <p class="muted small-text" id="comment-audience">Komentarmu mengikuti audiens momen ini.</p>
+        <label class="sr-only" for="comment-body">Komentarmu</label>
+          <textarea id="comment-body" name="body" placeholder="Tulis komentar…" maxlength="500" rows="2" required></textarea>
         <div class="form-error" role="alert" hidden></div>
         <button type="submit" class="btn-primary"><i data-lucide="send" aria-hidden="true"></i>Kirim komentar</button>
       </form>
     @else
       <a class="btn-light full" href="/login">Masuk untuk berkomentar</a>
     @endauth
-  </dialog>
+</section>

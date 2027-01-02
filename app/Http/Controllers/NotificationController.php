@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ChatReceipts;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class NotificationController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ChatReceipts $receipts)
     {
         $data = $request->validate([
             'before' => 'sometimes|integer|min:1',
@@ -23,6 +24,10 @@ class NotificationController extends Controller
             'account_status' => $request->user()->status,
             'latest_id' => $latestId,
         ];
+
+        if (($data['summary'] ?? false) && $request->user()->status === 'active') {
+            $result['delivery_ids'] = $receipts->pendingDeliveryIds($request->user()->id);
+        }
 
         if (isset($data['after'])) {
             $result['safety_alerts'] = (clone $inbox)->whereNull('read_at')->where('id', '<=', $latestId)->where(function ($q) use ($data) {

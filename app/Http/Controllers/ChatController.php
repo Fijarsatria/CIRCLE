@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\ChatReceipts;
 use App\Services\Inbox;
 use App\Services\Visibility;
 use Illuminate\Http\Request;
@@ -45,7 +46,14 @@ class ChatController extends Controller
         $parents = $quotes->isEmpty() ? collect() : $this->thread($viewerId, $user)->whereIn('id', $quotes)->pluck('body', 'id');
         foreach ($messages as $message) {
             $message->image = $message->photo_path ? '/api/messages/'.$user.'/photo/'.$message->id : null;
-            unset($message->photo_path);
+            $mine = (int) $message->sender_id === $viewerId;
+            $message->receipt = $mine ? match (true) {
+                $message->read_at !== null => 'read',
+                $message->delivered_at !== null => 'delivered',
+                default => 'sent',
+            } : null;
+            $message->unread = ! $mine && $message->read_at === null;
+            unset($message->photo_path, $message->delivered_at, $message->read_at);
             $message->moment_available = $visible->has($message->moment_id);
             $message->quote = $parents->has($message->reply_to) ? mb_substr($parents->get($message->reply_to), 0, 120) : null;
         }
@@ -54,6 +62,18 @@ class ChatController extends Controller
             : $messages;
 
         return response()->json($result)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function acknowledge(Request $request, ChatReceipts $receipts)
+    {
+        $data = $request->validate([
+            'ids' => 'required|array|list|min:1|max:50',
+            'ids.*' => 'required|integer|min:1|distinct',
+            'state' => 'required|in:delivered,read',
+        ]);
+        $receipts->acknowledge($request->user()->id, $data['ids'], $data['state'] === 'read');
+
+        return response()->json(['message' => 'Status pesan diperbarui.']);
     }
 
     // POST /api/messages/{user}. Simpan pesan baru untuk lawan bicara yang aktif.

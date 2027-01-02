@@ -441,9 +441,9 @@ input[type='file']::file-selector-button {
   gap: 10px;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--surface);
+  background: var(--solid);
   cursor: pointer;
 }
 .invite-friends label:has(input:checked) {
