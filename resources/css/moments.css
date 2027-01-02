@@ -20,7 +20,7 @@
   bottom: 0;
   right: 0;
   border: 2px solid var(--solid);
-  background: #7134da;
+  background: var(--action);
   color: white;
   display: grid;
   place-items: center;

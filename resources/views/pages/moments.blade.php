@@ -6,8 +6,8 @@
       @if($author || $feed === 'saved')
         <h1 id="moment-heading">{{ $author?->name ?? 'Tersimpan' }}</h1>
       @else
-        <h1 class="sr-only" id="moment-heading">Momen</h1>
-        <x-logo />
+        <h1 id="moment-heading">Momen</h1>
+        <button type="button" class="icon-btn new-post" data-action="open-create" aria-label="Buat momen"><i data-lucide="plus"></i></button>
       @endif
       @if($feed === 'saved')
         <nav class="moment-feed-switch" aria-label="Koleksi"><a href="/places">Tempat</a><a href="/moments?feed=saved" aria-current="page">Momen</a></nav>

@@ -29,12 +29,20 @@
   --end: #007e88;
   --pastel: #8bdde7;
 }
+[data-tone='circle'] {
+  --tint: #162d2e;
+  --end: #ff653f;
+}
+:root[data-palette='violet'],
 [data-tone='violet'] {
+  --pastel: #c19aff;
   --tint: #8244ef;
   --end: #5620c4;
 }
-:root[data-palette]:not([data-palette='violet']) {
+:root[data-palette]:not([data-palette='circle']):not([data-design='night']) {
   --brand: var(--tint);
+  --accent: var(--tint);
+  --mark: #fff;
   --brand-strong: color-mix(in srgb, var(--brand) 85%, var(--ink));
   --brand-soft: color-mix(in srgb, var(--brand) 10%, var(--solid));
   --border: color-mix(in srgb, var(--brand) 16%, var(--solid));
@@ -44,9 +52,9 @@
   --action-shadow: 0 5px 16px color-mix(in srgb, var(--brand) 18%, transparent);
   --aurora: linear-gradient(130deg, var(--brand-soft), transparent 60%);
 }
-:root[data-palette]:not([data-palette='violet'])[data-theme='dark'] {
+:root[data-palette]:not([data-palette='circle']):not([data-design='night'])[data-theme='dark'] {
   --brand: var(--pastel);
-  --canvas: #09090b;
+  --canvas: #101917;
 }
 [data-icons='bold'] .network :is(.rail-link, .dock, .icon-btn, .phone-grid) svg,
 .icon-styles [data-glyph='bold'] svg {

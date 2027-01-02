@@ -40,9 +40,7 @@ if (sidebar && sidebarToggle && shell) {
     sidebarToggle!.title = label;
   }
 
-  try {
-    setSidebar(localStorage.getItem(storageKey) === 'true');
-  } catch {}
+  setSidebar(document.documentElement.classList.contains('compact-sidebar'));
   sidebarToggle.addEventListener('click', () => {
     const collapsed = sidebarToggle.getAttribute('aria-expanded') === 'true';
     setSidebar(collapsed);

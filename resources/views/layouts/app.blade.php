@@ -6,7 +6,7 @@
   }
   $home = auth()->check() ? '/map' : '/';
   $links = [
-      'map' => ['house', 'Beranda', $home],
+      'map' => ['house', 'Peta', $home],
       'moments' => ['clapperboard', 'Momen', '/moments'],
       'search' => ['search', 'Cari', '/search'],
       'chat' => ['messages-square', 'Chat', '/chat'],

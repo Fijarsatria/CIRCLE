@@ -152,7 +152,7 @@
   border: 2px solid white;
   border-radius: 50%;
   color: white;
-  background: #6a34d7;
+  background: var(--action);
   box-shadow:
     0 2px 4px #20083635,
     0 5px 14px #240f5038;
@@ -170,7 +170,7 @@
 }
 #social-map .business-pin.place {
   background: #fff;
-  color: #452780;
+  color: #152b2d;
   border: 2px solid #6230b9;
 }
 #social-map .business-pin svg {
@@ -222,7 +222,7 @@
   width: 21px;
   height: 21px;
   z-index: 5;
-  box-shadow: 0 0 0 11px #7035d936;
+  box-shadow: 0 0 0 11px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 #social-map .nav-goal {
   font-size: 1.45rem;

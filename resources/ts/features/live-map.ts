@@ -74,7 +74,7 @@ export function mountLivePeople(map: GLMap) {
     <div>Durasi sesi<b>${Math.floor(r.duration_seconds / 60)} mnt ${r.duration_seconds % 60} dtk</b></div></div>
     <p>Rata-rata termasuk waktu berhenti. Sesi baru dimulai jika GPS terputus lebih dari 35 detik atau kurang akurat.</p>
     <p>Akurasi ±${r.accuracy} m · ${parseDate(r.observed_at).toLocaleTimeString('id-ID')}</p>
-    <h4>Jejak terbaru</h4><p>${r.trail.length > 1 ? 'Garis ungu menunjukkan jejak hingga 30 menit.' : 'Menunggu perpindahan yang terukur.'}</p>
+    <h4>Jejak terbaru</h4><p>${r.trail.length > 1 ? 'Garis di peta menunjukkan jejak hingga 30 menit.' : 'Menunggu perpindahan yang terukur.'}</p>
     ${r.trail
       .filter((_, i) => i === 0 || i === r.trail.length - 1)
       .map(
@@ -149,9 +149,18 @@ export function mountLivePeople(map: GLMap) {
     if (selected === id) hidePanel('live-' + id);
   }
   const menu = $<HTMLDetailsElement>('#live-members')!;
+  // Layar lebar memiliki ruang untuk panel di samping peta.
+  const canvas = map.getContainer();
+  const wideMap = () => canvas.clientWidth >= 860 && canvas.clientHeight >= 580;
+  let wide = wideMap();
+  menu.open = wide;
+  new ResizeObserver(() => {
+    if (wide && !wideMap()) menu.open = false;
+    wide = wideMap();
+  }).observe(canvas);
   $('#hide-members')!.onclick = () => (menu.open = false);
   document.addEventListener('pointerdown', (event) => {
-    if (!menu.contains(event.target as Node)) menu.open = false;
+    if (!wide && !menu.contains(event.target as Node)) menu.open = false;
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') menu.open = false;
@@ -175,7 +184,7 @@ export function mountLivePeople(map: GLMap) {
     const html = rows
       .map((p) => {
         const r = pins.get(p.id)?.row;
-        return `<button type="button" data-watch="${p.id}" ${r ? '' : 'disabled'}><b>${esc(p.name)}</b><small>${r ? esc(state(r)) : disconnected ? 'Status belum tersedia' : 'Tidak berbagi'}</small></button>`;
+        return `<button type="button" data-watch="${p.id}" ${r ? '' : 'disabled'}><span class="avatar small" aria-hidden="true">${esc(p.name.slice(0, 1))}</span><b>${esc(p.name)}</b><small>${r ? esc(state(r)) : disconnected ? 'Status belum tersedia' : 'Tidak berbagi'}</small></button>`;
       })
       .join('');
     if (list.innerHTML !== html) list.innerHTML = html;

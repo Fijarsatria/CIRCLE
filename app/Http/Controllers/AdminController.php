@@ -35,13 +35,14 @@ class AdminController extends Controller
             ->fragment('public-moments');
 
         $venues = DB::table('venues')->orderByRaw("case when status='pending' then 0 else 1 end")->latest('id')->get();
-        $start = today()->subDays(6);
-        // Sertakan riwayat tanpa media agar grafik tujuh hari tetap utuh setelah pembersihan.
+        $periodDays = request()->integer('days') === 28 ? 28 : 7;
+        $start = today()->subDays($periodDays - 1);
+        // Sertakan riwayat tanpa media agar grafik aktivitas tetap utuh setelah pembersihan.
         $published = DB::table('moments')->select('created_at')->where('created_at', '>=', $start)
             ->unionAll(DB::table('moment_history')->select('created_at')->where('created_at', '>=', $start));
         $totals = DB::query()->fromSub($published, 'uploads')
             ->selectRaw('DATE(created_at) as day, count(*) as total')->groupByRaw('DATE(created_at)')->pluck('total', 'day');
-        $days = collect(range(0, 6))->mapWithKeys(function ($n) use ($start, $totals) {
+        $days = collect(range(0, $periodDays - 1))->mapWithKeys(function ($n) use ($start, $totals) {
             $day = $start->copy()->addDays($n);
 
             return [$day->format('d/m') => $totals->get($day->toDateString(), 0)];
@@ -50,7 +51,7 @@ class AdminController extends Controller
             ->groupBy('category')->orderByDesc('total')->pluck('total', 'category');
         $ratings = DB::table('venue_ratings')->count();
 
-        return view('admin', compact('users', 'reports', 'stats', 'logs', 'publicMoments', 'venues', 'categories', 'days', 'ratings'));
+        return view('admin', compact('users', 'reports', 'stats', 'logs', 'publicMoments', 'venues', 'categories', 'days', 'ratings', 'periodDays'));
     }
 
     public function reviewVenue(Request $request, int $venue)

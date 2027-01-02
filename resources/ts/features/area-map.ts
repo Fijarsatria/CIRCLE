@@ -54,7 +54,7 @@ export function mountAreas(map: GLMap) {
     }
     if (!data.features.length) return;
     const color =
-      getComputedStyle(preview).getPropertyValue('--brand').trim() || '#7540eb';
+      getComputedStyle(preview).getPropertyValue('--route').trim() || '#c3f832';
     map.addSource(sourceId, { type: 'geojson', data });
     map.addLayer({
       id: sourceId,
@@ -66,7 +66,7 @@ export function mountAreas(map: GLMap) {
       id: sourceId + '-edge',
       type: 'line',
       source: sourceId,
-      paint: { 'line-color': color, 'line-width': 2.5 },
+      paint: { 'line-color': '#547950', 'line-width': 2.5 },
     });
   }
   map.on('idle', () => {

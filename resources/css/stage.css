@@ -47,7 +47,7 @@ dialog.media-stage {
 }
 .media-stage button[aria-pressed='true'],
 .media-stage .icon-btn[aria-pressed='true'] {
-  background: #7136da;
+  background: var(--action);
   color: #fff;
 }
 .media-stage svg {

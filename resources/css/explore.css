@@ -669,113 +669,9 @@ form[data-geo][aria-busy='true'] .btn-primary.full::after {
 .venue-review article p {
   margin: 4px 0;
 }
-/* Ilustrasi halaman masuk */
-.orbit-node {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  transform: rotate(17deg);
-  border-radius: 19px;
-  background: #ffffff28;
-  backdrop-filter: blur(16px);
-  box-shadow: 0 12px 32px #1d07365c;
-  border: 1px solid #ffffff82;
-  color: white;
-}
-.node-store {
-  top: 21%;
-  right: 9%;
-}
-.node-camera {
-  top: 48%;
-  left: 7%;
-  animation-delay: -2s;
-}
-.node-people {
-  bottom: 17%;
-  right: 26%;
-  animation-delay: -4s;
-}
-.mobile-radar {
-  display: none;
-}
-@media (max-width: 767px) {
-  .auth-card {
-    position: relative;
-  }
-  .auth-card .mobile-radar {
-    display: grid;
-    place-items: center;
-    position: absolute;
-    top: 17px;
-    right: 20px;
-    color: var(--brand);
-    border-radius: 50%;
-    background: var(--brand-soft);
-    width: 42px;
-    height: 42px;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .orbit-art > span {
-    animation: orbit-path 24s linear infinite;
-  }
-  .orbit-art > span:nth-child(2) {
-    animation-duration: 17s;
-    animation-direction: reverse;
-  }
-  .orbit-art > span:nth-child(3) {
-    animation-duration: 11s;
-  }
-  .orbit-art .orbit-node,
-  .orbit-art .orbit-core {
-    animation-name: pin-drift;
-    animation-duration: 6s;
-    animation-iteration-count: infinite;
-    animation-timing-function: ease-in-out;
-  }
-  .auth-art:before {
-    content: '';
-    position: absolute;
-    z-index: -2;
-    inset: -12%;
-    background: radial-gradient(ellipse at 48% 63%, #b464ffc4, transparent 45%);
-    animation: aurora-drift 12s ease-in-out infinite alternate;
-  }
-  .mobile-radar {
-    animation: radar-pulse 3s ease-out infinite;
-  }
   .auth-card {
     animation: auth-fade 0.55s var(--ease);
-  }
-}
-@keyframes orbit-path {
-  to {
-    rotate: 360deg;
-  }
-}
-@keyframes pin-drift {
-  50% {
-    translate: 0 -11px;
-  }
-}
-@keyframes aurora-drift {
-  from {
-    translate: 12% -6%;
-  }
-  to {
-    translate: -14% 9%;
-  }
-}
-@keyframes radar-pulse {
-  0% {
-    box-shadow: 0 0 0 0 #8c4bf745;
-  }
-  80%,
-  100% {
-    box-shadow: 0 0 0 14px #8c4bf700;
   }
 }
 @keyframes auth-fade {
@@ -901,29 +797,4 @@ form[data-geo][aria-busy='true'] .btn-primary.full::after {
 .auth-form {
   position: relative;
   isolation: isolate;
-}
-.auth-trails {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 28px;
-  color: var(--brand);
-  pointer-events: none;
-  z-index: -1;
-  background: radial-gradient(
-    ellipse at 85% 78%,
-    var(--brand-soft),
-    transparent 63%
-  );
-  mask-image: linear-gradient(transparent, black 13%, black 92%, transparent);
-}
-.auth-form .auth-card {
-  background: color-mix(in srgb, var(--solid) 96%, transparent);
-}
-@media (max-width: 799px) {
-  .auth-form .auth-trails {
-    inset-inline: -12px;
-    width: calc(100% + 24px);
-  }
 }

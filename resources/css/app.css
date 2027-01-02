@@ -1,5 +1,7 @@
 @import 'bootstrap/dist/css/bootstrap-reboot.min.css';
 @import 'maplibre-gl/dist/maplibre-gl.css';
+@import '@fontsource-variable/dm-sans';
+@import '@fontsource-variable/urbanist';
 @import './base.css';
 @import './navigation.css';
 @import './map.css';
@@ -17,3 +19,4 @@
 @import './wayfinding.css';
 
 @import './social.css';
+@import './preview.css';

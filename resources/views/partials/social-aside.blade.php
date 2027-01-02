@@ -17,10 +17,10 @@
       </section>
     @endif
     @if($trusted->isNotEmpty() && !in_array($page, ['friends','chat']))
-      <section>
+      <section @class(['friend-strip' => $page === 'moments'])>
         <header><h2>Teman</h2><a href="/friends">Semua</a></header>
         @foreach($trusted->take(4) as $person)
-          <a class="social-row" href="/chat?with={{ $person->id }}">
+          <a class="social-row" href="/chat?with={{ $person->id }}" title="{{ $person->name }}">
             <x-avatar :user-id="$person->id" :name="$person->name" :photo="(bool)$person->avatar_path"/>
             <strong>{{ $person->name }}</strong><i data-lucide="message-circle"></i>
           </a>
@@ -39,11 +39,11 @@
     </section>
   @endif
   @if($suggestions->isNotEmpty() && $page !== 'search')
-    <section>
+    <section class="suggested-places">
       <header><h2>Jelajahi tempat</h2><a href="/search">Cari</a></header>
       @foreach($suggestions as $spot)
         <a class="social-row" href="{{ $home }}?venue={{ $spot->id }}">
-          <img loading="lazy" class="social-photo" alt="" referrerpolicy="no-referrer" src="{{ $spot->photo_url ?: '/api/venues/'.$spot->id.'/photo' }}">
+          <img data-venue-image loading="lazy" class="social-photo" alt="" referrerpolicy="no-referrer" src="{{ $spot->photo_url ?: '/api/venues/'.$spot->id.'/photo' }}">
           <span><strong>{{ $spot->name }}</strong><small>{{ $spot->category }} @if($spot->votes) · ★ {{ $spot->score }} @endif</small></span>
           <i data-lucide="arrow-up-right"></i>
         </a>

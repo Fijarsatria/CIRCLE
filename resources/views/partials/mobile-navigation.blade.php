@@ -1,4 +1,5 @@
 <section class="profile-shortcuts" aria-label="Menu profil">
+  <h2>Aktivitas saya</h2>
   <nav class="phone-grid" aria-label="Pintasan">
     @auth
       <button type="button" data-open="notifications"><i data-lucide="bell"></i>Notifikasi<span

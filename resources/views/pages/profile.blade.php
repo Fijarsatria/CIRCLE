@@ -3,30 +3,24 @@
 {{-- Form profil dan akses keluar. --}}
 {{-- PIC Abdul (FR02). Blade menampilkan atribut akun yang sedang login. --}}
 @section('content')
-  <header class="account-hero">
-    <div class="account-cover">
-      <svg viewBox="0 0 760 124" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-        <g fill="none" stroke="white" opacity=".13" stroke-width="2">
-          <path d="M90 -10L250 144M115 -10L278 144M287 -15L402 133M440 -10L560 150M670 -15L785 110M0 86L732 -12M226 124L785 50M0 12L760 94M0 30L759 112M623 -10L518 142M570 -10L465 142"/>
-          <path stroke-width="12" d="M0 142Q170 20 300 60T650 25L790 0"/>
-        </g>
-        <path d="M186 148C282 -70 378 144 515 54S676 146 793 62" stroke="#fff" stroke-width="2.5" opacity=".75" stroke-dasharray="5 7" fill="none"/>
-        <g fill="#fff"><circle cx="515" cy="54" r="19" opacity=".25"/><circle cx="515" cy="54" r="8"/><circle cx="306" cy="45" r="5"/></g>
-      </svg>
-    </div>
-    <div class="account-info">
-      <x-avatar :user-id="auth()->id()" :name="auth()->user()->name" :photo="(bool) auth()->user()->avatar_path" size="large" id="profile-avatar" />
-      <div><h1 data-profile-name>{{ auth()->user()->name }}</h1><small>{{ auth()->user()->email }}</small></div>
-      <button type="button" class="btn-light" id="edit-account"><i data-lucide="user-round"></i>Edit profil</button>
-    </div>
-    <p data-profile-bio>{{ auth()->user()->bio }}</p>
-    <nav class="account-stats" aria-label="Ringkasan profil">
-      <a href="#my-moments"><strong>{{ $history->where('active',true)->count() }}</strong> Momen aktif</a>
-      <a href="/circles"><strong>{{ $circles->where('state','accepted')->count() }}</strong> Circle</a>
-      <button type="button" data-open="settings"><i data-lucide="palette"></i> Tampilan</button>
-    </nav>
-  </header>
-  @include('partials.mobile-navigation')
+  <h1 class="profile-title">Profil</h1>
+  <div class="profile-overview">
+    <header class="account-hero">
+      <img class="account-cover" src="/media/hills.jpg" alt="">
+      <div class="account-info">
+        <x-avatar :user-id="auth()->id()" :name="auth()->user()->name" :photo="(bool) auth()->user()->avatar_path" size="large" id="profile-avatar" />
+        <div><h2 data-profile-name>{{ auth()->user()->name }}</h2><small>{{ auth()->user()->email }}</small></div>
+        <button type="button" class="btn-light" id="edit-account"><i data-lucide="user-round"></i>Edit profil</button>
+      </div>
+      <p data-profile-bio>{{ auth()->user()->bio }}</p>
+      <nav class="account-stats" aria-label="Ringkasan profil">
+        <a href="#my-moments"><strong>{{ $history->where('active',true)->count() }}</strong> Momen aktif</a>
+        <a href="/circles"><strong>{{ $circles->where('state','accepted')->count() }}</strong> Circle</a>
+        <button type="button" data-open="settings"><i data-lucide="palette"></i> Tampilan</button>
+      </nav>
+    </header>
+    @include('partials.mobile-navigation')
+  </div>
   <details id="edit-profile" class="panel edit-account">
     <summary>Ubah informasi profil <i data-lucide="chevron-down"></i></summary>
       <form class="avatar-form" data-api="/api/profile/avatar" enctype="multipart/form-data">

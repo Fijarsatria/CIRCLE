@@ -1,11 +1,12 @@
 import { $, $$ } from './ui';
 
 export function applyStyleTheme(style: string) {
-  const dark = style === 'dark' || style === 'satellite';
+  const design = document.documentElement.dataset.design;
+  const dark = design === 'night' || style === 'dark' || style === 'satellite';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   $('meta[name=theme-color]')?.setAttribute(
     'content',
-    dark ? '#080808' : '#faf9fe',
+    dark ? '#101917' : design === 'lime' ? '#f5f6f3' : '#fffbf3',
   );
 }
 function syncStyle() {

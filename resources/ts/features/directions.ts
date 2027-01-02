@@ -21,10 +21,6 @@ import {
 } from './map-tools';
 
 export function mountDirections(map: GLMap) {
-  const routeColor =
-    getComputedStyle(document.documentElement)
-      .getPropertyValue('--brand')
-      .trim() || '#7434e2';
   const bar = $('#route-bar')!;
   const context = $('#route-context')!;
   const symbol = $('.guide-symbol', bar)!;
@@ -161,9 +157,9 @@ export function mountDirections(map: GLMap) {
       d.push(d[i - 1] + distance(pts[i - 1], pts[i]));
     remaining = d.map((v) => d.at(-1)! - v);
     if (restore) {
-      line(map, 'guide', pts, routeColor, 7);
+      line(map, 'guide', pts, undefined, 7);
       if (progress > 0)
-        line(map, 'covered', pts.slice(0, progress + 1), '#897e9e', 7);
+        line(map, 'covered', pts.slice(0, progress + 1), '#738380', 7);
       return;
     }
     const begin = performance.now() + (motion() ? 580 : 0);
@@ -176,7 +172,7 @@ export function mountDirections(map: GLMap) {
       const head = pts[i].map(
         (n, k) => pts[i - 1][k] + (n - pts[i - 1][k]) * ratio,
       ) as Point;
-      line(map, 'guide', [...pts.slice(0, i), head], routeColor, 7);
+      line(map, 'guide', [...pts.slice(0, i), head], undefined, 7);
       dot?.setLngLat(head).setRotation(heading(pts[i - 1], pts[i]));
       if (f < 1) frame = requestAnimationFrame(animate);
       else dot?.setLngLat(pts[0]).setRotation(heading(pts[0], pts[1]));
@@ -221,7 +217,7 @@ export function mountDirections(map: GLMap) {
       map,
       'covered',
       [...points.slice(0, progress + 1), here],
-      '#897e9e',
+      '#738380',
       7,
     );
     const left = remaining[progress + 1] + distance(here, points[progress + 1]);
@@ -255,7 +251,7 @@ export function mountDirections(map: GLMap) {
   function beginNavigation() {
     if (!route) return;
     cancelAnimationFrame(frame);
-    line(map, 'guide', route.points, routeColor, 7);
+    line(map, 'guide', route.points, undefined, 7);
     dot?.setLngLat(latest ?? route.points[0]);
     center();
     start.hidden = true;
@@ -276,9 +272,9 @@ export function mountDirections(map: GLMap) {
   start.onclick = beginNavigation;
   map.on('style.load', () => {
     if (route) {
-      line(map, 'guide', route.points, routeColor, 7);
+      line(map, 'guide', route.points, undefined, 7);
       if (progress > 0)
-        line(map, 'covered', route.points.slice(0, progress + 1), '#897e9e', 7);
+        line(map, 'covered', route.points.slice(0, progress + 1), '#738380', 7);
     }
   });
   const pick = routePicker((data, from, to, name, chosen) => {
