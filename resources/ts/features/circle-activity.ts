@@ -10,6 +10,8 @@ type Position = {
   latitude: number;
   longitude: number;
   distance: number;
+  average_speed: number | null;
+  duration_seconds: number;
   speed: number | null;
   stationary: number | null;
   observed_at: string;
@@ -59,7 +61,7 @@ function stats(row: Position) {
         : 'Live';
   return `<span class="active-label">${status}</span>
  <a class="activity-spot" href="/map?person=${row.user_id}"><i data-lucide="map-pin"></i>${nearby(row)}<i data-lucide="arrow-up-right"></i></a>
- <div class="travel-stats"><span>Jarak sesi<b>${km} km</b></span><span>Kecepatan<b>${speed} km/jam</b></span><span>Diperbarui<b>${parseDate(row.observed_at).toLocaleTimeString('id-ID')}</b></span></div>`;
+ <div class="travel-stats"><span>Jarak sesi<b>${km} km</b></span><span>Kecepatan<b>${speed} km/jam</b></span><span>Rata-rata sesi<b>${row.average_speed?.toLocaleString('id-ID') ?? '—'} km/jam</b></span><span>Diperbarui<b>${parseDate(row.observed_at).toLocaleTimeString('id-ID')}</b></span></div>`;
 }
 async function refresh() {
   if (document.hidden || current || !document.getElementById('circle-list'))

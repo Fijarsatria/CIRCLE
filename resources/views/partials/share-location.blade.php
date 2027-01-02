@@ -6,6 +6,11 @@
     <button class="icon-btn" data-close aria-label="Tutup"><i data-lucide="x"></i></button>
   </div>
   <p class="muted small-text">Hanya teman atau anggota Circle yang kamu pilih bisa melihat posisi, kecepatan, dan jejak 30 menit terakhir.</p>
+  @if(request()->is('map') || request()->is('/'))
+    <button type="button" class="btn-light full" id="manage-areas"><i data-lucide="house"></i>Area saya · Kabar tiba &amp; pergi</button>
+  @else
+    <a class="btn-light full" href="/map?areas=1">Kelola area di peta</a>
+  @endif
   <form id="share-form">
     <select hidden name="circle_id" data-circle-select multiple aria-label="Daftar Circle">
       <option value="">Pilih Circle</option>

@@ -26,6 +26,8 @@ type Position = {
   speed: number | null;
   stationary: number | null;
   distance: number;
+  average_speed: number | null;
+  duration_seconds: number;
   trail: [number, number, number][];
 };
 type LivePin = {
@@ -67,7 +69,10 @@ export function mountLivePeople(map: GLMap) {
     body.className = 'journey-card';
     const trail = r.trail.map(([x, y]) => [x, y] as Point);
     body.innerHTML = `<span class="relation">Lokasi live</span><h2>${esc(r.name)}</h2><p>${esc(item.groups.join(' · '))}</p>
-    <strong>${esc(state(r))}</strong><div class="ride-stats"><div>Kecepatan<b>${r.speed ?? '—'} km/jam</b></div><div>Jarak sesi<b>${(r.distance / 1000).toFixed(2)} km</b></div></div>
+    <strong>${esc(state(r))}</strong><div class="ride-stats"><div>Kecepatan<b>${r.speed ?? '—'} km/jam</b></div><div>Jarak sesi<b>${(r.distance / 1000).toFixed(2)} km</b></div>
+    <div>Rata-rata<b>${r.average_speed?.toLocaleString('id-ID') ?? '—'} km/jam</b></div>
+    <div>Durasi sesi<b>${Math.floor(r.duration_seconds / 60)} mnt ${r.duration_seconds % 60} dtk</b></div></div>
+    <p>Rata-rata termasuk waktu berhenti. Sesi baru dimulai jika GPS terputus lebih dari 35 detik atau kurang akurat.</p>
     <p>Akurasi ±${r.accuracy} m · ${parseDate(r.observed_at).toLocaleTimeString('id-ID')}</p>
     <h4>Jejak terbaru</h4><p>${r.trail.length > 1 ? 'Garis ungu menunjukkan jejak hingga 30 menit.' : 'Menunggu perpindahan yang terukur.'}</p>
     ${r.trail

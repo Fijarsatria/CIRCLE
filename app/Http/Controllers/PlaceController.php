@@ -30,11 +30,13 @@ class PlaceController extends Controller
 
     private function settings(Request $request)
     {
-        $rules = $request->validate([...Recipients::RULES, 'radius' => 'sometimes|integer|in:100,150,250,500']);
+        $rules = $request->validate([...Recipients::RULES, 'radius' => 'sometimes|integer|in:50,100,150,250,500']);
         if (empty($rules['circles']) && empty($rules['friends'])) {
+            abort_if($request->boolean('require_alerts'), 422, 'Pilih teman atau Circle yang akan menerima kabar.');
+
             return null;
         }
-        abort_if(app(Recipients::class)->resolve($request->user()->id, $rules, true)->isEmpty(), 422, 'Pilih setidaknya satu penerima aktif.');
+        abort_if(app(Recipients::class)->resolve($request->user()->id, $rules, true)->isEmpty(), 422, 'Belum ada penerima aktif. Pilih teman atau tunggu anggota menerima undangan Circle.');
 
         return json_encode(['radius' => 150, ...$rules]);
     }
@@ -73,7 +75,7 @@ class PlaceController extends Controller
             throw $e;
         }
 
-        return response()->json(['message' => 'Tempat disimpan untukmu.']);
+        return response()->json(['message' => $data['alerts'] ? 'Area tersimpan. Kabar dikirim saat Lokasi live aktif.' : 'Tempat disimpan untukmu.']);
     }
 
     public function replaceMedia(Request $request, int $place)

@@ -81,10 +81,14 @@
       </div>
     </div>
 
+    @auth
+      @include('partials.area-map')
+    @endauth
     <div class="map-actions" aria-label="Kontrol peta">
       @auth<button type="button" class="sos-trigger icon-btn" data-open="sos-sheet" aria-label="Kirim SOS">SOS</button>@endauth
       <button type="button" class="atlas-layer icon-btn glass-map-control" data-open="basemaps" aria-label="Lapisan dan tampilan peta" title="Lapisan peta"><i data-lucide="layers"></i></button>
       @auth
+        <button type="button" class="icon-btn glass-map-control" data-open="my-areas" title="Area saya" aria-label="Area saya"><i data-lucide="house"></i></button>
         <button type="button" class="icon-btn glass-map-control" data-open="add-venue" aria-label="Ajukan tempat atau UMKM" title="Ajukan tempat atau UMKM"><i data-lucide="map-pin-plus"></i></button>
       @else
         <a class="icon-btn glass-map-control" href="/map?propose=1" aria-label="Masuk untuk mengajukan tempat" title="Ajukan tempat atau UMKM"><i data-lucide="map-pin-plus"></i></a>

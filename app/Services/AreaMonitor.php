@@ -51,7 +51,7 @@ class AreaMonitor
                 }
                 if ($state['inside'] !== null) {
                     foreach ($this->people->resolve($user->id, $settings) as $peer) {
-                        $this->inbox->send($peer, 'journey', $inside ? 'Tiba di area' : 'Keluar area', $user->name.($inside ? ' tiba di ' : ' keluar dari ').$place->name.'.', url: '/map?person='.$user->id);
+                        $this->inbox->send($peer, 'journey', $inside ? 'Tiba di area' : 'Keluar area', $user->name.($inside ? ' sudah tiba di ' : ' meninggalkan ').$place->name.'.', url: '/map?person='.$user->id);
                     }
                 }
                 $state['inside'] = $inside;

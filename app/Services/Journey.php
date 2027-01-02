@@ -28,6 +28,7 @@ class Journey
         if (! $trip || $gap > self::MAX_GAP_SECONDS || ! $accurate || ! $trip['reliable']) {
             $trip = ['trail' => [$point], 'distance' => 0, 'stationary' => null, 'alerted' => false, 'fast' => 0, 'last' => $time];
         }
+        $trip['started'] ??= $trip['trail'][0][2];
         $previous = end($trip['trail']);
         $distance = GeoDistance::meters($previous, $point);
         $dt = max(1, $time - $previous[2]);
@@ -36,6 +37,8 @@ class Journey
             $trip = ['trail' => [$point], 'distance' => 0, 'stationary' => null, 'alerted' => false, 'fast' => 0];
             $accurate = false;
         } elseif ($accurate && $moved) {
+            // Pengingat jeda boleh direset tanpa menghapus jarak sesi.
+            $trip['session_meters'] = ($trip['session_meters'] ?? $trip['distance']) + (int) round($distance);
             if ($trip['alerted']) {
                 $trip['distance'] = 0;
             }
@@ -76,6 +79,7 @@ class Journey
         } else {
             $trip['fast'] = 0;
         }
+        $trip['started'] ??= $time;
         $trip['sample'] = $sample['captured_at'] ?? 0;
         $trip['speed'] = $accurate ? $speed : null;
         $trip['last'] = $time;

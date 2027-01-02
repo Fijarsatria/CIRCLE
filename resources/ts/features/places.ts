@@ -1,3 +1,4 @@
+import '../../css/areas.css';
 import { api } from '../http';
 import { iconify } from '../icons';
 import {
@@ -15,7 +16,7 @@ import {
 import { readPosition } from './location';
 
 // PIC Azizah (FR12). Bentuk data tempat yang dikembalikan PlaceController.
-type Place = {
+export type Place = {
   id: number;
   name: string;
   note: string;
@@ -73,7 +74,7 @@ async function loadPlaces() {
               <div class="button-row">
                 <a class="btn-primary" href="/map?place=${Number(p.id)}">Lihat di peta <i data-lucide="map-pin"></i></a>
                 <button type="button" data-action="edit-fence" data-id="${p.id}" class="btn-light">
-                  <i data-lucide="bell"></i>${p.alerts ? 'Pengingat aktif' : 'Atur pengingat'}
+                  <i data-lucide="bell"></i>${p.alerts ? 'Tiba & pergi · ' + Number(p.alerts.radius) + ' m' : 'Atur pengingat'}
                 </button>
                 <button class="btn-light" data-action="share-place" data-text="${escapeHtml(p.name + ' · ' + url)}">Bagikan</button>
               </div>
@@ -112,11 +113,12 @@ $('#place-results')?.addEventListener('change', async (e) => {
     input.value = '';
   }
 });
-$<HTMLFormElement>('form[data-api="/api/places"]')?.addEventListener(
+$<HTMLFormElement>('#save-place form')?.addEventListener(
   'circle:saved',
   (event) => {
     (event.currentTarget as HTMLFormElement).reset();
     $('#place-location-feedback')!.textContent = '';
+    document.dispatchEvent(new Event('circle:areas-changed'));
     void loadPlaces();
   },
 );
@@ -168,6 +170,7 @@ editor?.addEventListener('submit', async (event) => {
     );
     closeDialog(editor.closest('dialog')!);
     toast(result.message);
+    document.dispatchEvent(new Event('circle:areas-changed'));
     await loadPlaces();
   } catch (error) {
     formError(editor, error);
@@ -178,24 +181,31 @@ editor?.addEventListener('submit', async (event) => {
 onActions({
   'edit-fence'(_, id) {
     const place = saved.find((p) => p.id === id);
-    if (!place || !editor) return;
-    editor.reset();
-    editor.dataset.id = String(id);
-    $('.form-error', editor)!.hidden = true;
-    $<HTMLSelectElement>('select', editor)!.value = String(
-      place.alerts?.radius || 150,
-    );
-    for (const check of editor.querySelectorAll<HTMLInputElement>(
-      'input[type=checkbox]',
-    )) {
-      const values =
-        check.name === 'circles[]'
-          ? place.alerts?.circles
-          : place.alerts?.friends;
-      check.checked = !!values?.map(Number).includes(Number(check.value));
-    }
-    openDialog('alert-settings');
+    if (place) editArea(place);
   },
+});
+export function editArea(place: Place) {
+  if (!place || !editor) return;
+  editor.reset();
+  editor.dataset.id = String(place.id);
+  $('.form-error', editor)!.hidden = true;
+  $<HTMLInputElement>(
+    'input[name=radius][value="' + (place.alerts?.radius || 150) + '"]',
+    editor,
+  )!.checked = true;
+  $('#alert-settings h2')!.textContent = 'Pengingat · ' + place.name;
+  for (const check of editor.querySelectorAll<HTMLInputElement>(
+    'input[type=checkbox]',
+  )) {
+    const values =
+      check.name === 'circles[]'
+        ? place.alerts?.circles
+        : place.alerts?.friends;
+    check.checked = !!values?.map(Number).includes(Number(check.value));
+  }
+  openDialog('alert-settings');
+}
+onActions({
   // Setelah konfirmasi, hapus tempat melalui API dan perbarui kartu.
   'delete-place'(_button, id) {
     confirmAction('Hapus tempat ini dari daftar tersimpan?', async () => {

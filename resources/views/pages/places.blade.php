@@ -15,6 +15,7 @@
     <a href="/places" aria-current="page">Tempat</a>
     <a href="/moments?feed=saved">Momen</a>
   </nav>
+  <a class="btn-light" href="/map?areas=1"><i data-lucide="house"></i>Area saya · Kabar tiba &amp; pergi</a>
   <div id="recent-places"></div>
   <div id="place-results" class="circle-grid"></div>
 @endsection

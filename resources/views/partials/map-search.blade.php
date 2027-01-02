@@ -27,7 +27,8 @@
   </div>
   <div class="phone-grid">
     <button type="button" data-open="recent-panel"><i data-lucide="history"></i>Terbaru</button>
-  @auth<button type="button" data-open="add-venue"><i data-lucide="map-pin-plus"></i>Ajukan tempat</button>@else<a
+  @auth<button type="button" data-open="my-areas"><i data-lucide="house"></i>Area saya</button>
+  <button type="button" data-open="add-venue" ><i data-lucide="map-pin-plus"></i>Ajukan tempat</button>@else<a
     href="/map?propose=1"><i data-lucide="map-pin-plus"></i>Ajukan tempat</a>@endauth
   <button type="button" data-action="recenter"><i data-lucide="focus"></i>Semua pin</button>
   <button type="button" data-action="map-zoom-out"><i data-lucide="minus"></i>Perkecil</button>

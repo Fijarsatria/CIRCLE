@@ -1,5 +1,4 @@
-<label>Radius area<select name="radius">
- @foreach([100,150,250,500] as $radius)<option value="{{ $radius }}" @selected($radius===150)>{{ $radius }} meter</option>@endforeach
-</select></label>
-<p class="small-text muted">Simpan area ini, lalu aktifkan Lokasi live di Beranda. Penerima di bawah akan mendapat notifikasi saat kamu tiba atau keluar. Bagikan lokasi live ke Circle yang sama agar mereka juga bisa melihat pergerakanmu di peta.</p>
+@include('partials.radius')
+<strong>Kabari saat saya tiba dan pergi</strong>
+<p class="small-text muted">Pilih teman atau Circle penerima. Kabar dikirim saat Lokasi live aktif dan tab CIRCLE terlihat. Pilih penerima yang sama di Lokasi live agar mereka juga bisa melihat perjalananmu.</p>
 @include('partials.recipients')

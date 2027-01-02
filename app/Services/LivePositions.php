@@ -63,7 +63,12 @@ class LivePositions
                 unset($position->trip, $position->live_token);
                 $position->speed = $trip['speed'] ?? null;
                 $position->trail = $trip['trail'] ?? [];
-                $position->distance = $trip['distance'] ?? 0;
+                $position->distance = $trip['session_meters'] ?? $trip['distance'] ?? 0;
+                // Rata-rata sesi GPS termasuk waktu berhenti.
+                $position->duration_seconds = max(0, ($trip['last'] ?? 0) - ($trip['started'] ?? $trip['last'] ?? 0));
+                $position->average_speed = $position->duration_seconds > 0
+                    ? round(3.6 * $position->distance / $position->duration_seconds, 1)
+                    : null;
                 $position->stationary = $trip['stationary'] ?? null;
                 $position->circle_badge = ! $position->circle_id ? null : CircleBadge::make($position->circle_id, $position->circle_name, $position->accent);
                 $position->avatar_url = $position->avatar_path ? '/avatar/'.$position->user_id : null;

@@ -469,6 +469,7 @@ export function mountMapSearch(
       });
   }
   map.on('click', (e) => {
+    if ($('#area-preview:not([hidden])')) return;
     const label = labelAt(e);
     const hit =
       label && identify(label, [e.lngLat.lng, e.lngLat.lat], label.sourceLayer);

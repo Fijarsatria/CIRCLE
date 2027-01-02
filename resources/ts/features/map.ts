@@ -16,6 +16,7 @@ import {
 } from '../ui';
 import { iconify } from '../icons';
 import { api } from '../http';
+import { mountAreas } from './area-map';
 import { mountLivePeople } from './live-map';
 import { readPosition } from './location';
 import { mountStories, type MapMoment } from './stories';
@@ -168,6 +169,7 @@ function boot() {
   }
   const route = mountDirections(map);
   const venues = mountVenues(map, route);
+  if (userId) mountAreas(map);
   const live = userId ? mountLivePeople(map) : null;
   const controls = $<HTMLFormElement>('#filter-options')!;
   $('.close-detail')!.onclick = () => hidePanel();

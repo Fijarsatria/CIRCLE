@@ -62,6 +62,28 @@ class JourneyTest extends TestCase
         return UploadedFile::fake()->createWithContent('contoh.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7xkAAAAASUVORK5CYII='));
     }
 
+    public function test_home_area_and_session_stats_are_private_and_confirmed(): void
+    {
+        $home = ['name' => 'Rumah', 'latitude' => -6.9, 'longitude' => 107.6, 'radius' => 50, 'require_alerts' => 1];
+        $this->postJson('/api/places', $home)->assertUnprocessable();
+        $this->postJson('/api/places', $home + ['friends' => [$this->peer->id], 'circles' => $this->groups])->assertOk();
+        $this->actingAs($this->other)->getJson('/api/places')->assertExactJson([]);
+        $this->actingAs($this->owner);
+        $this->start();
+        foreach ([-6.9, -6.9, -6.899, -6.899, -6.9, -6.9] as $lat) {
+            $this->sample($lat);
+        }
+        $this->assertDatabaseCount('user_notifications', 2);
+        $this->actingAs($this->peer)->getJson('/api/notifications')
+            ->assertJsonFragment(['message' => $this->owner->name.' meninggalkan Rumah.'])
+            ->assertJsonFragment(['message' => $this->owner->name.' sudah tiba di Rumah.']);
+        $this->getJson('/api/locations')->assertJsonPath('0.distance', 222)
+            ->assertJsonPath('0.duration_seconds', 75)->assertJsonPath('0.average_speed', 10.7);
+        $this->actingAs($this->owner);
+        $this->sample(delay: 45);
+        $this->getJson('/api/locations')->assertJsonPath('0.distance', 0)->assertJsonPath('0.average_speed', null);
+    }
+
     public function test_live_audience_is_replaced_and_trip_is_not_public(): void
     {
         $this->start();
