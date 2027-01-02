@@ -120,12 +120,14 @@ Route::middleware('active')->group(function () {
         Route::post('/api/chat/receipts', [ChatController::class, 'acknowledge'])->middleware('throttle:120,1');
         Route::get('/api/messages/{user}', [ChatController::class, 'messages']);
         Route::post('/api/messages/{user}', [ChatController::class, 'sendMessage'])->middleware('throttle:40,1');
+        Route::delete('/api/messages/{user}/{message}', [ChatController::class, 'withdraw'])->whereNumber(['user', 'message']);
         Route::get('/api/messages/{user}/photo/{message}', [ChatController::class, 'photo'])->whereNumber(['user', 'message']);
 
         // c diikuti ID Circle, g diikuti ID komunitas. Lampiran mengikuti izin ruang.
         Route::prefix('/api/rooms/{room}')->where(['room' => '[cg][1-9][0-9]*'])->group(function () {
             Route::get('/', [RoomController::class, 'read']);
             Route::post('/', [RoomController::class, 'send'])->middleware('throttle:40,1,rooms.');
+            Route::delete('/{message}', [RoomController::class, 'withdraw'])->whereNumber('message');
             Route::get('/photo/{message}', [RoomController::class, 'photo'])->whereNumber('message');
         });
 

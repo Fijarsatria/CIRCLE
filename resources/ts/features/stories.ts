@@ -12,6 +12,7 @@ export type MapMoment = {
   expires_at: number;
   posted_at: number;
   is_mine: boolean;
+  has_avatar: number;
   audience: string;
   audience_label: string;
   audience_icon: string;
@@ -43,8 +44,17 @@ export function mountStories(entries: Story[]) {
     ready = false,
     muted = true;
   let fromRail = false;
+  // Urutan profil mengikuti strip, lalu momen tiap orang dari lama ke baru.
+  const groups = new Map<number, Story[]>();
+  for (const entry of entries) {
+    if (!groups.has(entry.m.user_id)) groups.set(entry.m.user_id, []);
+    groups.get(entry.m.user_id)!.push(entry);
+  }
+  const sequence = [...groups.values()].flatMap((group) =>
+    group.sort((a, b) => a.m.posted_at - b.m.posted_at || a.m.id - b.m.id),
+  );
   const visible = () =>
-    entries.filter(
+    sequence.filter(
       (e) => !e.hidden && (!fromRail || e.story) && e.m.expires_at > Date.now(),
     );
   const video = () => $<HTMLVideoElement>('video', visual);
@@ -134,11 +144,17 @@ export function mountStories(entries: Story[]) {
       (m.is_mine ? 'Anda' : m.audience_label) + ' · ',
       age,
     );
-    bars.innerHTML = list
+    const profile = list.filter((item) => item.m.user_id === m.user_id);
+    const position = profile.indexOf(entry);
+    bars.setAttribute(
+      'aria-label',
+      m.name + ' · Momen ' + (position + 1) + ' dari ' + profile.length,
+    );
+    bars.innerHTML = profile
       .map(
         (_, i) =>
           '<span class="' +
-          (i === index ? 'now' : i < index ? 'seen' : '') +
+          (i === position ? 'now' : i < position ? 'seen' : '') +
           '"></span>',
       )
       .join('');
@@ -195,12 +211,15 @@ export function mountStories(entries: Story[]) {
     previous = performance.now();
     frame = requestAnimationFrame(tick);
   }
-  for (const item of entries) {
-    if (item.story)
-      item.story.onclick = () => {
-        fromRail = true;
-        open(item);
-      };
+  for (const [user, group] of groups) {
+    const button = group[0].story;
+    if (!button) continue;
+    button.onclick = () => {
+      fromRail = true;
+      const first = visible().find((item) => item.m.user_id === user);
+      if (first) open(first);
+      else toast('Momen tidak tersedia.');
+    };
   }
   onActions({
     'view-story'(_, id) {

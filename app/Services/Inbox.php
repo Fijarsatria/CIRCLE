@@ -14,7 +14,7 @@ class Inbox
         ?string $reason = null,
         ?string $url = null,
         bool $read = false,
-    ): void {
+    ): int {
         $createdAt = now();
         $id = DB::table('user_notifications')->insertGetId([
             'user_id' => $userId,
@@ -32,6 +32,8 @@ class Inbox
                 app()->terminating(fn () => app(DevicePush::class)->deliver($userId, $id, $type));
             });
         }
+
+        return $id;
     }
 
     public function invitationUrl(int $circle): string

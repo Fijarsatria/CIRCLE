@@ -23,7 +23,7 @@
             <span class="map-story-name">Buat</span>
           </button>
           @foreach ($stories as $moment)
-            <button type="button" class="map-story" data-action="focus-moment" data-id="{{ $moment->id }}"
+            <button type="button" class="map-story" data-action="focus-moment" data-id="{{ $moment->id }}" data-story-user="{{ $moment->user_id }}"
               data-audience="{{ $moment->audience }}" aria-pressed="false"
               aria-haspopup="dialog" title="{{ $moment->is_mine ? 'Anda' : $moment->audience_label }} · {{ $moment->name }}{{ $moment->place_name ? ' · ' . $moment->place_name : '' }}" aria-label="Momen {{ $moment->is_mine ? 'Anda' : $moment->audience_label }} · {{ $moment->name }}{{ $moment->place_name ? ' di ' . $moment->place_name : '' }}">
               <span class="map-story-thumb">

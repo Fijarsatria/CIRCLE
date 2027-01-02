@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Visibility;
+use App\Services\WithdrawMessage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -53,7 +54,7 @@ class RoomController extends Controller
         $key = $this->room($user, $room);
         $data = $request->validate(['body' => 'nullable|required_without:photo|string|max:2000', 'reply_to' => 'nullable|integer', 'photo' => 'sometimes|file|mimes:jpg,jpeg,png,webp|max:5120']);
         if (isset($data['reply_to'])) {
-            abort_unless($this->visible($user, $key)->where('m.id', $data['reply_to'])->exists(), 422, 'Balasan tidak tersedia di ruang ini.');
+            abort_unless($this->visible($user, $key)->where('m.id', $data['reply_to'])->whereNull('m.withdrawn_at')->exists(), 422, 'Balasan tidak tersedia di ruang ini.');
         }
         $photo = $request->file('photo')?->store('rooms', 'local');
         abort_if($photo === false, 503);
@@ -67,6 +68,13 @@ class RoomController extends Controller
         }
 
         return response()->json(['message' => 'Pesan terkirim.']);
+    }
+
+    public function withdraw(Request $request, string $room, int $message, WithdrawMessage $withdraw)
+    {
+        $sender = $request->user()->id;
+
+        return $withdraw->handle($sender, $message, $this->room($sender, $room));
     }
 
     public function photo(Request $request, string $room, int $message)

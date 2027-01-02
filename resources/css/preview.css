@@ -824,3 +824,120 @@ body :is(input, textarea, select):focus-visible {
     border-radius: 0;
   }
 }
+
+#create-moment textarea[name='caption'] {
+  resize: vertical;
+  max-height: clamp(96px, 25dvh, 160px);
+  overflow-y: auto;
+}
+.network .chat-window .message.mine {
+  max-width: min(calc(100% - 84px), 57ch);
+}
+.network .chat-window .message [data-withdraw] {
+  position: absolute;
+  inset: 50% calc(100% + 38px) auto auto;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.network .chat-window .message.mine [data-reply] {
+  color: var(--muted);
+}
+.network .chat-window .message [data-withdraw]:is(:hover, :focus-visible) {
+  color: var(--danger);
+  background: var(--danger-fill);
+}
+.message [data-withdraw] svg {
+  width: 17px;
+  height: 17px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .message:not(:hover, :focus-within) [data-withdraw] {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+.network .chat-window .message.withdrawn {
+  color: var(--muted);
+  background: var(--subtle);
+  border: 1px dashed var(--border);
+  box-shadow: none;
+  font-size: 0.85rem;
+}
+.network .message.mine.withdrawn .bubble-meta {
+  color: inherit;
+}
+#social-map .moment-pin.merged {
+  box-shadow:
+    0 0 0 3px var(--solid),
+    0 0 0 6px var(--route),
+    0 6px 16px #14272650;
+}
+.moment-pin.merged .audience-dot {
+  display: none;
+}
+.moment-pin .moment-count {
+  position: absolute;
+  right: -9px;
+  bottom: -7px;
+  background: #152b2d;
+  color: #fff;
+  border: 2px solid white;
+  border-radius: 30px;
+  padding: 0 5px;
+  min-width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.78rem;
+}
+#social-map .moment-pin::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  height: 2px;
+  width: var(--stem-length, 0px);
+  transform-origin: left center;
+  transform: rotate(var(--stem-angle, 0rad));
+  background: #26383499;
+  pointer-events: none;
+}
+.moment-profiles:not(:empty) {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  background: white;
+}
+.moment-profiles > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #26514c;
+  color: white;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.moment-profiles > span:first-child:nth-last-child(3) {
+  grid-row: span 2;
+}
+.moment-profiles img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+}

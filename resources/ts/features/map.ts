@@ -19,6 +19,7 @@ import { api } from '../http';
 import { mountAreas } from './area-map';
 import { mountLivePeople } from './live-map';
 import { readPosition } from './location';
+import { mountMomentPins } from './moment-pins';
 import { mountStories, type MapMoment } from './stories';
 import { applyStyleTheme } from '../theme';
 import { mountMapDimension } from './map-dimension';
@@ -48,7 +49,7 @@ const moments: MapMoment[] = JSON.parse($('#map-moments')!.textContent!);
 const entries = moments.map((m) => ({
   hidden: false,
   m,
-  story: $('[data-action="focus-moment"][data-id="' + m.id + '"]'),
+  story: $('[data-story-user="' + m.user_id + '"]'),
   open: (): void => toast('Peta belum tersedia.'),
 }));
 mountStories(entries);
@@ -199,9 +200,8 @@ function boot() {
         '<span class="audience-dot"><i data-lucide="' +
         (m.is_mine ? 'user-round' : m.audience_icon) +
         '"></i></span>',
-      open,
     );
-    if (m.venue_id) marker.setOffset([31, -24]);
+
     function open() {
       if (m.expires_at <= Date.now()) {
         toast('Momen sudah berakhir.');
@@ -224,16 +224,50 @@ function boot() {
     return { marker, entry, point, open, m };
   });
 
+  const arrangeMoments = mountMomentPins(map, pins);
   function sync() {
     const scopes = $$<HTMLInputElement>('[data-scope]:checked', controls).map(
       (c) => c.value,
     );
-    for (const { marker, entry, m } of pins) {
+    for (const { entry, m } of pins) {
       const hidden = m.expires_at <= Date.now() || !scopes.includes(m.audience);
-      entry.hidden = marker.getElement().hidden = hidden;
-      if (entry.story) entry.story.hidden = hidden;
+      entry.hidden = hidden;
       if (hidden) hidePanel('moment-' + m.id);
     }
+    for (const button of $$('[data-story-user]')) {
+      const group = entries.filter((e) => e.story === button && !e.hidden);
+      button.hidden = !group.length;
+      if (!group.length) continue;
+      const { m } = group[0];
+      button.setAttribute(
+        'aria-label',
+        m.name + ' · ' + group.length + ' momen',
+      );
+      if (button.dataset.id === String(m.id)) continue;
+      button.dataset.id = String(m.id);
+      button.dataset.audience = m.audience;
+      button.title = m.name + ' · ' + (m.place_name || 'Momen');
+      const badge = $('.story-scope', button)!;
+      badge.textContent = badge.title = m.is_mine ? 'Anda' : m.audience_label;
+      const thumb = $('.map-story-thumb', button)!;
+      $('.audience-dot', thumb)!.innerHTML =
+        '<i data-lucide="' +
+        (m.is_mine ? 'user-round' : m.audience_icon) +
+        '"></i>';
+      if (!m.has_avatar) {
+        thumb.querySelector(':scope > img, :scope > svg, :scope > i')?.remove();
+        if (m.media_type === 'video')
+          thumb.insertAdjacentHTML('beforeend', '<i data-lucide="play"></i>');
+        else {
+          const image = new Image(64, 64);
+          image.src = m.media_url;
+          image.alt = '';
+          thumb.append(image);
+        }
+      }
+      iconify();
+    }
+    arrangeMoments();
     venues.arrange();
     $('.atlas-filter')!.classList.toggle(
       'filtered',

@@ -1,6 +1,14 @@
 import { iconify } from '../icons';
 import { api, RequestError } from '../http';
-import { $, $$, escapeHtml, parseDate, toast, userId } from '../ui';
+import {
+  $,
+  $$,
+  confirmAction,
+  escapeHtml,
+  parseDate,
+  toast,
+  userId,
+} from '../ui';
 
 type Receipt = 'sent' | 'delivered' | 'read';
 
@@ -14,6 +22,7 @@ type Message = {
   body: string;
   image: string | null;
   created_at: string;
+  withdrawn_at: string | null;
   receipt?: Receipt | null;
   unread?: boolean;
 };
@@ -60,6 +69,22 @@ function initializeChat(form: HTMLFormElement) {
     input.focus();
   });
   messages.addEventListener('click', (event) => {
+    const withdraw = (event.target as Element).closest<HTMLElement>(
+      '[data-withdraw]',
+    );
+    if (withdraw) {
+      const peer = recipient;
+      const id = Number(withdraw.dataset.withdraw);
+      confirmAction(
+        'Tarik pesan untuk semua orang? Isi pesan dan lampirannya akan dihapus dari percakapan ini.',
+        async () => {
+          const result = await api(endpoint(peer) + '/' + id, 'DELETE');
+          if (recipient === peer) await loadMessages(true);
+          toast(result.message);
+        },
+      );
+      return;
+    }
     if ((event.target as Element).closest('[data-greeting]')) {
       if (!input.value) input.value = 'Halo! ';
       composer();
@@ -84,7 +109,13 @@ function initializeChat(form: HTMLFormElement) {
   });
   // Hak membaca kutipan bisa berubah walaupun ID dan jumlah pesan masih sama.
   const key = (row: Message) =>
-    JSON.stringify([row.id, row.moment_available, row.quote, row.sender_name]);
+    JSON.stringify([
+      row.id,
+      row.moment_available,
+      row.quote,
+      row.sender_name,
+      row.withdrawn_at,
+    ]);
   const clock = new Intl.DateTimeFormat('id-ID', {
     hour: '2-digit',
     minute: '2-digit',
@@ -213,6 +244,13 @@ function initializeChat(form: HTMLFormElement) {
 
   function renderRows(rows: Message[], stickToBottom: boolean) {
     if (
+      reply.reply_to &&
+      rows.some((row) => row.id === reply.reply_to && row.withdrawn_at)
+    ) {
+      quote();
+      toast('Pesan yang kamu balas sudah ditarik.');
+    }
+    if (
       rows.length === rendered.length &&
       rows.every((row, i) => key(row) === rendered[i]) &&
       messages.childElementCount
@@ -257,7 +295,13 @@ function initializeChat(form: HTMLFormElement) {
               escapeHtml(row.sender_name) +
               '</strong>'
             : '';
-        return `${stamp}<div class="${bubble}${grouped ? ' grouped' : ''}" data-message-id="${row.id}">${sender}${reference}${row.image ? `<a href="${escapeHtml(row.image)}" target="_blank" rel="noopener"><img class="chat-picture" src="${escapeHtml(row.image)}" alt="Foto dalam percakapan"></a>` : ''}<span class="bubble-body">${escapeHtml(row.body)}</span><span class="bubble-meta"><time>${clock.format(parseDate(row.created_at))}</time>${receipt}</span><button type="button" data-reply="${row.id}" aria-label="Balas pesan" title="Balas"><i data-lucide="reply"></i></button></div>`;
+        if (row.withdrawn_at) {
+          return `${stamp}<div class="${bubble} withdrawn" data-message-id="${row.id}">${sender}<em>${mine ? 'Kamu menarik pesan ini' : 'Pesan ditarik'}</em><span class="bubble-meta"><time>${clock.format(parseDate(row.created_at))}</time></span></div>`;
+        }
+        const withdraw = mine
+          ? `<button type="button" data-withdraw="${row.id}" aria-label="Tarik pesan" title="Tarik pesan"><i data-lucide="trash-2"></i></button>`
+          : '';
+        return `${stamp}<div class="${bubble}${grouped ? ' grouped' : ''}" data-message-id="${row.id}">${sender}${reference}${row.image ? `<a href="${escapeHtml(row.image)}" target="_blank" rel="noopener"><img class="chat-picture" src="${escapeHtml(row.image)}" alt="Foto dalam percakapan"></a>` : ''}<span class="bubble-body">${escapeHtml(row.body)}</span><span class="bubble-meta"><time>${clock.format(parseDate(row.created_at))}</time>${receipt}</span>${withdraw}<button type="button" data-reply="${row.id}" aria-label="Balas pesan" title="Balas"><i data-lucide="reply"></i></button></div>`;
       })
       .join('');
 

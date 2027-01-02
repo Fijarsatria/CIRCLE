@@ -8,31 +8,38 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('communities', function (Blueprint $t) {
-            $t->id();
-            $t->foreignId('owner_id')->constrained('users')->cascadeOnDelete();
-            $t->string('name', 60)->unique();
-            $t->string('description', 240);
-            $t->timestamps();
-        });
-        Schema::create('community_members', function (Blueprint $t) {
-            $t->foreignId('community_id')->constrained()->cascadeOnDelete();
-            $t->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $t->timestamp('joined_at');
-            $t->primary(['community_id', 'user_id']);
-        });
-        Schema::create('room_messages', function (Blueprint $t) {
-            $t->id();
-            $t->foreignId('circle_id')->nullable()->constrained()->cascadeOnDelete();
-            $t->foreignId('community_id')->nullable()->constrained()->cascadeOnDelete();
-            $t->foreignId('sender_id')->constrained('users')->cascadeOnDelete();
-            $t->text('body');
-            $t->string('photo_path')->nullable();
-            $t->foreignId('reply_to')->nullable()->constrained('room_messages')->nullOnDelete();
-            $t->timestamps();
-            $t->index(['circle_id', 'id']);
-            $t->index(['community_id', 'id']);
-        });
+        // MySQL dapat menyimpan tiga tabel pertama saat pembuatan friend_shares gagal.
+        if (! Schema::hasTable('communities')) {
+            Schema::create('communities', function (Blueprint $t) {
+                $t->id();
+                $t->foreignId('owner_id')->constrained('users')->cascadeOnDelete();
+                $t->string('name', 60)->unique();
+                $t->string('description', 240);
+                $t->timestamps();
+            });
+        }
+        if (! Schema::hasTable('community_members')) {
+            Schema::create('community_members', function (Blueprint $t) {
+                $t->foreignId('community_id')->constrained()->cascadeOnDelete();
+                $t->foreignId('user_id')->constrained()->cascadeOnDelete();
+                $t->timestamp('joined_at');
+                $t->primary(['community_id', 'user_id']);
+            });
+        }
+        if (! Schema::hasTable('room_messages')) {
+            Schema::create('room_messages', function (Blueprint $t) {
+                $t->id();
+                $t->foreignId('circle_id')->nullable()->constrained()->cascadeOnDelete();
+                $t->foreignId('community_id')->nullable()->constrained()->cascadeOnDelete();
+                $t->foreignId('sender_id')->constrained('users')->cascadeOnDelete();
+                $t->text('body');
+                $t->string('photo_path')->nullable();
+                $t->foreignId('reply_to')->nullable()->constrained('room_messages')->nullOnDelete();
+                $t->timestamps();
+                $t->index(['circle_id', 'id']);
+                $t->index(['community_id', 'id']);
+            });
+        }
         Schema::create('friend_shares', function (Blueprint $t) {
             $t->id();
             $t->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -42,7 +49,8 @@ return new class extends Migration
             $t->decimal('longitude', 10, 7)->nullable();
             $t->unsignedInteger('accuracy')->nullable();
             $t->timestamp('observed_at')->nullable();
-            $t->timestamp('expires_at')->index();
+            // DATETIME tetap wajib diisi tanpa default implisit TIMESTAMP kedua pada MariaDB.
+            $t->dateTime('expires_at')->index();
             $t->boolean('notify_stop')->default(false);
             $t->longText('trip')->nullable();
             $t->timestamps();

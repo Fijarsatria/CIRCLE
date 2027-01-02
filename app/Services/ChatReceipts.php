@@ -32,7 +32,7 @@ final class ChatReceipts
 
     private function inbox(int $recipient): Builder
     {
-        return DB::table('messages')->where('receiver_id', $recipient)
+        return DB::table('messages')->where('receiver_id', $recipient)->whereNull('withdrawn_at')
             ->whereIn('sender_id', $this->visibility->activeFriendIds($recipient));
     }
 }
