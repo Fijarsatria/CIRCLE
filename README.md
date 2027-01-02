@@ -6,6 +6,7 @@
 
 <p align="center">
   <strong>Berbagi lokasi dengan izin, menyimpan momen, dan menentukan titik temu.</strong><br>
+  Terhubung lebih dekat, berkoordinasi lebih mudah, dan tetap menjaga privasi.<br>
   Proyek Web Programming · Kelompok 8 · Telkom University
 </p>
 
