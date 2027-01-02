@@ -306,6 +306,8 @@ function initializeChat(form: HTMLFormElement) {
         undefined,
         controller.signal,
       );
+      // Respons lama bisa tiba setelah pengguna pindah ruang. Hanya permintaan
+      // aktif yang boleh mengganti isi layar dan menandai notifikasi terbaca.
       if (read !== controller || recipient !== peer || document.hidden) return;
       unavailable = false;
       showFeedback('');
@@ -356,6 +358,8 @@ function initializeChat(form: HTMLFormElement) {
 
   function selectChat(button: HTMLButtonElement, focusHeading = false) {
     if (recipient === button.dataset.chatUser!) return;
+    // Draf teks mengikuti penerima. Bersihkan kutipan dan foto agar tidak
+    // ikut terkirim ke ruang yang baru dipilih.
     if (recipient) drafts.set(recipient, input.value);
     quote();
     clearPhoto();
@@ -485,6 +489,8 @@ function initializeChat(form: HTMLFormElement) {
   });
 }
 
+// Tab jenis percakapan dan kata pencarian memakai satu proses penyaringan.
+// Setelah menyaring, sembunyikan judul bagian yang tidak memiliki hasil.
 let group = 'all';
 for (const tab of $$('[data-conversations]'))
   tab.onclick = () => {

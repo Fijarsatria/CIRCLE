@@ -1,0 +1,206 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 1.88rem;
+  font-weight: 820;
+  line-height: 1;
+  letter-spacing: -0.08em;
+}
+.brand:hover {
+  color: var(--ink);
+}
+.brand img {
+  width: 38px;
+  height: 38px;
+  filter: drop-shadow(0 3px 6px #6b2ed628);
+}
+.brand-dot {
+  color: var(--brand);
+}
+
+.admin-shell {
+  width: min(1760px, 100%);
+  margin-inline: auto;
+  padding: max(12px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right)) var(--dock-space)
+    max(14px, env(safe-area-inset-left));
+}
+.workspace,
+.admin-main {
+  min-width: 0;
+}
+.app-header,
+.admin-header {
+  position: sticky;
+  top: 8px;
+  z-index: 850;
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 22px;
+}
+.app-header,
+.admin-header,
+.admin-sidebar,
+.account-dropdown,
+.sheet {
+  border: 1px solid var(--shine);
+  background: var(--glass-fill);
+  box-shadow: var(--glass-shadow);
+}
+@supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+  :is(.app-header, .admin-header, .admin-sidebar, .account-dropdown, .sheet) {
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    backdrop-filter: blur(18px) saturate(145%);
+  }
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.admin-content {
+  padding-block-start: clamp(23px, 3.1vw, 41px);
+  outline: none;
+}
+.admin-main:focus-visible {
+  outline: none;
+}
+
+.nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 47px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.89rem;
+}
+.nav-link:hover {
+  background: var(--control);
+  color: var(--ink);
+}
+.nav-link.selected {
+  background: linear-gradient(
+    130deg,
+    var(--brand-soft),
+    color-mix(in srgb, var(--brand-soft) 65%, var(--solid))
+  );
+  border-color: color-mix(in srgb, var(--brand) 12%, var(--shine));
+  box-shadow:
+    inset 0 1px 1px var(--shine),
+    0 3px 8px #4724860b;
+  color: var(--brand);
+}
+.nav-label {
+  margin: 15px 11px 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 740;
+}
+.setting-row :is(.theme-sun, .theme-moon) {
+  display: none;
+}
+:root:not([data-theme='dark']) .setting-row .theme-moon,
+:root[data-theme='dark'] .setting-row .theme-sun {
+  display: block;
+}
+.account-menu {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+.account-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  list-style: none;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--control);
+  color: var(--ink);
+  box-shadow: inset 0 1px 1px var(--shine);
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+.account-trigger::-webkit-details-marker {
+  display: none;
+}
+.account-trigger > .lucide,
+.account-name {
+  display: none;
+}
+.account-dropdown {
+  position: absolute;
+  z-index: 875;
+  right: 0;
+  top: calc(100% + 9px);
+  padding: 7px;
+  width: min(235px, calc(100vw - 35px));
+  border-radius: 20px;
+  box-shadow: var(--raised-shadow);
+}
+.account-dropdown :is(a, button) {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  padding: 8px 10px;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  font-size: 0.88rem;
+}
+.account-dropdown :is(a, button):hover {
+  background: var(--brand-soft);
+}
+.account-dropdown .account-logout {
+  color: var(--danger);
+}
+.notification-trigger {
+  position: relative;
+}
+.notification-count {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  min-width: 19px;
+  min-height: 19px;
+  padding: 1px 5px;
+  border: 1px solid white;
+  border-radius: 999px;
+  background: #a61b48;
+  color: #fff;
+  font-size: 0.65rem;
+  line-height: 1.45;
+  box-shadow: 0 3px 6px #74244228;
+}
+.nav-notification-count {
+  position: static;
+  margin-inline-start: auto;
+  text-align: center;
+  white-space: nowrap;
+}

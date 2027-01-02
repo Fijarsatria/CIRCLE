@@ -171,8 +171,8 @@ form[data-geo][aria-busy='true'] .btn-primary.full::after {
   border-bottom: 0;
 }
 .venue-pin.business > span {
-  color: #fff;
-  background: #6026c4;
+  color: var(--on-selected);
+  background: var(--selected);
   border-color: #fff;
 }
 .venue-pin.business > span:after {
@@ -199,7 +199,7 @@ form[data-geo][aria-busy='true'] .btn-primary.full::after {
   color: var(--ink);
   padding: 3px 7px;
   font:
-    750 11px/1.35 'Plus Jakarta Sans',
+    750 11px/1.35 'DM Sans',
     sans-serif;
   pointer-events: none;
 }
@@ -608,7 +608,7 @@ form[data-geo][aria-busy='true'] .btn-primary.full::after {
 .trend i {
   width: 65%;
   max-width: 38px;
-  background: linear-gradient(#a678fa, #6225c4);
+  background: var(--action);
   border-radius: 9px 9px 4px 4px;
   min-height: 2px;
 }

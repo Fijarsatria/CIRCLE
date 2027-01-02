@@ -145,6 +145,31 @@ class CircleAccessTest extends TestCase
         $this->assertSame(1, substr_count($page->getContent(), 'data-action="focus-moment"'));
     }
 
+    public function test_direct_link_can_add_an_older_moment_but_cannot_bypass_access_or_tab_filters(): void
+    {
+        $this->freezeTime();
+        $viewer = $this->user();
+        $author = $this->user(['visibility' => 'public']);
+        $this->friendship($viewer, $author);
+        $older = $this->moment($author);
+        $private = $this->moment($author, 'self');
+
+        // Semua dibuat pada detik yang sama. ID menjadi penentu urutan.
+        for ($i = 0; $i < 30; $i++) {
+            $newest = $this->moment($author, 'public');
+        }
+
+        $this->actingAs($viewer);
+        $this->get('/moments')->assertOk()
+            ->assertViewHas('moments', fn ($rows) => $rows->count() === 30 && $rows->first()->id === $newest);
+        $this->get('/moments?moment='.$older)->assertOk()
+            ->assertViewHas('moments', fn ($rows) => $rows->count() === 31 && $rows->first()->id === $older);
+        $this->get('/moments?moment='.$private)->assertOk()
+            ->assertViewHas('moments', fn ($rows) => ! $rows->contains('id', $private));
+        $this->get('/moments?feed=public&moment='.$older)->assertOk()
+            ->assertViewHas('moments', fn ($rows) => ! $rows->contains('id', $older));
+    }
+
     private function friendship(User $a, User $b): void
     {
         DB::table('friendships')->insert(['sender_id' => $a->id, 'receiver_id' => $b->id, 'state' => 'accepted', 'created_at' => now(), 'updated_at' => now()]);

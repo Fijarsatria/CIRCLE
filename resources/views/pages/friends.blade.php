@@ -6,7 +6,7 @@
   <section class="page-intro">
     <div>
       <h1>Teman</h1>
-      <p class="muted">Cari nama, kirim permintaan, dan terhubung setelah disetujui.</p>
+      <p class="muted">Temukan teman atau ajak mereka masuk ke Circle kamu.</p>
     </div>
   </section>
   {{-- friends.ts mengirim q ke /api/people lalu mengisi hasil dan permintaan masuk. --}}

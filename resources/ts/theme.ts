@@ -5,7 +5,7 @@ export function applyStyleTheme(style: string) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   $('meta[name=theme-color]')?.setAttribute(
     'content',
-    dark ? '#080808' : '#faf9fe',
+    dark ? '#101917' : '#f5f6f3',
   );
 }
 function syncStyle() {

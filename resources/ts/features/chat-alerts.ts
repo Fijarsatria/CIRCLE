@@ -14,7 +14,8 @@ const banners = new Map<string, { element: HTMLElement; count: number }>();
 
 export function showChatAlerts(items: ChatAlert[], latestId: number) {
   chatAlertCursor = Math.max(chatAlertCursor, latestId);
-  if (!host || document.hidden) return;
+  // Di ruang utama, badge dan kotak masuk menggantikan pop-up pesan pribadi.
+  if (!host || document.hidden || $('.network')) return;
 
   for (const item of items) {
     // Hanya tautan percakapan internal dari server yang boleh dibuka.

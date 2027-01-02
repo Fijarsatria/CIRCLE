@@ -2,6 +2,8 @@
 
 CIRCLE membantu teman atau keluarga melihat lokasi yang dibagikan dengan izin. Guest bisa melihat momen publik. User dapat membuat circle, berteman, mengirim pesan, dan memilih audiens momen. Admin menangani laporan dan status akun. Pemilik circle adalah user dengan hak mengelola undangan di circle miliknya.
 
+Untuk menelusuri satu fitur dari tombol sampai ke database, buka [Panduan membaca kode](PANDUAN_KODE.md).
+
 ## Alur Laravel
 
 ```mermaid
@@ -28,7 +30,7 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 | Daftar, masuk, keluar | `/register`, `/login`, `/logout` → `AuthController` | `auth.blade.php`. Menu akun dan tombol keluar di `partials/account-menu.blade.php` | `users`, `sessions`, `location_shares` saat keluar |
 | Peta guest dan user | `/` dan `/discover` → `PageController::discover()`. `/map` → `PageController::map()` | `map.blade.php` menyediakan `#social-map`. `map.ts` membuat peta di elemen itu dengan MapLibre GL JS dan gaya MAPID | `moments`, `circle_members`, `location_shares` |
 | Buat circle, undang, terima, keluar | `/circles` → `PageController`. `/api/circles*` → `CircleController` | `circles.blade.php`, `partials/circle-list.blade.php`, `circles.ts` | `circles`, `circle_members` |
-| Berbagi dan hentikan lokasi | `/api/location/*`, `/api/locations`, `/api/locations/stream` → `LocationController` | `map.blade.php`, dialog `share-location`, `location.ts` untuk GPS dan `map.ts` untuk pin | `location_shares`, `circle_members` |
+| Berbagi dan hentikan lokasi | `/api/location/*`, `/api/locations`, `/api/locations/stream` → `LocationController` | `map.blade.php`, dialog `share-location`, `location.ts` untuk GPS dan `live-map.ts` untuk pin | `location_shares`, `friend_shares`, `circle_members` |
 | Komunitas dan chat grup | `/api/communities` → `CommunityController`. `/api/rooms/{room}` → `RoomController` | `communities.ts` mengatur keanggotaan, `chat.ts` membuka ruang | `communities`, `community_members`, `room_messages` |
 | Tempat publik dan ulasan | `/api/venues/{venue}/reviews` dan `/api/venues/{venue}/rating` → `VenueController` | `venues.ts` menangani bintang, teks dan foto | `venues`, `venue_ratings` |
 | Momen dan media | `/moments` → `PageController`. `/api/moments`, `/media/{moment}` → `MomentController` | `moments.blade.php`, `moment-feed.ts`, dialog unggahan | `moments`, foto dan video di `storage/app/private/moments/` |
@@ -43,7 +45,7 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 | Tempat tersimpan | `/places` → `PageController`. `/api/places*` → `PlaceController` | `places.blade.php`, dialog simpan, `places.ts` | `places` |
 | Dashboard, moderasi, akun, audit | `/admin`, `/admin/reports/{report}`, `/admin/users/{user}` → `AdminController` | `admin.blade.php` di `resources/views/`, `admin.ts` | `reports`, `moments`, `users`, `audit_logs` |
 
-[layouts/app.blade.php](../resources/views/layouts/app.blade.php) menampung navigasi dan kerangka halaman sosial. [partials/dialogs.blade.php](../resources/views/partials/dialogs.blade.php) menampung form popup yang dipakai lintas halaman. [Visibility.php](../app/Services/Visibility.php) menyimpan aturan anggota, pertemanan, blokir, dan audiens.
+[layouts/app.blade.php](../resources/views/layouts/app.blade.php) menampung navigasi dan kerangka halaman sosial. [partials/dialogs.blade.php](../resources/views/partials/dialogs.blade.php) memuat [kumpulan dialog](../resources/views/partials/dialogs/) yang dipakai lintas halaman. [Visibility.php](../app/Services/Visibility.php) menyimpan aturan anggota, pertemanan, blokir, dan audiens.
 
 ## Demo yang bisa dijelaskan dalam 5 menit
 
@@ -57,7 +59,7 @@ Nama controller di tabel merujuk ke `app/Http/Controllers/`. Blade halaman sosia
 
 | Urutan | Apa yang ditunjukkan |
 |---|---|
-| 1. UI | `pages/circles.blade.php` membuka dialog. Form `create-circle` di `partials/dialogs.blade.php` punya atribut `data-api="/api/circles"`. |
+| 1. UI | `pages/circles.blade.php` membuka dialog. Form `create-circle` di [partials/dialogs/circle.blade.php](../resources/views/partials/dialogs/circle.blade.php) punya atribut `data-api="/api/circles"`. |
 | 2. Request | `http.ts` menangani submit dan mengirim `POST` dengan form, sesi, dan CSRF. |
 | 3. Rute | `routes/web.php` memakai middleware `active` dan `auth` sebelum memanggil `CircleController::createCircle()`. |
 | 4. Simpan | Controller memvalidasi nama dan deskripsi. Transaksi menyimpan `circles` dan `circle_members` bersama-sama. |
@@ -70,7 +72,7 @@ Gunakan `php artisan route:list --path=api/circles` untuk menampilkan rute dan c
 Mulai dari [rute](../routes/web.php) untuk melihat controller dan izin yang digunakan setiap permintaan. Berikut contoh penelusuran ketika seseorang masih melihat pin setelah penerimanya diubah.
 
 1. **Periksa pilihan di perangkat pengirim.** [recipients.ts](../resources/ts/features/location/recipients.ts) memisahkan ID teman dan Circle sebelum dikirim. [session.ts](../resources/ts/features/location/session.ts) membedakan sesi manual di tab saat ini dari izin otomatis pada perangkat.
-2. **Periksa sesi di server.** [LocationController](../app/Http/Controllers/LocationController.php) memvalidasi permintaan. [LocationSharing](../app/Services/LocationSharing.php) mengganti penerima dan token dalam satu transaksi. Permintaan dari sesi lama tidak boleh memindahkan pin sesi baru.
+2. **Periksa sesi di server.** [LocationController](../app/Http/Controllers/LocationController.php) memvalidasi permintaan. [LocationSharing](../app/Services/LocationSharing.php) mengganti penerima dan token dalam satu transaksi. [LocationUpdate](../app/Services/LocationUpdate.php) memastikan token masih berlaku dan mengabaikan sampel yang datang terlambat.
 3. **Cek semua jalur akses.** [LivePositions](../app/Services/LivePositions.php) dipakai oleh pembacaan biasa dan aliran SSE. Teman yang dikeluarkan dari daftar langsung bisa saja masih termasuk dalam Circle yang dipilih. Periksa keanggotaan dan blokir di [Visibility](../app/Services/Visibility.php).
 4. **Bandingkan respons dengan peta.** [live-map.ts](../resources/ts/features/live-map.ts) menggambar satu pin per orang. Jika ID tidak muncul lagi dalam respons, pin harus hilang. [location.ts](../resources/ts/features/location.ts) menangani sambungan yang pulih dan penghentian sesi.
 5. **Ulangi kasus dengan tes.** [SharedSpacesTest](../tests/Feature/SharedSpacesTest.php) menguji penerima langsung yang juga anggota Circle. Jalankan `php artisan test --filter=SharedSpacesTest` untuk memeriksa perubahan tanpa memakai data pengguna.
@@ -96,7 +98,7 @@ Pengingat pribadi memakai radius 100, 150, 250 atau 500 m. Dua pembacaan berjara
 
 `DirectionsController` meneruskan titik awal dan akhir ke openrouteservice di api.heigit.org. Kunci rute tetap di server. Kunci peramban MAPID dipakai untuk permintaan ke basemap.mapid.io. Gaya vektor lokal ada di `public/basemap`. Gaya satelit dimuat dari MAPID. Klik mulai untuk memproses posisi berikutnya langsung di peramban. Navigasi tidak otomatis mengaktifkan berbagi lokasi.
 
-Feed vertikal membaca sampai 30 momen terbaru yang disaring oleh `Visibility`. [MomentLifetime](../app/Services/MomentLifetime.php) menetapkan batas 24 jam. Akses feed, media, komentar dan penanda peta berakhir pada batas ini. Penjadwal kemudian menghapus berkas dan baris unggahan. Profil menampilkan 30 catatan terakhir milik akun sendiri, berupa waktu, audiens dan jenis media. Draf disimpan di IndexedDB pada perangkat dan menggunakan GPS baru saat dibagikan. Unggahan pengguna yang sudah berakhir sebelum perpindahan dari aturan satu jam tetap privat dan dikecualikan dari pembersihan baru. Rute foto, video, dan komentar memakai aturan audiens yang sama. Video dikirim dengan dukungan byte range agar pengguna bisa melompat ke bagian tertentu. Foto profil disimpan privat dan dibuka berdasarkan visibilitas akun, pertemanan, atau circle bersama. Foto circle hanya dapat dibuka anggota dengan status `accepted`. Feed Mengikuti menyaring momen yang sudah lolos pemeriksaan audiens menggunakan relasi `follows`. Blokir menghapus relasi follow dua arah.
+[MomentFeed](../app/Services/MomentFeed.php) mengambil 30 momen teratas dan dapat menyertakan satu momen tambahan dari tautan langsung. Semuanya disaring oleh `Visibility`. [MomentLifetime](../app/Services/MomentLifetime.php) menetapkan batas 24 jam. Akses feed, media, komentar dan penanda peta berakhir pada batas ini. Penjadwal kemudian menghapus berkas dan baris unggahan. Profil menampilkan 30 catatan terakhir milik akun sendiri, berupa waktu, audiens dan jenis media. Draf disimpan di IndexedDB pada perangkat dan menggunakan GPS baru saat dibagikan. Unggahan pengguna yang sudah berakhir sebelum perpindahan dari aturan satu jam tetap privat dan dikecualikan dari pembersihan baru. Rute foto, video, dan komentar memakai aturan audiens yang sama. Video dikirim dengan dukungan byte range agar pengguna bisa melompat ke bagian tertentu. Foto profil disimpan privat dan dibuka berdasarkan visibilitas akun, pertemanan, atau circle bersama. Foto circle hanya dapat dibuka anggota dengan status `accepted`. Feed Mengikuti menyaring momen yang sudah lolos pemeriksaan audiens menggunakan relasi `follows`. Blokir menghapus relasi follow dua arah.
 
 Pin publik permanen memakai `venues`, terpisah dari tempat privat di `places`. Pengajuan baru berstatus `pending`. Pemilik dapat melihat keputusan di Notifikasi. Hanya tempat terbit dari akun aktif atau direktori yang dapat ditandai. Penghitungan jarak menggunakan koordinat perangkat dan rumus Haversine. Server memeriksa akurasi hingga 100 m, umur sampel maksimal dua menit, toleransi waktu perangkat 15 detik ke depan, dan radius 150 m untuk tag tempat. Koordinat dari browser dapat dimanipulasi. Saat pengguna menandai tempat, hanya koordinat tempat yang ditulis ke momen.
 

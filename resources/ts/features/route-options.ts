@@ -1,6 +1,6 @@
 import { api } from '../http';
 import { $, $$, openDialog } from '../ui';
-import { readPosition } from './location';
+import { readPosition } from './location/geolocation';
 import { distance, type Point } from './map-tools';
 import type { Route } from './route-session';
 import { duration, meters, arrival } from './guidance';

@@ -47,8 +47,8 @@ dialog.media-stage {
 }
 .media-stage button[aria-pressed='true'],
 .media-stage .icon-btn[aria-pressed='true'] {
-  background: #7136da;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .media-stage svg {
   width: 20px;
@@ -197,28 +197,6 @@ dialog.media-stage {
   text-align: left;
   background: #ffffff1c;
 }
-#peer-card {
-  text-align: center;
-  width: min(380px, 95vw);
-}
-#peer-card > .icon-btn {
-  position: absolute;
-  right: 16px;
-  top: 16px;
-}
-#peer-card .avatar {
-  width: 76px;
-  height: 76px;
-  font-size: 1.7rem;
-}
-#peer-name {
-  margin: 14px 0;
-  font-size: 1.32rem;
-  overflow-wrap: anywhere;
-}
-#peer-card .button-row {
-  justify-content: center;
-}
 #lens {
   object-fit: contain;
   background: #0e0d14;
@@ -275,7 +253,9 @@ dialog.media-stage {
   margin-top: 10px;
   padding-inline: 20px;
   border-radius: 24px;
-  background: #6336ce;
+  background: #ffffff24;
+  color: white;
+  border-color: #ffffff42;
 }
 .lens-bottom {
   text-align: center;

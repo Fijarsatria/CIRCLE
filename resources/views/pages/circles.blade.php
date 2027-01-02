@@ -13,6 +13,10 @@
   </section>
   {{-- Partial ini juga dikirim ulang oleh PageController::circles saat fragment=1. --}}
   <nav class="space-tabs" aria-label="Ruang"><a href="#circles" aria-current="page">Circle</a><a href="#communities">Komunitas</a></nav>
+  <nav class="circle-shortcuts" aria-label="Lokasi dan perjalanan">
+    <button type="button" data-action="share"><i data-lucide="navigation"></i>Lokasi live</button>
+    <a href="/map?areas=1"><i data-lucide="house"></i>Area saya</a>
+  </nav>
   <div id="private-circles">@include('partials.circle-list')</div>
   @include('partials.communities')
   <dialog id="circle-photo-dialog" class="sheet" aria-labelledby="circle-photo-title">

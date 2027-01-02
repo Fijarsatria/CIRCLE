@@ -18,8 +18,8 @@ import { iconify } from '../icons';
 import { api } from '../http';
 import { mountAreas } from './area-map';
 import { mountLivePeople } from './live-map';
-import { readPosition } from './location';
-import { mountStories, type MapMoment } from './stories';
+import { readPosition } from './location/geolocation';
+import { prepareMapMoments, mountMomentPins } from './map-moments';
 import { applyStyleTheme } from '../theme';
 import { mountMapDimension } from './map-dimension';
 import { layerOptions } from './layer-options';
@@ -43,15 +43,7 @@ const styleURL = () =>
   theme === 'satellite'
     ? 'https://basemap.mapid.io/styles/satellite/style.json'
     : '/basemap/' + theme + '.json';
-// Momen tetap dapat dibuka jika perangkat tidak mendukung WebGL.
-const moments: MapMoment[] = JSON.parse($('#map-moments')!.textContent!);
-const entries = moments.map((m) => ({
-  hidden: false,
-  m,
-  story: $('[data-action="focus-moment"][data-id="' + m.id + '"]'),
-  open: (): void => toast('Peta belum tersedia.'),
-}));
-mountStories(entries);
+const entries = prepareMapMoments();
 
 function boot() {
   setWorkerUrl(workerUrl);
@@ -171,87 +163,18 @@ function boot() {
   const venues = mountVenues(map, route);
   if (userId) mountAreas(map);
   const live = userId ? mountLivePeople(map) : null;
-  const controls = $<HTMLFormElement>('#filter-options')!;
   $('.close-detail')!.onclick = () => hidePanel();
   mountMapSearch(map, venues, route);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('dialog[open]')) hidePanel();
   });
-  document.addEventListener('circle:pin-closed', () => {
-    $$('[data-action="focus-moment"]').forEach((button) =>
-      button.setAttribute('aria-pressed', 'false'),
-    );
-  });
-  const pins = entries.map((entry) => {
-    const { m, story } = entry;
-    const point: Point = [+m.longitude, +m.latitude];
-
-    const thumb =
-      m.media_type === 'video'
-        ? '<i data-lucide="play"></i>'
-        : '<img alt="" src="' + esc(m.media_url) + '">';
-    const marker = pin(
-      map,
-      point,
-      'moment-pin',
-      m.name + ' · ' + (m.is_mine ? 'Anda' : m.audience_label),
-      thumb +
-        '<span class="audience-dot"><i data-lucide="' +
-        (m.is_mine ? 'user-round' : m.audience_icon) +
-        '"></i></span>',
-      open,
-    );
-    if (m.venue_id) marker.setOffset([31, -24]);
-    function open() {
-      if (m.expires_at <= Date.now()) {
-        toast('Momen sudah berakhir.');
-        return;
-      }
-      const card = $<HTMLTemplateElement>(
-        '#pin-card-' + m.id,
-      )!.content.firstElementChild!.cloneNode(true) as HTMLElement;
-      const video = $<HTMLVideoElement>('video', card);
-      if (video) video.src = m.media_url;
-      $('[data-pin-route]', card)!.onclick = () =>
-        route(point, m.place_name || 'Lokasi momen');
-      showPanel(card, 'moment-' + m.id);
-      center(map, point);
-      for (const el of $$('[data-action="focus-moment"]'))
-        el.setAttribute('aria-pressed', String(el === story));
-    }
-
-    entry.open = open;
-    return { marker, entry, point, open, m };
-  });
-
-  function sync() {
-    const scopes = $$<HTMLInputElement>('[data-scope]:checked', controls).map(
-      (c) => c.value,
-    );
-    for (const { marker, entry, m } of pins) {
-      const hidden = m.expires_at <= Date.now() || !scopes.includes(m.audience);
-      entry.hidden = marker.getElement().hidden = hidden;
-      if (entry.story) entry.story.hidden = hidden;
-      if (hidden) hidePanel('moment-' + m.id);
-    }
-    venues.arrange();
-    $('.atlas-filter')!.classList.toggle(
-      'filtered',
-      !!$('input:not(:checked)', controls) ||
-        !!$<HTMLSelectElement>('select', controls)?.value,
-    );
-  }
-  controls.onchange = sync;
-  controls.onreset = () => setTimeout(sync);
-  for (const m of moments)
-    setTimeout(sync, Math.max(0, m.expires_at - Date.now() + 25));
-  window.addEventListener('pageshow', sync);
-  sync();
-  if (params.has('moment')) {
-    const target = pins.find((p) => p.m.id === Number(params.get('moment')));
-    if (target) target.open();
-    else toast('Momen sudah berakhir atau tidak tersedia.');
-  }
+  const extendMomentBounds = mountMomentPins(
+    map,
+    entries,
+    venues.arrange,
+    route,
+    params,
+  );
   if (params.has('propose') && userId) openDialog('add-venue');
   let self: Marker | undefined;
   let placePoint: Point | undefined;
@@ -357,7 +280,7 @@ function boot() {
     recenter() {
       hidePanel();
       const bounds = new LngLatBounds();
-      for (const p of pins) if (!p.entry.hidden) bounds.extend(p.point);
+      extendMomentBounds(bounds);
       for (const p of venues.places) bounds.extend(p.point);
       live?.forEach((item) => bounds.extend(item.point));
       if (self) bounds.extend(self.getLngLat());

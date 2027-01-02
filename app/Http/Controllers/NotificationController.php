@@ -12,6 +12,7 @@ class NotificationController extends Controller
     public function index(Request $request, ChatReceipts $receipts)
     {
         $data = $request->validate([
+            'category' => 'sometimes|in:social,journey,account,all',
             'before' => 'sometimes|integer|min:1',
             'summary' => 'sometimes|boolean',
             'after' => 'sometimes|integer|min:0',
@@ -42,7 +43,15 @@ class NotificationController extends Controller
         }
 
         if (! ($data['summary'] ?? false)) {
-            $items = $inbox->when(isset($data['before']), fn ($query) => $query->where('id', '<', $data['before']))
+            // Filter hanya mengubah daftar. Badge, SOS, dan tanda terima chat tetap global.
+            $types = match ($data['category'] ?? 'all') {
+                'journey' => ['journey', 'sos'],
+                'social' => ['chat', 'friend', 'circle', 'comment', 'follow', 'community'],
+                'account' => ['account', 'report', 'moderation', 'block'],
+                default => [],
+            };
+            $items = $inbox->when($types, fn ($query) => $query->whereIn('type', $types))
+                ->when(isset($data['before']), fn ($query) => $query->where('id', '<', $data['before']))
                 ->orderByDesc('id')->limit(21)->get(['id', 'type', 'title', 'message', 'reason', 'url', 'read_at', 'created_at']);
             $result['items'] = $items->take(20)->values();
             $result['next_before'] = $items->count() > 20 ? $result['items']->last()->id : null;

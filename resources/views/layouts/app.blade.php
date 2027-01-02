@@ -14,7 +14,7 @@
       'friends' => ['users-round', 'Teman', '/friends'],
       'places' => ['bookmark', 'Tersimpan', '/places'],
   ];
-  $title = $links[$activePage][1] ?? 'Profil';
+  $title = $links[$activePage][1] ?? (['settings' => 'Pengaturan', 'notifications' => 'Notifikasi'][$activePage] ?? 'Profil');
 @endphp
 
 @section('title', $title . ' · CIRCLE')
@@ -43,12 +43,12 @@
             @endif
           </a>
           @if ($key === 'chat')
-            <button type="button" class="rail-link" data-open="notifications" aria-label="Notifikasi"
-              aria-haspopup="dialog" title="Notifikasi">
+            <a href="/notifications" class="rail-link" aria-label="Notifikasi" title="Notifikasi"
+              @if ($page === 'notifications') aria-current="page" @endif>
               <x-nav-icon name="bell" /><span class="rail-label">Notifikasi</span>
               <span class="notification-count nav-notification-count" data-notification-count aria-hidden="true"
                 hidden></span>
-            </button>
+            </a>
             <span class="sr-only" id="notification-announcement" role="status" aria-atomic="true"></span>
           @endif
         @endforeach
@@ -58,13 +58,17 @@
         </button>
       </nav>
       <div class="rail-foot">
-        <button type="button" class="rail-link" data-open="settings" aria-haspopup="dialog" aria-label="Pengaturan"
-          title="Pengaturan">
-          <x-nav-icon name="settings" /><span class="rail-label">Pengaturan</span>
-        </button>
         @auth
+          <a class="rail-link" href="/settings" title="Pengaturan" aria-label="Pengaturan"
+            @if ($page === 'settings') aria-current="page" @endif>
+            <x-nav-icon name="settings" /><span class="rail-label">Pengaturan</span>
+          </a>
           @include('partials.account-menu')
         @else
+          <button type="button" class="rail-link" data-open="settings" aria-haspopup="dialog" aria-label="Pengaturan"
+            title="Pengaturan">
+            <x-nav-icon name="settings" /><span class="rail-label">Pengaturan</span>
+          </button>
           <div class="rail-login">
             <a class="btn-primary" href="/login" title="Masuk" aria-label="Masuk"><x-nav-icon name="log-in" /><span class="rail-label">Masuk</span></a>
             <a class="btn-light" href="/register" title="Daftar" aria-label="Daftar"><x-nav-icon name="user-round-plus" /><span class="rail-label">Daftar</span></a>
@@ -78,7 +82,7 @@
         @if($page !== 'map' && $page !== 'discover')
           <a hidden class="resume-route" id="resume-route" href="{{ $home }}"><i data-lucide="navigation"></i><span></span><i data-lucide="chevron-right"></i></a>
         @endif
-        @if(in_array($page, ['moments', 'friends', 'circles', 'chat', 'search']))
+        @if(in_array($page, ['moments', 'friends', 'circles', 'search']))
           <div class="social-layout">
             <div class="social-primary">@yield('content')</div>
             @include('partials.social-aside')

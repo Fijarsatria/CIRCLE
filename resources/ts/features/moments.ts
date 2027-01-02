@@ -1,5 +1,5 @@
 import { openCamera } from './camera';
-import { readPosition } from './location';
+import { readPosition } from './location/geolocation';
 import { api } from '../http';
 import {
   $,

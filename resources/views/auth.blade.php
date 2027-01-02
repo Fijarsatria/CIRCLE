@@ -8,7 +8,12 @@
         <h2>Dekat dalam satu peta.</h2>
         <p>Temukan tempat favorit dan ikuti cerita temanmu selama 24 jam terakhir.</p>
       </div>
-      <div class="orbit-art" aria-hidden="true"><span></span><span></span><span></span><div class="orbit-node node-store"><i data-lucide="store"></i></div><div class="orbit-node node-people"><i data-lucide="users-round"></i></div><div class="orbit-node node-camera"><i data-lucide="camera"></i></div><div class="orbit-core"><i data-lucide="map-pin"></i></div></div>
+      <div class="city-portraits" aria-hidden="true">
+        @foreach([0, 1, 3] as $scene)
+          <img src="/media/scene{{ $scene }}.jpg" alt="">
+        @endforeach
+        <span><i data-lucide="map-pin"></i></span>
+      </div>
       <div class="auth-privacy"><i data-lucide="shield-check" aria-hidden="true"></i>Berbagi lokasi hanya dimulai dengan izinmu.</div>
     </section>
     <section class="auth-form">

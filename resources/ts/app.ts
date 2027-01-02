@@ -1,6 +1,7 @@
+// Titik masuk Vite. Modul fitur memasang interaksi untuk elemen Blade yang
+// tersedia di halaman ini. Urutan impor juga menentukan urutan pendaftaran event.
 import './features/communities';
-import { postedAgo } from './features/moment-time';
-// Vite memuat kode bersama dan interaksi dari setiap fitur Blade.
+import { mountMomentTimes } from './features/moment-time';
 import './http';
 import './features/safety';
 import './features/choices';
@@ -9,7 +10,6 @@ import './features/auth';
 import './features/circles';
 import './features/chat';
 import './features/friends';
-if (document.getElementById('social-map')) void import('./features/map');
 import './features/location';
 import './features/moments';
 import './features/moment-feed';
@@ -23,84 +23,11 @@ import './features/discovery';
 import './features/story-strip';
 import './theme';
 import { iconify } from './icons';
-import { $, toast } from './ui';
+import { mountShell } from './shell';
 
-const sidebar = $('#circle-sidebar');
-const sidebarToggle = $('#sidebar-toggle');
-const shell = sidebar?.closest('.network');
+// MapLibre hanya diperlukan di halaman peta. Halaman lain cukup memuat UI bersama.
+if (document.getElementById('social-map')) void import('./features/map');
 
-if (sidebar && sidebarToggle && shell) {
-  const storageKey = 'circle.sidebarCollapsed';
-
-  function setSidebar(collapsed: boolean) {
-    document.documentElement.classList.toggle('compact-sidebar', collapsed);
-    const label = collapsed ? 'Perluas sidebar' : 'Perkecil sidebar';
-    sidebarToggle!.setAttribute('aria-expanded', String(!collapsed));
-    sidebarToggle!.setAttribute('aria-label', label);
-    sidebarToggle!.title = label;
-  }
-
-  try {
-    setSidebar(localStorage.getItem(storageKey) === 'true');
-  } catch {}
-  sidebarToggle.addEventListener('click', () => {
-    const collapsed = sidebarToggle.getAttribute('aria-expanded') === 'true';
-    setSidebar(collapsed);
-    try {
-      localStorage.setItem(storageKey, String(collapsed));
-    } catch {}
-  });
-}
-
-// Lembar pintasan ditutup sebelum dialog atau tindakan berikutnya dibuka.
-for (const sheet of document.querySelectorAll<HTMLDialogElement>('#map-more')) {
-  sheet.addEventListener('click', (event) => {
-    if ((event.target as Element).closest('[data-open],[data-action],a'))
-      sheet.close();
-  });
-}
-const root = document.documentElement;
-if (root.classList.contains('show-launch')) {
-  window.setTimeout(() => {
-    root.classList.add('launch-complete');
-    root.classList.remove('show-launch');
-    try {
-      sessionStorage.setItem('circle.entered', '1');
-    } catch {}
-  }, 650);
-}
-
-const notice = $('[data-notice]');
-if (notice) toast(notice.dataset.notice!);
-const authError = $<HTMLElement>('.auth-card>.form-error');
-authError?.focus();
-document.addEventListener(
-  'error',
-  (event) => {
-    if (
-      event.target instanceof HTMLImageElement &&
-      event.target.matches('[data-avatar-image],[data-venue-image]')
-    ) {
-      event.target.hidden = true;
-    }
-  },
-  true,
-);
+mountShell();
 iconify();
-
-function updateMomentTimes() {
-  for (const link of document.querySelectorAll<HTMLElement>(
-    '[data-active-expiry]',
-  )) {
-    if (Number(link.dataset.activeExpiry) <= Date.now()) link.remove();
-  }
-  for (const label of document.querySelectorAll<HTMLElement>('[data-posted]')) {
-    label.textContent = postedAgo(Number(label.dataset.posted));
-  }
-}
-if ($('#moment-viewer') || $('#social-map')) {
-  updateMomentTimes();
-  window.setInterval(updateMomentTimes, 15000);
-  document.addEventListener('circle:pin-open', updateMomentTimes);
-  document.addEventListener('circle:feed-updated', updateMomentTimes);
-}
+mountMomentTimes();

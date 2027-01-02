@@ -206,6 +206,8 @@ export function mountDirections(map: GLMap) {
         bearing: fix.coords.heading ?? map.getBearing(),
         duration: motion() ? 900 : 0,
       });
+    // Saat posisi terlalu jauh dari rute, pertahankan kemajuan terakhir
+    // sampai pengguna kembali ke jalur atau memilih hitung ulang.
     recalc.hidden = nearest <= 80;
     if (nearest > 80) {
       context.textContent = title;
@@ -224,6 +226,9 @@ export function mountDirections(map: GLMap) {
       '#897e9e',
       7,
     );
+    // remaining berisi jarak dari tiap titik rute ke tujuan dalam meter.
+    // Tambahkan jarak ke titik berikutnya, lalu perkirakan sisa waktu
+    // dari proporsi jarak terhadap durasi awal rute.
     const left = remaining[progress + 1] + distance(here, points[progress + 1]);
     const fraction = Math.min(1, left / Math.max(1, remaining[0]));
     const seconds = route.summary.duration * fraction;

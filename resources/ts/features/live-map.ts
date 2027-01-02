@@ -41,9 +41,13 @@ export function mountLivePeople(map: GLMap) {
   const list = $('#map-live-people')!,
     count = $('#map-live-count')!,
     empty = $('#map-live-empty')!;
-  const contacts: { id: number; name: string }[] = JSON.parse(
-    $('#circle-contacts')!.textContent!,
-  );
+  const contacts: {
+    id: number;
+    name: string;
+    avatar_url: string | null;
+    friend: boolean;
+  }[] = JSON.parse($('#circle-contacts')!.textContent!);
+  const friends = new Set(contacts.filter((p) => p.friend).map((p) => p.id));
   const pins = new Map<number, LivePin>();
   let selected = 0,
     requested = Number(new URLSearchParams(location.search).get('person'));
@@ -74,7 +78,7 @@ export function mountLivePeople(map: GLMap) {
     <div>Durasi sesi<b>${Math.floor(r.duration_seconds / 60)} mnt ${r.duration_seconds % 60} dtk</b></div></div>
     <p>Rata-rata termasuk waktu berhenti. Sesi baru dimulai jika GPS terputus lebih dari 35 detik atau kurang akurat.</p>
     <p>Akurasi ±${r.accuracy} m · ${parseDate(r.observed_at).toLocaleTimeString('id-ID')}</p>
-    <h4>Jejak terbaru</h4><p>${r.trail.length > 1 ? 'Garis ungu menunjukkan jejak hingga 30 menit.' : 'Menunggu perpindahan yang terukur.'}</p>
+    <h4>Jejak terbaru</h4><p>${r.trail.length > 1 ? 'Garis pada peta menunjukkan jejak hingga 30 menit.' : 'Menunggu perpindahan yang terukur.'}</p>
     ${r.trail
       .filter((_, i) => i === 0 || i === r.trail.length - 1)
       .map(
@@ -149,9 +153,19 @@ export function mountLivePeople(map: GLMap) {
     if (selected === id) hidePanel('live-' + id);
   }
   const menu = $<HTMLDetailsElement>('#live-members')!;
+  // Daftar ini tidak meminta izin GPS atau memulai sesi berbagi.
+  const wideMap = matchMedia('(min-width: 1150px) and (min-height: 680px)');
+  menu.open = wideMap.matches;
+  wideMap.addEventListener('change', () => (menu.open = wideMap.matches));
   $('#hide-members')!.onclick = () => (menu.open = false);
   document.addEventListener('pointerdown', (event) => {
-    if (!menu.contains(event.target as Node)) menu.open = false;
+    if (
+      !menu.contains(event.target as Node) &&
+      (!wideMap.matches ||
+        (event.target as Element).closest('.atlas-head, .map-actions'))
+    ) {
+      menu.open = false;
+    }
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') menu.open = false;
@@ -160,6 +174,8 @@ export function mountLivePeople(map: GLMap) {
     const rows = [...pins.values()].map((p) => ({
       id: p.row.user_id,
       name: p.row.name,
+      avatar_url: p.row.avatar_url,
+      friend: friends.has(p.row.user_id),
     }));
     for (const p of contacts) if (!pins.has(p.id)) rows.push(p);
     count.textContent = disconnected
@@ -175,16 +191,30 @@ export function mountLivePeople(map: GLMap) {
     const html = rows
       .map((p) => {
         const r = pins.get(p.id)?.row;
-        return `<button type="button" data-watch="${p.id}" ${r ? '' : 'disabled'}><b>${esc(p.name)}</b><small>${r ? esc(state(r)) : disconnected ? 'Status belum tersedia' : 'Tidak berbagi'}</small></button>`;
+        const face = p.avatar_url
+          ? `<img src="${esc(p.avatar_url)}" alt="" data-avatar-image>`
+          : esc(p.name.slice(0, 1));
+        const status = r
+          ? state(r)
+          : disconnected
+            ? 'Status belum tersedia'
+            : 'Tidak berbagi lokasi';
+        const distanceLabel =
+          r && !disconnected
+            ? (r.distance / 1000).toLocaleString('id-ID', {
+                maximumFractionDigits: 2,
+              }) + ' km'
+            : '';
+        const content = `<span class="contact-face">${face}</span><span><b>${esc(p.name)}</b><small>${esc(status)}</small></span>`;
+        if (r)
+          return `<button type="button" data-watch="${p.id}">${content}<em>${distanceLabel}</em></button>`;
+        return p.friend
+          ? `<a href="/chat?with=${p.id}">${content}<em>Chat</em></a>`
+          : `<div>${content}</div>`;
       })
       .join('');
     if (list.innerHTML !== html) list.innerHTML = html;
-    for (const el of $$('[data-peer]'))
-      el.classList.toggle('online', pins.has(Number(el.dataset.peer)));
   }
-  document.addEventListener('circle:show-person', (e) =>
-    show(Number((e as CustomEvent).detail)),
-  );
   list.onclick = (e) => {
     const button = (e.target as Element).closest<HTMLElement>('[data-watch]');
     if (button) {

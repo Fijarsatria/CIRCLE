@@ -1,0 +1,180 @@
+.profile-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.profile-heading h2 {
+  margin: 0;
+}
+.profile-heading p {
+  font-size: 0.85rem;
+}
+.profile-privacy {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.profile-privacy h2 {
+  margin: 0;
+}
+
+form,
+label {
+  min-width: 0;
+}
+:where(form[data-api], .sheet form, .auth-card form) {
+  display: grid;
+  gap: 13px;
+  align-items: start;
+}
+:where(form[data-api], .sheet form, .auth-card form) label {
+  display: grid;
+  gap: 5px;
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+:where(input:not([type='hidden']), textarea, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--control);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+}
+:where(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+.form-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.form-error {
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--danger-fill);
+  color: var(--danger);
+  font-size: 0.9rem;
+  white-space: pre-line;
+}
+.form-error ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+:where(.auth-card, .admin-content) > .form-error {
+  margin-block: 10px;
+}
+form[aria-busy='true'] :is(button[type='submit'], button:not([type]))::after {
+  content: '';
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-left-color: transparent;
+  animation: spin 680ms linear infinite;
+}
+
+.search-form,
+.table-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-form {
+  max-width: 650px;
+  margin-bottom: 18px;
+  padding: 6px 7px 6px 12px;
+  border: 1px solid var(--shine);
+  border-radius: 18px;
+  background: var(--glass-fill);
+  box-shadow: var(--glass-shadow);
+}
+.search-form input {
+  flex: 1;
+}
+.search-form > svg,
+.table-search > svg {
+  color: var(--brand);
+}
+.people-results {
+  display: grid;
+  gap: 8px;
+}
+.people-results > .muted {
+  font-size: 0.88rem;
+}
+.people-card,
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--shine);
+  border-radius: 16px;
+  padding: 7px;
+  background: var(--control);
+  color: var(--ink);
+  text-align: left;
+}
+.people-card {
+  flex-wrap: wrap;
+}
+.person-details,
+.person-row > span:nth-child(2) {
+  flex: 1 1 75px;
+  min-width: 0;
+}
+.person-details strong,
+.person-row strong {
+  display: block;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+.person-details small,
+.person-row small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.person-actions {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.person-pending {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.people-card .btn-light {
+  padding-inline: 10px;
+}
+.people-card .icon-btn {
+  background: var(--subtle);
+}
+.people-card .icon-btn:hover {
+  background: var(--brand-soft);
+}
+#members-list {
+  display: grid;
+  gap: 7px;
+}

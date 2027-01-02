@@ -6,13 +6,14 @@
 
 <p align="center">
   <strong>Berbagi lokasi dengan izin, menyimpan momen, dan menentukan titik temu.</strong><br>
-  Terhubung lebih dekat, berkoordinasi lebih mudah, dan tetap menjaga privasi.<br>
   Proyek Web Programming · Kelompok 8 · Telkom University
 </p>
 
 <p align="center">
   <a href="#pratinjau">Pratinjau</a> ·
   <a href="#jalankan-dari-folder-circle">Instalasi</a> ·
+  Terhubung lebih dekat, berkoordinasi lebih mudah, dan tetap menjaga privasi.<br>
+  <a href="docs/PANDUAN_KODE.md">Panduan membaca kode</a> ·
   <a href="#peta-fitur">Peta fitur</a> ·
   <a href="#alur-sistem">Alur sistem</a> ·
   <a href="#status-pengembangan">Status</a>
@@ -201,9 +202,9 @@ Untuk memperbaiki fitur, lihat [panduan menelusuri bug dari antarmuka sampai dat
 | Daftar, masuk, dan keluar | `/register`, `/login` | [AuthController](app/Http/Controllers/AuthController.php) | `users`, `sessions` |
 | Profil, foto profil, dan visibilitas akun | `/profile` | [ProfileController](app/Http/Controllers/ProfileController.php) | `users` |
 | Buat circle, undang, dan terima undangan | `/circles` | [CircleController](app/Http/Controllers/CircleController.php) | `circles`, `circle_members` |
-| Peta dan berbagi lokasi | `/`, `/map` | [PageController](app/Http/Controllers/PageController.php), [LocationController](app/Http/Controllers/LocationController.php) | `location_shares`, `circle_members` |
+| Peta dan berbagi lokasi | `/`, `/map` | [PageController](app/Http/Controllers/PageController.php), [LocationController](app/Http/Controllers/LocationController.php), [LocationUpdate](app/Services/LocationUpdate.php) | `location_shares`, `friend_shares`, `circle_members` |
 | Tempat publik dan rating | `/api/venues`, `/api/venues/{venue}/rating` | [VenueController](app/Http/Controllers/VenueController.php), [Venues](app/Services/Venues.php) | `venues`, `venue_ratings` |
-| Feed, foto, video, dan komentar | `/moments` | [MomentController](app/Http/Controllers/MomentController.php), [MomentCommentController](app/Http/Controllers/MomentCommentController.php) | `moments`, `moment_comments` |
+| Feed, foto, video, dan komentar | `/moments` | [MomentFeed](app/Services/MomentFeed.php), [MomentController](app/Http/Controllers/MomentController.php), [MomentCommentController](app/Http/Controllers/MomentCommentController.php) | `moments`, `moment_comments` |
 | Cari akun, tempat, dan momen | `/search` | [Discovery](app/Services/Discovery.php), [Visibility](app/Services/Visibility.php) | `users`, `places`, `moments` |
 | Simpan momen pribadi | `/moments?feed=saved` | [SavedMomentController](app/Http/Controllers/SavedMomentController.php) | `saved_moments` |
 | Pertemanan dan blokir | `/friends` | [FriendController](app/Http/Controllers/FriendController.php) | `friendships`, `blocks` |

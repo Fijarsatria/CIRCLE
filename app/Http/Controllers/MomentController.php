@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\MomentFeed;
 use App\Services\MomentTag;
 use App\Services\Venues;
 use App\Services\Visibility;
@@ -14,19 +15,24 @@ use Illuminate\Validation\Rule;
 class MomentController extends Controller
 {
     // Visibility menyamakan pemeriksaan audiens feed, peta, dan foto.
-    public function __construct(private Visibility $visibility) {}
+    public function __construct(
+        private Visibility $visibility,
+        private MomentFeed $momentFeed,
+    ) {}
 
     // GET /api/moments. Kembalikan momen terbaru yang dapat dilihat akun atau guest.
     public function feed(Request $request)
     {
-        return response()->json($this->visibility->recentMoments($request->user()))
+        return response()->json($this->momentFeed->recent($request->user()))
             ->header('Cache-Control', 'private, no-store');
     }
 
-    // GET /media/{moment}. Periksa audiens terlebih dahulu, kemudian kirim foto dari disk yang sesuai.
+    // GET /media/{moment}. Periksa audiens terlebih dahulu, kemudian kirim foto atau video dari disk yang sesuai.
     public function media(Request $request, int $moment)
     {
-        $record = $this->visibility->moments($request->user())->where('m.id', $moment)->first(['m.image_path', 'm.media_type']);
+        $record = $this->visibility->moments($request->user())
+            ->where('m.id', $moment)
+            ->first(['m.image_path', 'm.media_type']);
         abort_unless($record, 404);
         $disk = str_starts_with($record->image_path, 'demo/')
             ? Storage::build(['driver' => 'local', 'root' => public_path('media')])
@@ -57,26 +63,23 @@ class MomentController extends Controller
             ...Venues::positionRules(),
             'venue_id' => 'nullable|integer|min:1',
             'map_tag' => 'nullable|string|max:4096|prohibits:venue_id',
-        ], ['accuracy.between' => 'Akurasi lokasi harus 100 m atau lebih baik.', 'located_at.between' => 'Lokasi sudah kedaluwarsa. Coba kirim lagi.', 'circle_id.required' => 'Pilih circle.']);
+        ], [
+            'accuracy.between' => 'Akurasi lokasi harus 100 m atau lebih baik.',
+            'located_at.between' => 'Lokasi sudah kedaluwarsa. Coba kirim lagi.',
+            'circle_id.required' => 'Pilih circle.',
+        ]);
+
         if ($data['audience'] === 'circle') {
             $this->visibility->requireMember($request->user()->id, (int) $data['circle_id']);
         }
         if ($data['audience'] === 'public') {
             abort_unless($request->user()->visibility === 'public', 422, 'Profil privat tidak dapat menerbitkan momen publik. Ubah audiens menjadi Teman, Circle, atau Hanya saya.');
         }
-        if (! empty($data['venue_id'])) {
-            $place = Venues::nearby($data['venue_id'], $data['latitude'], $data['longitude']);
-            $data['place_name'] = $place->name;
-            $data['latitude'] = $place->latitude;
-            $data['longitude'] = $place->longitude;
-        } elseif (! empty($data['map_tag'])) {
-            $data = array_replace($data, MomentTag::resolve($data['map_tag'], $request->user()->id, $data['longitude'], $data['latitude']));
-        } else {
-            foreach (['latitude', 'longitude'] as $axis) {
-                $data[$axis] = round($data[$axis], 4);
-            }
-        }
-        unset($data['map_tag'], $data['located_at'], $data['accuracy']);
+
+        $data = $this->resolveLocation($data, $request->user()->id);
+
+        // Klien lama mengirim photo. Kolom media juga menerima video,
+        // jadi foto yang masuk melalui media tetap perlu batas ukuran foto.
         $file = $request->file('media') ?? $request->file('photo');
         $video = in_array($file->getMimeType(), ['video/mp4', 'video/webm', 'application/mp4'], true);
         abort_if(! $video && $file->getSize() > config('circle.photo_limit_kb') * 1024, 422, 'Ukuran foto maksimal 5 MB.');
@@ -87,7 +90,9 @@ class MomentController extends Controller
             $id = DB::transaction(function () use ($request, $data, $path, $video) {
                 // Pengguna sendiri menandai tempat setelah lolos pemeriksaan jarak.
                 if (! empty($data['venue_id'])) {
-                    DB::table('places')->where(['user_id' => $request->user()->id, 'venue_id' => $data['venue_id']])->update(['last_visit' => now()]);
+                    DB::table('places')
+                        ->where(['user_id' => $request->user()->id, 'venue_id' => $data['venue_id']])
+                        ->update(['last_visit' => now()]);
                 }
 
                 return DB::table('moments')->insertGetId([
@@ -101,6 +106,7 @@ class MomentController extends Controller
                 ]);
             });
         } catch (\Throwable $e) {
+            // Rollback database tidak menghapus berkas yang sudah ditulis.
             Storage::disk('local')->delete($path);
             throw $e;
         }
@@ -116,5 +122,31 @@ class MomentController extends Controller
         DB::table('moments')->where('id', $moment)->update(['status' => 'deleted', 'updated_at' => now()]);
 
         return response()->json(['message' => 'Momen dihapus dari tampilan.']);
+    }
+
+    // Pilihan tempat dan tag peta berasal dari dua sumber berbeda.
+    // Keduanya harus diperiksa terhadap posisi perangkat sebelum disimpan.
+    private function resolveLocation(array $data, int $authorId): array
+    {
+        if (! empty($data['venue_id'])) {
+            $place = Venues::nearby($data['venue_id'], $data['latitude'], $data['longitude']);
+            $data['place_name'] = $place->name;
+            $data['latitude'] = $place->latitude;
+            $data['longitude'] = $place->longitude;
+        } elseif (! empty($data['map_tag'])) {
+            // MomentTag mengikuti urutan koordinat peta, yaitu bujur lalu lintang.
+            $tag = MomentTag::resolve($data['map_tag'], $authorId, $data['longitude'], $data['latitude']);
+            $data = array_replace($data, $tag);
+        } else {
+            // Tanpa penanda, batasi presisi koordinat mentah perangkat.
+            foreach (['latitude', 'longitude'] as $axis) {
+                $data[$axis] = round($data[$axis], 4);
+            }
+        }
+
+        // Data pembuktian lokasi hanya dipakai selama validasi.
+        unset($data['map_tag'], $data['located_at'], $data['accuracy']);
+
+        return $data;
     }
 }

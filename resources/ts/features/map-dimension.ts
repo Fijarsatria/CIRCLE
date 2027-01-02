@@ -57,7 +57,7 @@ export function mountMapDimension(map: GLMap, theme: () => string) {
             0,
             ['to-number', ['get', 'render_min_height'], 0],
           ],
-          'fill-extrusion-color': theme() === 'dark' ? '#635e72' : '#ded8eb',
+          'fill-extrusion-color': theme() === 'dark' ? '#435951' : '#d9ddd5',
           'fill-extrusion-opacity': 1,
           'fill-extrusion-vertical-gradient': true,
         },

@@ -1,6 +1,7 @@
 import { api } from '../http';
 import { $, $$, busy, openDialog, userId, toast } from '../ui';
-import { readPosition, recentLiveFix } from './location';
+import { recentLiveFix } from './location';
+import { readPosition } from './location/geolocation';
 const form = $<HTMLFormElement>('#sos-form');
 if (form) {
   const key = 'circle.sos.' + userId;

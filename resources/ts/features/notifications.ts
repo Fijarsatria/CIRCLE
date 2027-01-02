@@ -29,7 +29,12 @@ type InboxResponse = UnreadCounts & {
   next_before?: number | null;
 };
 
-const dialog = $<HTMLDialogElement>('#notifications');
+const dialog = $('#notifications');
+// Halaman notifikasi selalu terlihat. Akun yang dibatasi memakai dialog di halaman status.
+function viewingInbox() {
+  return !!dialog && (!(dialog instanceof HTMLDialogElement) || dialog.open);
+}
+const category = new URLSearchParams(location.search).get('category');
 const list = $('#inbox-list');
 const feedback = $('#inbox-feedback');
 const readAll = $<HTMLButtonElement>('[data-action="inbox-read-all"]');
@@ -124,6 +129,13 @@ async function refresh(inbox = false, before?: number, force = false) {
   pending = true;
   try {
     const query = new URLSearchParams({ after: String(chatAlertCursor) });
+    if (
+      inbox &&
+      category &&
+      ['social', 'journey', 'account'].includes(category)
+    ) {
+      query.set('category', category);
+    }
     if (!inbox) query.set('summary', '1');
     if (before) query.set('before', String(before));
     const result = await api<InboxResponse>(`/api/notifications?${query}`);
@@ -181,19 +193,21 @@ async function refresh(inbox = false, before?: number, force = false) {
         if (notice.type !== 'sos') setTimeout(() => banner.remove(), 8500);
       }
     const changed = result.unread !== unread;
-    if (result.items && dialog?.open) {
+    if (result.items && viewingInbox()) {
       if (before)
         list!.insertAdjacentHTML(
           'beforeend',
           result.items.map(drawNotice).join(''),
         );
       else {
-        latest = result.items[0]?.id ?? 0;
+        latest = result.latest_id;
         list!.innerHTML = result.items.map(drawNotice).join('');
       }
       nextBefore = result.next_before ?? null;
       more!.hidden = nextBefore === null;
-      feedback!.textContent = latest ? '' : 'Belum ada notifikasi.';
+      feedback!.textContent = list!.childElementCount
+        ? ''
+        : 'Belum ada notifikasi di sini.';
       iconify();
     }
     if (
@@ -211,7 +225,7 @@ async function refresh(inbox = false, before?: number, force = false) {
     if (
       changed &&
       !inbox &&
-      dialog?.open &&
+      viewingInbox() &&
       !document.activeElement?.closest('#inbox-list .inbox-item')
     ) {
       await refresh(true);
@@ -222,7 +236,7 @@ async function refresh(inbox = false, before?: number, force = false) {
       location.replace('/login');
       return;
     }
-    if (inbox && dialog?.open) {
+    if (inbox && viewingInbox()) {
       feedback!.textContent =
         'Notifikasi belum dapat dimuat. Tutup dan buka kembali untuk mencoba lagi.';
     }
@@ -278,14 +292,14 @@ if (dialog) {
       more!.disabled = false;
     },
   });
-  void refresh();
+  void refresh(viewingInbox());
   window.setInterval(() => void refresh(), 2500);
-  window.addEventListener('online', () => void refresh(dialog.open));
+  window.addEventListener('online', () => void refresh(viewingInbox()));
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) void refresh(dialog.open);
+    if (!document.hidden) void refresh(viewingInbox());
   });
   document.addEventListener(
     'circle:notifications-changed',
-    () => void refresh(dialog.open, undefined, true),
+    () => void refresh(viewingInbox(), undefined, true),
   );
 }

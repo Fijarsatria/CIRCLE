@@ -1,0 +1,214 @@
+.launch-screen {
+  position: fixed;
+  z-index: 3000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse at 50% 39%, var(--brand-soft) 0%, transparent 53%),
+    var(--aurora), var(--canvas);
+  pointer-events: none;
+  transition:
+    opacity 380ms var(--ease),
+    visibility 380ms;
+}
+.show-launch .launch-screen {
+  visibility: visible;
+  opacity: 1;
+}
+.launch-identity {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  transform: translateY(-12px);
+}
+.launch-orb {
+  --orb-size: 100px;
+  border-radius: 33px;
+}
+.launch-orb img {
+  width: 65px;
+  height: 65px;
+  filter: drop-shadow(0 5px 8px #2b106ab3);
+}
+.launch-identity strong {
+  font-size: 1.22rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+}
+.launch-progress {
+  display: block;
+  width: 93px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--border);
+}
+.launch-progress::after {
+  content: '';
+  display: block;
+  width: 44%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Navigasi tetap utuh. Hanya isi ruang kerja yang berganti secara halus. */
+  .workspace {
+    view-transition-name: circle-page;
+  }
+  ::view-transition-group(*),
+  ::view-transition-new(root),
+  ::view-transition-old(circle-page) {
+    animation: none;
+  }
+  ::view-transition-old(circle-page):only-child,
+  ::view-transition-old(root) {
+    display: none;
+  }
+  ::view-transition-new(circle-page) {
+    animation: fade-in 150ms ease-out both;
+  }
+  .show-launch .launch-orb {
+    animation: orb-in 620ms var(--ease) both;
+  }
+  .show-launch .launch-progress::after {
+    animation: launch-progress 800ms var(--ease) infinite;
+  }
+  .launch-complete .launch-identity {
+    animation: lift-away 370ms var(--ease) both;
+  }
+  .sheet[open] {
+    animation: sheet-in 270ms var(--ease) both;
+  }
+  .sheet[open]::backdrop {
+    animation: fade-in 250ms var(--ease) both;
+  }
+  .sheet[open].is-closing {
+    animation: sheet-out 175ms var(--ease) both;
+  }
+  .sheet[open].is-closing::backdrop {
+    animation: fade-out 175ms ease both;
+  }
+  .account-menu[open] .account-dropdown {
+    animation: page-in 210ms var(--ease) both;
+  }
+  .map-avatar.live-pin > span,
+  .message,
+  .inbox-item {
+    animation: fade-in 220ms var(--ease) both;
+  }
+}
+@supports (transition-behavior: allow-discrete) and
+  selector(details::details-content) {
+  @media (prefers-reduced-motion: no-preference) {
+    .account-menu::details-content {
+      content-visibility: hidden;
+      opacity: 0;
+      transition:
+        content-visibility 155ms allow-discrete,
+        opacity 155ms var(--ease);
+    }
+    .account-menu[open]::details-content {
+      content-visibility: visible;
+      opacity: 1;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes orb-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8) rotate(-11deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes launch-progress {
+  from {
+    transform: translateX(-105%);
+  }
+  to {
+    transform: translateX(240%);
+  }
+}
+@keyframes lift-away {
+  to {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.98);
+  }
+}
+@keyframes live-pulse {
+  0%,
+  25% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 40%, transparent);
+  }
+  75%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}

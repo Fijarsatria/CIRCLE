@@ -37,6 +37,15 @@
             data-accept="0">Tolak</button>
         </div>
       @elseif($circle->state === 'accepted')
+        @php($members = $membersByCircle->get($circle->id, collect()))
+        <div class="circle-roster">
+          <div>
+            @foreach($members->take(5) as $member)
+              <x-avatar :user-id="$member->id" :name="$member->name" :photo="(bool)$member->avatar_path" />
+            @endforeach
+          </div>
+          <span>{{ $members->count() }} anggota</span>
+        </div>
         <button type="button" class="activity-link" data-action="members" data-id="{{ $circle->id }}" data-name="{{ $circle->name }}">
           <i data-lucide="radio"></i><span data-live-group="{{ $circle->id }}">Aktivitas anggota</span><i data-lucide="chevron-right"></i>
         </button>

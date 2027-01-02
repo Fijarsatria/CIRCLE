@@ -2,7 +2,7 @@ import type { Map as GLMap, GeoJSONSource, Marker } from 'maplibre-gl';
 import { api } from '../http';
 import { $, escapeHtml, openDialog } from '../ui';
 import { editArea, type Place } from './places';
-import { readPosition } from './location';
+import { readPosition } from './location/geolocation';
 import { hidePanel, pin, type Point } from './map-tools';
 
 

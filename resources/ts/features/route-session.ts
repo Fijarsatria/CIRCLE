@@ -21,7 +21,11 @@ export type Travel = {
   progress: number;
   time: number;
 };
+// Rute terikat pada akun dan tab. Halaman lain membaca data ini untuk
+// menampilkan tombol kembali ke navigasi tanpa menjalankan GPS.
 const key = 'circle.journey.' + userId;
+const MAX_ROUTE_AGE_MS = 6 * 60 * 60 * 1000;
+
 // Hanya simpan pilihan di tab yang sedang dipakai. Jangan simpan riwayat posisi GPS.
 export function readTravel(): Travel | null {
   try {
@@ -31,11 +35,13 @@ export function readTravel(): Travel | null {
     if (
       trip &&
       trip.route.points.length > 1 &&
-      Date.now() - trip.time < 6 * 3600000
+      Date.now() - trip.time < MAX_ROUTE_AGE_MS
     )
       return trip;
     sessionStorage.removeItem(key);
-  } catch {}
+  } catch {
+    // Data rusak atau penyimpanan dibatasi. Pengguna tetap bisa membuat rute baru.
+  }
   return null;
 }
 export function saveTravel(trip: Travel | null) {

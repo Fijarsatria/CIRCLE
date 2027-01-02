@@ -1,6 +1,18 @@
 @import 'bootstrap/dist/css/bootstrap-reboot.min.css';
 @import 'maplibre-gl/dist/maplibre-gl.css';
+/* Gaya dasar dibaca berurutan. Aturan responsif dan animasi mengikuti komponen. */
 @import './base.css';
+@import './base/shell.css';
+@import './base/cards.css';
+@import './base/forms.css';
+@import './base/chat.css';
+@import './base/admin.css';
+@import './base/dialogs.css';
+@import './base/auth.css';
+@import './base/responsive.css';
+@import './base/motion.css';
+
+/* Penyesuaian per fitur boleh menimpa gaya dasar dengan prioritas yang sama. */
 @import './navigation.css';
 @import './map.css';
 @import './moments.css';
@@ -15,5 +27,6 @@
 @import './account.css';
 @import './conversations.css';
 @import './wayfinding.css';
-
 @import './social.css';
+@import './studio.css';
+@import './studio-spaces.css';

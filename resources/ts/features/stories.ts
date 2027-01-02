@@ -20,10 +20,11 @@ export type MapMoment = {
   place_name: string | null;
   caption: string | null;
 };
-type Story = {
+// Dibagikan oleh penampil cerita dan pin. Nilai hidden mengikuti filter peta.
+export type Story = {
   story: HTMLElement | null;
   hidden: boolean;
-  m: MapMoment;
+  moment: MapMoment;
   open: () => void;
 };
 
@@ -45,7 +46,8 @@ export function mountStories(entries: Story[]) {
   let fromRail = false;
   const visible = () =>
     entries.filter(
-      (e) => !e.hidden && (!fromRail || e.story) && e.m.expires_at > Date.now(),
+      (e) =>
+        !e.hidden && (!fromRail || e.story) && e.moment.expires_at > Date.now(),
     );
   const video = () => $<HTMLVideoElement>('video', visual);
   const blocked = () =>
@@ -73,7 +75,7 @@ export function mountStories(entries: Story[]) {
       return;
     const delta = Math.max(0, Math.min(120, t - previous));
     previous = t;
-    if (current.m.expires_at <= Date.now()) {
+    if (current.moment.expires_at <= Date.now()) {
       dialog.close();
       toast('Momen sudah berakhir.');
       return;
@@ -119,19 +121,19 @@ export function mountStories(entries: Story[]) {
     current = entry;
     elapsed = 0;
     ready = false;
-    const { m } = entry;
+    const { moment } = entry;
     const list = visible(),
       index = list.indexOf(entry);
-    const card = $<HTMLTemplateElement>('#pin-card-' + m.id)!.content;
+    const card = $<HTMLTemplateElement>('#pin-card-' + moment.id)!.content;
     const avatar = $('.avatar', card)!;
     $('#story-avatar')!.replaceChildren(avatar.cloneNode(true));
-    $('.story-who strong', dialog)!.textContent = m.name;
+    $('.story-who strong', dialog)!.textContent = moment.name;
     const byline = $('.story-who small', dialog)!;
     const age = document.createElement('time');
-    age.dataset.posted = String(m.posted_at);
-    age.textContent = postedAgo(m.posted_at);
+    age.dataset.posted = String(moment.posted_at);
+    age.textContent = postedAgo(moment.posted_at);
     byline.replaceChildren(
-      (m.is_mine ? 'Anda' : m.audience_label) + ' · ',
+      (moment.is_mine ? 'Anda' : moment.audience_label) + ' · ',
       age,
     );
     bars.innerHTML = list
@@ -145,15 +147,15 @@ export function mountStories(entries: Story[]) {
     bars.style.setProperty('--progress', '0');
     $('#story-back')!.hidden = index === 0;
     $('#story-next')!.hidden = index === list.length - 1;
-    $('#story-copy')!.textContent = m.caption || '';
-    $('span', point)!.textContent = m.place_name || 'Lihat di peta';
+    $('#story-copy')!.textContent = moment.caption || '';
+    $('span', point)!.textContent = moment.place_name || 'Lihat di peta';
     point.onclick = () => {
       dialog.close();
       entry.open();
     };
     actions.innerHTML =
       '<button class="story-comment" data-action="comments" data-id="' +
-      m.id +
+      moment.id +
       '"><i data-lucide="message-circle"></i>Komentar</button>';
     for (const el of $$('footer [href^="/chat"],footer .save-moment', card))
       actions.append(el.cloneNode(true));
@@ -164,8 +166,8 @@ export function mountStories(entries: Story[]) {
         ready = true;
       }
     };
-    sound.hidden = m.media_type !== 'video';
-    if (m.media_type === 'video') {
+    sound.hidden = moment.media_type !== 'video';
+    if (moment.media_type === 'video') {
       const clip = document.createElement('video');
       clip.playsInline = true;
       clip.muted = muted;
@@ -174,10 +176,10 @@ export function mountStories(entries: Story[]) {
       };
       clip.onerror = fail;
       visual.append(clip);
-      clip.src = m.media_url;
+      clip.src = moment.media_url;
     } else {
       const image = new Image();
-      image.alt = m.caption || 'Momen ' + m.name;
+      image.alt = moment.caption || 'Momen ' + moment.name;
       image.onload = () => {
         if (current === entry) ready = true;
       };
@@ -185,9 +187,9 @@ export function mountStories(entries: Story[]) {
       const glow = new Image();
       glow.className = 'story-glow';
       glow.alt = '';
-      glow.src = m.media_url;
+      glow.src = moment.media_url;
       visual.append(glow, image);
-      image.src = m.media_url;
+      image.src = moment.media_url;
     }
     $<HTMLVideoElement>('#detail-body video')?.pause();
     if (!dialog.open) openDialog(dialog.id);
@@ -205,7 +207,7 @@ export function mountStories(entries: Story[]) {
   onActions({
     'view-story'(_, id) {
       fromRail = false;
-      const item = entries.find((e) => e.m.id === id);
+      const item = entries.find((e) => e.moment.id === id);
       if (item) open(item);
     },
   });
@@ -252,24 +254,4 @@ export function mountStories(entries: Story[]) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) video()?.pause();
   });
-  for (const button of $$('[data-peer]')) {
-    button.onclick = () => {
-      $('#peer-avatar')!.replaceChildren($('.avatar', button)!.cloneNode(true));
-      $('#peer-name')!.textContent = button.dataset.person!;
-      const chat = $<HTMLAnchorElement>('#peer-card a')!;
-      chat.hidden = button.dataset.friend !== '1';
-      chat.href = '/chat?with=' + button.dataset.peer;
-      const live = $('#peer-live')!;
-      live.hidden = !button.classList.contains('online');
-      live.onclick = () => {
-        $<HTMLDialogElement>('#peer-card')!.close();
-        document.dispatchEvent(
-          new CustomEvent('circle:show-person', {
-            detail: button.dataset.peer,
-          }),
-        );
-      };
-      openDialog('peer-card');
-    };
-  }
 }

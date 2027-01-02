@@ -70,6 +70,8 @@ Route::middleware('active')->group(function () {
         Route::get('/map', [PageController::class, 'map']);
         Route::get('/circles', [PageController::class, 'circles']);
         Route::get('/chat', [PageController::class, 'chat']);
+        Route::get('/notifications', [PageController::class, 'notifications']);
+        Route::get('/settings', [PageController::class, 'settings']);
         Route::get('/profile', [PageController::class, 'profile']);
         Route::get('/places', [PageController::class, 'places']);
         Route::get('/friends', [PageController::class, 'friends']);

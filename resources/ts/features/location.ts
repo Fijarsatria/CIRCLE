@@ -1,3 +1,8 @@
+import {
+  locationError,
+  positionOptions,
+  readPosition,
+} from './location/geolocation';
 import { api, RequestError } from '../http';
 import {
   audience,
@@ -36,12 +41,16 @@ const form = $<HTMLFormElement>('#share-form');
 const dialog = form?.closest('dialog');
 const progress = $('#share-progress');
 const button = $<HTMLButtonElement>('#share-button');
-const positionOptions = {
-  enableHighAccuracy: true,
-  maximumAge: 0,
-  timeout: 12000,
-};
-const minSendInterval = 2400;
+// Semua interval di bawah dalam milidetik. Tolak sampel berumur lebih
+// dari 20 detik agar masih ada waktu kirim sebelum batas server (25 detik).
+const MIN_SEND_INTERVAL_MS = 2_400;
+const MAX_SAMPLE_AGE_MS = 20_000;
+const MAX_SOS_AGE_MS = 15_000;
+const RENEW_AFTER_MS = 14_000;
+const RENEW_CHECK_MS = 5_000;
+const RETRY_MS = 3_500;
+const RATE_LIMIT_RETRY_MS = 12_000;
+
 const states: Record<ShareState, string> = {
   private: 'Lokasimu privat',
   waiting: 'Menunggu posisi perangkat',
@@ -55,6 +64,8 @@ const states: Record<ShareState, string> = {
 let share: Share | null = currentSession();
 let state: ShareState = 'private';
 let watchId: number | null = null;
+// pauseWatch menaikkan nomor ini. Abaikan hasil GPS atau respons HTTP
+// dari sesi sebelumnya walaupun permintaannya baru selesai sekarang.
 let generation = 0;
 let lastSent = -Infinity;
 let retryAt = 0;
@@ -63,6 +74,9 @@ let stopping = false;
 let starting = false;
 let autoAttempted = false;
 let refreshing = false;
+// latest menyimpan bacaan terkini untuk SOS atau pengiriman ulang.
+// queued hanya berisi sampel yang menunggu giliran kirim. Jika jaringan
+// lambat, sampel baru menggantikan antrean lama agar posisi tidak tertinggal.
 let latest: GeolocationPosition | undefined;
 let queued: GeolocationPosition | undefined;
 let sendTimer: number | undefined;
@@ -123,35 +137,12 @@ function setShare(value: Share | null) {
   renderSharing();
 }
 
-function locationError(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  const code = (error as GeolocationPositionError | undefined)?.code;
-  if (code === 1)
-    return 'Izin lokasi ditolak. Izinkan lokasi untuk CIRCLE dari pengaturan situs browser, lalu coba lagi.';
-  if (code === 3)
-    return 'Perangkat belum menemukan posisi. Aktifkan layanan lokasi dan coba lagi.';
-  return 'Lokasi belum tersedia. Periksa layanan lokasi perangkat dan coba lagi.';
-}
-
 // Gunakan hanya sampel dari sesi aktif di tab ini dan hanya atas permintaan pengirim SOS.
 export function recentLiveFix() {
   if (!share || document.hidden || !latest || latest.coords.accuracy > 100)
     return null;
   const age = Date.now() - latest.timestamp;
-  return age >= 0 && age <= 15000 ? latest : null;
-}
-
-export function readPosition(): Promise<GeolocationPosition> {
-  if (!window.isSecureContext || !navigator.geolocation) {
-    return Promise.reject(
-      new Error(
-        'Buka CIRCLE melalui HTTPS atau localhost untuk mengakses lokasi.',
-      ),
-    );
-  }
-  return new Promise((resolve, reject) =>
-    navigator.geolocation.getCurrentPosition(resolve, reject, positionOptions),
-  );
+  return age >= 0 && age <= MAX_SOS_AGE_MS ? latest : null;
 }
 
 function notifyMap() {
@@ -167,7 +158,7 @@ function scheduleSend() {
     sendTimer !== undefined
   )
     return;
-  const delay = Math.max(lastSent + minSendInterval, retryAt) - Date.now();
+  const delay = Math.max(lastSent + MIN_SEND_INTERVAL_MS, retryAt) - Date.now();
   if (delay <= 0) void sendLatest();
   else
     sendTimer = window.setTimeout(() => {
@@ -183,7 +174,7 @@ function receivePosition(position: GeolocationPosition) {
     (latest && position.timestamp <= latest.timestamp)
   )
     return;
-  if (Date.now() - position.timestamp > 20000) {
+  if (Date.now() - position.timestamp > MAX_SAMPLE_AGE_MS) {
     setState('waiting');
     return;
   }
@@ -244,8 +235,11 @@ async function sendLatest() {
       setState('retry');
       retryAt =
         Date.now() +
-        (error instanceof RequestError && error.status === 429 ? 12000 : 3500);
-      if (latest && Date.now() - latest.timestamp < 20000) queued = latest;
+        (error instanceof RequestError && error.status === 429
+          ? RATE_LIMIT_RETRY_MS
+          : RETRY_MS);
+      if (latest && Date.now() - latest.timestamp < MAX_SAMPLE_AGE_MS)
+        queued = latest;
     }
   } finally {
     sending = false;
@@ -296,7 +290,7 @@ async function renewPosition() {
     document.hidden ||
     refreshing ||
     sending ||
-    Date.now() - lastSent < 14000
+    Date.now() - lastSent < RENEW_AFTER_MS
   )
     return;
   const current = generation;
@@ -519,7 +513,7 @@ renderSharing();
 if (userId && document.body.dataset.accountStatus === 'active') {
   watchPosition();
   void startAutomatically();
-  window.setInterval(() => void renewPosition(), 5000);
+  window.setInterval(() => void renewPosition(), RENEW_CHECK_MS);
   window.addEventListener('online', () => {
     if (!share) {
       autoAttempted = false;
@@ -531,7 +525,8 @@ if (userId && document.body.dataset.accountStatus === 'active') {
       sendTimer = undefined;
     }
     // receivePosition menolak timestamp yang sama. Jadwalkan ulang antrean yang gagal tanpa membuat sampel palsu.
-    if (queued && Date.now() - queued.timestamp < 20000) scheduleSend();
+    if (queued && Date.now() - queued.timestamp < MAX_SAMPLE_AGE_MS)
+      scheduleSend();
     else {
       queued = undefined;
       void renewPosition();

@@ -23,7 +23,7 @@
     <nav class="account-stats" aria-label="Ringkasan profil">
       <a href="#my-moments"><strong>{{ $history->where('active',true)->count() }}</strong> Momen aktif</a>
       <a href="/circles"><strong>{{ $circles->where('state','accepted')->count() }}</strong> Circle</a>
-      <button type="button" data-open="settings"><i data-lucide="palette"></i> Tampilan</button>
+      <a href="/settings"><i data-lucide="palette"></i> Tampilan</a>
     </nav>
   </header>
   @include('partials.mobile-navigation')

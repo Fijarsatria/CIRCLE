@@ -6,7 +6,12 @@ if (
   new URLSearchParams(location.search).has('inbox') &&
   $('#notifications')
 ) {
-  openDialog('notifications');
+  if (document.body.dataset.accountStatus === 'active') {
+    if (location.pathname !== '/notifications')
+      location.replace('/notifications');
+  } else {
+    openDialog('notifications');
+  }
   const clean = new URL(location.href);
   clean.searchParams.delete('inbox');
   history.replaceState(history.state, '', clean);

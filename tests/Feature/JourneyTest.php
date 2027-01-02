@@ -220,6 +220,39 @@ class JourneyTest extends TestCase
         $this->assertNotNull(DB::table('places')->value('last_visit'));
     }
 
+    public function test_duplicate_gps_sample_leaves_both_recipient_types_unchanged(): void
+    {
+        $this->token = $this->postJson('/api/location/start', [
+            'mode' => 'live',
+            'circle_ids' => $this->groups,
+            'friend_ids' => [$this->peer->id],
+        ])->assertOk()->json('live_token');
+
+        $this->sample();
+        $capturedAt = now()->getTimestampMs();
+        $this->travel(3)->seconds();
+
+        // Waktu ukur tetap sama walau permintaan kedua tiba lebih lambat.
+        $this->postJson('/api/location/update', [
+            'latitude' => -6.8998,
+            'longitude' => 107.6,
+            'accuracy' => 5,
+            'captured_at' => $capturedAt,
+            'live_token' => $this->token,
+        ])->assertOk()->assertExactJson([
+            'message' => 'Sampel lama diabaikan.',
+            'check_in' => false,
+        ]);
+
+        foreach (['location_shares', 'friend_shares'] as $table) {
+            $positions = DB::table($table)->where('live_token', $this->token)->pluck('latitude');
+            $this->assertCount($table === 'location_shares' ? 2 : 1, $positions);
+            foreach ($positions as $latitude) {
+                $this->assertEqualsWithDelta(-6.9, $latitude, 0.00001);
+            }
+        }
+    }
+
     public function test_slow_network_cannot_move_pin_back_to_an_older_fix(): void
     {
         $this->start();

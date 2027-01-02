@@ -20,8 +20,8 @@
   bottom: 0;
   right: 0;
   border: 2px solid var(--solid);
-  background: #7134da;
-  color: white;
+  background: var(--selected);
+  color: var(--on-selected);
   display: grid;
   place-items: center;
   border-radius: 50%;

@@ -6,9 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   {{-- http.ts membaca token untuk request POST, PATCH, dan DELETE. --}}
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  <link rel="icon" type="image/svg+xml" href="/media/logo.svg">
   <meta name="description" content="CIRCLE menghubungkan tempat, momen, dan orang terdekat, dengan privasi di tanganmu.">
-  <meta name="theme-color" content="#faf9fe">
-  <link rel="preload" href="{{ Vite::asset('resources/fonts/plus-jakarta-sans.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <meta name="theme-color" content="#f5f6f3">
+  <link rel="preload" href="{{ Vite::asset('resources/fonts/dm.woff2') }}" as="font" type="font/woff2" crossorigin>
   <style>@view-transition { navigation: auto; }</style>
   <script>
     // Terapkan tema sebelum CSS dimuat agar navigasi tidak memunculkan kilatan terang.
@@ -16,7 +17,7 @@
       let style;
       try {
         const prefs=JSON.parse(localStorage.getItem('circle.look.{{ auth()->id() ?? 0 }}') || '{}');
-        document.documentElement.dataset.palette = prefs.palette || 'violet';
+        document.documentElement.dataset.palette = prefs.palette || 'lime';
         document.documentElement.dataset.icons = prefs.icons || 'line';
       } catch {}
       const root = document.documentElement;
@@ -27,7 +28,7 @@
         style = localStorage.getItem('circle.style');
       } catch {}
       root.dataset.theme = style === 'dark' || style === 'satellite' ? 'dark' : 'light';
-      if (root.dataset.theme === 'dark') document.querySelector('meta[name=theme-color]').content = '#080808';
+      if (root.dataset.theme === 'dark') document.querySelector('meta[name=theme-color]').content = '#101917';
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         try {
           if (!sessionStorage.getItem('circle.entered')) {
@@ -57,9 +58,13 @@
   </div>
   <a class="skip-link" href="#main">Langsung ke isi</a>
   @yield('body')
-  @include('partials.settings')
+  @unless(request()->is('settings'))
+    @include('partials.settings')
+  @endunless
   @auth
-    @include('partials.notifications')
+    @unless(request()->is('notifications'))
+      @include('partials.notifications')
+    @endunless
   @endauth
   <div id="toast" role="status" aria-live="polite"></div>
   @if (session('notice'))

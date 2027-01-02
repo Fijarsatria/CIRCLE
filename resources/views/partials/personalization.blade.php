@@ -1,7 +1,7 @@
 <section class="custom-look" aria-labelledby="look-heading">
   <h3 id="look-heading"><i data-lucide="palette"></i> Tampilan di perangkat ini</h3>
   <div class="swatches" role="group" aria-label="Palet warna">
-    @foreach(['violet'=>'Ungu','ocean'=>'Biru','ruby'=>'Merah','forest'=>'Hijau','dusk'=>'Senja','aurora'=>'Aurora'] as $color=>$label)
+    @foreach(['lime'=>'Limau','violet'=>'Ungu','ocean'=>'Biru','ruby'=>'Merah','forest'=>'Hijau','dusk'=>'Senja','aurora'=>'Aurora'] as $color=>$label)
       <button type="button" data-tone="{{ $color }}" aria-pressed="false"><span><i data-lucide="check-check"></i></span>{{ $label }}</button>
     @endforeach
   </div>

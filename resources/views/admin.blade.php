@@ -21,8 +21,11 @@
     <main id="main" class="admin-main" tabindex="-1">
       <header class="admin-header"><span>CIRCLE <i data-lucide="chevron-right"></i><strong>Admin</strong></span>
         <div class="header-actions">
-          @include('partials.notification-trigger')
-          @include('partials.theme-control')
+          <a href="/notifications" class="icon-btn notification-trigger" aria-label="Notifikasi">
+            <i data-lucide="bell"></i>
+            <span class="notification-count" data-notification-count aria-hidden="true" hidden></span>
+          </a>
+          <a href="/settings" class="icon-btn" aria-label="Pengaturan"><i data-lucide="settings"></i></a>
           @include('partials.account-menu')
         </div>
       </header>

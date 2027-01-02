@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 // PIC Fijar (FR07). Pusatkan aturan akses agar peta, feed, dan URL foto memberi keputusan yang sama.
@@ -129,102 +128,6 @@ class Visibility
                         ->whereColumn('circle_id', 'm.circle_id')
                         ->where(['user_id' => $id, 'state' => 'accepted']));
                 });
-        });
-    }
-
-    // Ambil maksimal 30 momen terbaru untuk feed dan pin momen pada halaman peta.
-    // Pisahkan kuota orang dekat agar unggahan publik yang ramai tidak menenggelamkan mereka.
-    public function mapMoments(?User $viewer, ?int $focus): Collection
-    {
-        $pins = $this->recentMoments($viewer, $focus);
-        if (! $viewer) {
-            return $pins;
-        }
-
-        return $this->recentMoments($viewer, null, 'network')
-            ->concat($pins)->unique('id')->values();
-    }
-
-    public function recentMoments(?User $viewer, ?int $focus = null, ?string $feed = null, ?int $author = null): Collection
-    {
-        $query = $this->moments($viewer);
-        if ($author) {
-            $query->where('m.user_id', $author);
-        }
-        // Bookmark menyimpan referensi saja. Hak baca tetap diperiksa saat dibuka.
-        if ($viewer) {
-            $query->leftJoin('saved_moments as sm', fn ($join) => $join
-                ->on('sm.moment_id', '=', 'm.id')->where('sm.user_id', $viewer->id));
-            if ($feed === 'saved') {
-                $query->whereNotNull('sm.moment_id')->orderByDesc('sm.created_at');
-            }
-        }
-        $following = $viewer && $feed
-            ? DB::table('follows')->where('follower_id', $viewer->id)
-            : null;
-
-        if ($feed === 'network' && $viewer) {
-            $query->where(fn ($q) => $q->where('m.user_id', $viewer->id)
-                ->orWhereIn('m.user_id', $this->activeFriendIds($viewer->id))
-                ->orWhereIn('m.user_id', $this->sharedCircles($viewer->id)->select('peer.user_id')));
-        } elseif ($feed === 'public') {
-            $query->where(['m.audience' => 'public', 'u.visibility' => 'public']);
-        } elseif (in_array($feed, ['friends', 'circle', 'self'], true)) {
-            $query->where('m.audience', $feed);
-        } elseif ($feed === 'following' && $following) {
-            $query->whereIn('m.user_id', (clone $following)->select('followed_id'));
-        }
-
-        $query->leftJoin('venues as tagged', fn ($join) => $join->on('tagged.id', '=', 'm.venue_id')
-            ->on('tagged.owner_id', '=', 'm.user_id')->where('tagged.status', 'published')->where('tagged.is_business', true));
-        $query->select([
-            'm.id', 'm.user_id', 'm.circle_id', 'm.caption', 'm.audience', 'm.image_path', 'm.media_type',
-            'm.venue_id', 'm.place_name', 'm.latitude', 'm.longitude', 'm.created_at', 'u.name', 'u.visibility as author_visibility',
-        ])->selectRaw('case when u.avatar_path is null then 0 else 1 end as has_avatar');
-        $query->selectRaw('case when tagged.id is null then 0 else 1 end as business_post');
-        $query->selectRaw($viewer ? 'case when sm.moment_id is null then 0 else 1 end as is_saved' : '0 as is_saved');
-        $rows = (clone $query)->orderByDesc('m.created_at')->orderByDesc('m.id')->limit(30)->get();
-
-        if ($focus && ! $rows->contains('id', $focus)) {
-            $focused = $query->where('m.id', $focus)->first();
-            if ($focused) {
-                $rows->prepend($focused);
-            }
-        }
-
-        $badges = $viewer && $rows->isNotEmpty()
-            ? $this->sharedCircles($viewer->id)->whereIn('peer.user_id', $rows->pluck('user_id')->unique())
-                ->orderBy('c.id')->get(['peer.user_id', 'c.id', 'c.name', 'c.accent'])->groupBy('user_id')
-            : collect();
-
-        $followed = $following && $rows->isNotEmpty()
-            ? $following->whereIn('followed_id', $rows->pluck('user_id')->unique())->pluck('followed_id')->flip()
-            : collect();
-
-        $friends = $viewer && $rows->isNotEmpty()
-            ? DB::table('friendships')->where('state', 'accepted')
-                ->where(fn ($q) => $q->where('sender_id', $viewer->id)->orWhere('receiver_id', $viewer->id))
-                ->get(['sender_id', 'receiver_id'])->map(fn ($f) => $f->sender_id === $viewer->id ? $f->receiver_id : $f->sender_id)->flip()
-            : collect();
-
-        return $rows->each(function ($moment) use ($badges, $followed, $friends, $viewer) {
-            $moment->is_mine = $viewer && (int) $moment->user_id === $viewer->id;
-            $moment->posted_at = \Illuminate\Support\Carbon::parse($moment->created_at)->getTimestampMs();
-            $moment->expires_at = MomentLifetime::expiresAt($moment->created_at);
-            $moment->is_friend = $friends->has($moment->user_id);
-            [$moment->audience_label, $moment->audience_icon] = match ($moment->audience) {
-                'friends' => ['Teman', 'users-round'], 'circle' => ['Circle', 'orbit'],
-                'self' => ['Hanya saya', 'lock-keyhole'], default => ['Publik', 'globe'],
-            };
-            $moment->media_url = MomentMedia::url($moment);
-            unset($moment->image_path);
-            $moment->is_following = $followed->has($moment->user_id);
-            $groups = $badges->get($moment->user_id);
-            $group = $moment->circle_id ? $groups?->firstWhere('id', $moment->circle_id)
-                : ($viewer?->id !== $moment->user_id ? $groups?->first() : null);
-            $moment->circle_badge = $group ? CircleBadge::make($group->id, $group->name, $group->accent) : null;
-            $moment->is_public = $moment->audience === 'public' && $moment->author_visibility === 'public';
-            unset($moment->author_visibility);
         });
     }
 }

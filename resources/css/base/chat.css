@@ -1,0 +1,110 @@
+.chat-layout {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.chat-list,
+.chat-window {
+  padding: 12px;
+}
+.chat-list > h2 {
+  margin: 3px 4px 10px;
+}
+.chat-list .person-row + .person-row {
+  margin-top: 6px;
+}
+.chat-person.selected,
+.chat-person:hover {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.chat-window {
+  display: none;
+  min-height: 420px;
+  height: min(63dvh, 660px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.chat-layout.has-conversation .chat-window {
+  display: grid;
+}
+.chat-layout.has-conversation .chat-list {
+  display: none;
+}
+.chat-window header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.chat-window header h2 {
+  font-size: 1rem;
+}
+.chat-window header small {
+  font-size: 0.76rem;
+}
+.chat-feedback {
+  grid-row: 2;
+  padding-block: 8px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.messages {
+  grid-row: 3;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 4px;
+  color: var(--ink);
+}
+.message {
+  width: fit-content;
+  max-width: min(90%, 60ch);
+  padding: 9px 13px;
+  border-radius: 16px 16px 16px 5px;
+  background: var(--subtle);
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+.message.mine {
+  align-self: end;
+  background: var(--action);
+  color: #fff;
+  border-radius: 16px 16px 5px 16px;
+}
+.message small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.71rem;
+  font-weight: 650;
+}
+.chat-empty {
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  margin: auto;
+  padding: 12px;
+}
+.chat-composer {
+  grid-row: 4;
+  display: flex;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.chat-composer input {
+  flex: 1;
+  min-width: 0;
+  font-size: max(16px, 1rem);
+}
+.chat-composer button {
+  width: 46px;
+  flex: none;
+  padding: 0;
+}

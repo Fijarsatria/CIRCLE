@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\Journey;
 use App\Services\LivePositions;
 use App\Services\LocationSharing;
-use App\Services\Visibility;
+use App\Services\LocationUpdate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -14,10 +13,9 @@ use Illuminate\Validation\Rule;
 class LocationController extends Controller
 {
     public function __construct(
-        private Visibility $visibility,
         private LivePositions $positions,
         private LocationSharing $sharing,
-        private Journey $journey,
+        private LocationUpdate $updates,
     ) {}
 
     // POST /api/location/start. Cek circle yang dipilih, lalu buat sesi berbagi untuk akun dari sesi login.
@@ -51,60 +49,13 @@ class LocationController extends Controller
             'captured_at' => ['sometimes', 'integer', 'between:'.now()->subSeconds(25)->getTimestampMs().','.now()->addSeconds(6)->getTimestampMs()],
             'live_token' => 'sometimes|uuid',
         ]);
-        // Hitung ulang keanggotaan setiap kali posisi dikirim. Query lokasi dibatasi pada
-        // akun yang login, sesi aktif, dan Circle yang masih menerima akun tersebut.
-        $memberCircles = DB::table('circle_members')
-            ->where(['user_id' => $request->user()->id, 'state' => 'accepted'])
-            ->select('circle_id');
-        $share = DB::table('location_shares')
-            ->where(['user_id' => $request->user()->id, 'state' => 'active'])
-            ->whereIn('circle_id', $memberCircles);
-        // observed_at memakai waktu penerimaan server. Kolom ini dipakai saat memeriksa umur posisi.
-        $now = now();
-        $position = [
-            'latitude' => $data['latitude'],
-            'longitude' => $data['longitude'],
-            'accuracy' => (int) round($data['accuracy']),
-            'observed_at' => $now,
-            'updated_at' => $now,
-        ];
 
-        if (isset($data['live_token'])) {
-            // Token harus cocok dengan sesi yang aktif. Setiap kiriman live memperbarui batas
-            // kesegaran, sehingga tab yang kembali aktif dapat melanjutkan selama sesinya masih sah.
-            $share->where('live_token', $data['live_token']);
-            $position['expires_at'] = $now->copy()->addSeconds(LivePositions::FRESHNESS_SECONDS);
-        } else {
-            // Sesi berbatas durasi hanya menerima kiriman sebelum waktu akhirnya.
-            $share->whereNull('live_token')->where('expires_at', '>', $now);
-        }
+        $result = $this->updates->record($request->user(), $data);
 
-        return DB::transaction(function () use ($share, $data, $position, $request) {
-            $sender = $request->user()->id;
-            DB::table('users')->where('id', $sender)->lockForUpdate()->first();
-            $direct = DB::table('friend_shares')->where('user_id', $sender)->where('live_token', $data['live_token'] ?? null);
-            $receivers = (clone $direct)->whereIn('friend_id', $this->visibility->activeFriendIds($sender))
-                ->lockForUpdate()->get();
-            $direct->whereIn('friend_id', $receivers->pluck('friend_id'));
-            $rows = (clone $share)->lockForUpdate()->get();
-            $first = $rows->first() ?? $receivers->first();
-            abort_if(! $first, 409, 'Tidak ada sesi berbagi aktif.');
-            $prompt = false;
-            if (isset($data['live_token'])) {
-                $previous = json_decode($first->trip ?? 'null', true);
-                if (isset($data['captured_at']) && $data['captured_at'] <= ($previous['sample'] ?? 0)) {
-                    return response()->json(['message' => 'Sampel lama diabaikan.', 'check_in' => false]);
-                }
-                [$trip, $prompt] = $this->journey->record($request->user(), $first, $data, $rows->pluck('circle_id')->all(), $receivers->pluck('friend_id')->all());
-                $position['trip'] = json_encode($trip);
-            }
-            if ($receivers->isNotEmpty()) {
-                $direct->update($position);
-            }
-            $share->update($position);
-
-            return response()->json(['message' => 'Lokasi diperbarui.', 'check_in' => $prompt]);
-        }, 3);
+        return response()->json([
+            'message' => $result['accepted'] ? 'Lokasi diperbarui.' : 'Sampel lama diabaikan.',
+            'check_in' => $result['check_in'],
+        ]);
     }
 
     // POST /api/location/stop. Cabut sesi dan kosongkan koordinat agar anggota berhenti melihat pin.

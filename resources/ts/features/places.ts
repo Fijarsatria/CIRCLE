@@ -13,7 +13,7 @@ import {
   formError,
   parseDate,
 } from '../ui';
-import { readPosition } from './location';
+import { readPosition } from './location/geolocation';
 
 // PIC Azizah (FR12). Bentuk data tempat yang dikembalikan PlaceController.
 export type Place = {

@@ -57,7 +57,9 @@ export function line(
   map: Map,
   id: string,
   points: Point[],
-  color = '#7844df',
+  color = getComputedStyle(document.documentElement)
+    .getPropertyValue('--brand')
+    .trim() || '#354922',
   width = 5,
 ) {
   const data: GeoJSON.Feature<GeoJSON.LineString> = {

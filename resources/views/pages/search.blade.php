@@ -2,7 +2,7 @@
 @section('content')
   <section class="discover-page">
     <header class="page-intro">
-      <h1>Cari</h1>
+      <div><h1>Jelajahi</h1><p class="muted">Cari teman, momen, atau tempat untuk dikunjungi.</p></div>
     </header>
     <form action="/search" role="search" class="discover-form">
       <i data-lucide="search" aria-hidden="true"></i>

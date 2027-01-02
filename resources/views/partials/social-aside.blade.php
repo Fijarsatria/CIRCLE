@@ -1,5 +1,18 @@
 <aside class="social-aside" aria-label="Jelajahi Circle">
   @php($joined = $circles->where('state','accepted')->take(3))
+  @if($page === 'circles')
+    <section class="circle-guide">
+      <header><h2>Lokasi & perjalanan</h2></header>
+      <button type="button" class="social-row" data-action="share">
+        <span class="social-orb"><i data-lucide="navigation"></i></span>
+        <span><strong>Lokasi live</strong><small>Pilih siapa yang bisa melihatmu</small></span>
+      </button>
+      <a class="social-row" href="/map?areas=1">
+        <span class="social-orb"><i data-lucide="house"></i></span>
+        <span><strong>Area saya</strong><small>Atur kabar tiba dan pergi</small></span>
+      </a>
+    </section>
+  @endif
   @auth
     @if($joined->isNotEmpty() && !in_array($page, ['circles','chat']))
       <section>
@@ -32,7 +45,20 @@
     <section>
       <header><h2>Pintasan</h2></header>
       <a class="social-row" href="/moments?feed=public"><span class="social-orb"><i data-lucide="clapperboard"></i></span><strong>Momen publik</strong><i data-lucide="chevron-right"></i></a>
-      @auth
+      @if($page === 'circles')
+    <section class="circle-guide">
+      <header><h2>Lokasi & perjalanan</h2></header>
+      <button type="button" class="social-row" data-action="share">
+        <span class="social-orb"><i data-lucide="navigation"></i></span>
+        <span><strong>Lokasi live</strong><small>Pilih siapa yang bisa melihatmu</small></span>
+      </button>
+      <a class="social-row" href="/map?areas=1">
+        <span class="social-orb"><i data-lucide="house"></i></span>
+        <span><strong>Area saya</strong><small>Atur kabar tiba dan pergi</small></span>
+      </a>
+    </section>
+  @endif
+  @auth
         <a class="social-row" href="/places"><span class="social-orb"><i data-lucide="bookmark"></i></span><strong>Tempat tersimpan</strong><i data-lucide="chevron-right"></i></a>
         <a class="social-row" href="/circles#communities"><span class="social-orb"><i data-lucide="globe"></i></span><strong>Komunitas</strong><i data-lucide="chevron-right"></i></a>
       @endauth

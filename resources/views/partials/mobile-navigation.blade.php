@@ -1,8 +1,8 @@
 <section class="profile-shortcuts" aria-label="Menu profil">
   <nav class="phone-grid" aria-label="Pintasan">
     @auth
-      <button type="button" data-open="notifications"><i data-lucide="bell"></i>Notifikasi<span
-          class="notification-count" data-notification-count hidden></span></button>
+      <a href="/notifications"><i data-lucide="bell"></i>Notifikasi<span
+          class="notification-count" data-notification-count hidden></span></a>
     @endauth
     @foreach (['circles'=>['orbit','Circle'],'friends'=>['users-round','Teman'],'places'=>['bookmark','Tersimpan'],'search'=>['search','Cari']] as $item=>[$icon,$title])
       <a href="/{{ $item }}">
@@ -13,7 +13,7 @@
       </a>
     @endforeach
     @auth
-      <button type="button" data-open="settings"><i data-lucide="settings"></i>Pengaturan</button>
+      <a href="/settings"><i data-lucide="settings"></i>Pengaturan</a>
     @endauth
   </nav>
   @auth

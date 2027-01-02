@@ -11,6 +11,32 @@ class NavigationNotificationsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_notification_filters_preserve_unread_counts_and_safety_alerts(): void
+    {
+        $viewer = User::factory()->create();
+        $other = User::factory()->create();
+        foreach (['sos', 'friend', 'report'] as $type) {
+            foreach ([$viewer, $other] as $user) {
+                DB::table('user_notifications')->insert([
+                    'user_id' => $user->id, 'type' => $type, 'title' => $type,
+                    'message' => 'Kabar baru', 'created_at' => now(),
+                ]);
+            }
+        }
+
+        $this->get('/settings')->assertRedirect('/login');
+        $this->get('/notifications')->assertRedirect('/login');
+        $this->actingAs($viewer)->get('/settings')->assertOk()->assertSee('data-tone="lime"', false);
+        $this->get('/notifications')->assertOk()->assertSee('id="inbox-list"', false)
+            ->assertDontSee('class="sheet inbox-sheet"', false);
+        foreach (['journey' => 'sos', 'social' => 'friend', 'account' => 'report'] as $filter => $type) {
+            $this->getJson("/api/notifications?category={$filter}&after=0")->assertOk()
+                ->assertJsonCount(1, 'items')->assertJsonPath('items.0.type', $type)
+                ->assertJsonPath('unread', 3)->assertJsonPath('safety_alerts.0.type', 'sos');
+        }
+        $this->getJson('/api/notifications?category=invalid')->assertUnprocessable();
+    }
+
     public function test_chat_and_friend_alerts_keep_separate_unread_counts(): void
     {
         $viewer = User::factory()->create();
