@@ -3,7 +3,6 @@
 {{-- PIC Roby (FR10). PageController::chat mengirim $friends ke halaman ini. --}}
 @section('content')
   <header class="chat-title">
-    <x-logo />
     <h1>Chat</h1>
     <div><a href="/friends" class="btn-light"><i data-lucide="user-round-plus"></i>Teman</a>
     <a class="icon-btn" href="/notifications" aria-label="Notifikasi"><i data-lucide="bell"></i><span data-notification-count class="notification-count" hidden></span></a></div>

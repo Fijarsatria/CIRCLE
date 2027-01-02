@@ -32,9 +32,15 @@
       <div class="admin-content">
         <section class="page-intro" id="overview">
           <div>
-            <h1>Panel Admin CIRCLE</h1>
-            <p class="muted">Kelola pengguna, moderasi momen, dan tinjau riwayat tindakan.</p>
-          </div><span class="badge-soft">{{ now()->locale('id')->translatedFormat('d F Y') }}</span>
+            <h1>Ringkasan admin</h1>
+            <p class="muted">Moderasi dan aktivitas CIRCLE · {{ now()->locale('id')->translatedFormat('d F Y') }}</p>
+          </div>
+          <nav class="moment-feed-switch" aria-label="Periode aktivitas momen">
+            @foreach ([7, 28] as $period)
+              <a href="{{ request()->fullUrlWithQuery(['days' => $period]) }}#overview"
+                @if ($period === $periodDays) aria-current="page" @endif>{{ $period }} hari</a>
+            @endforeach
+          </nav>
         </section>
         @if ($errors->any())
           <div class="form-error" role="alert">{{ $errors->first() }}</div>
@@ -96,6 +102,7 @@
             </table>
           </div>
         </section>
+        @include('partials.admin-venues')
         <section class="admin-panel" id="users">
           <div class="section-heading">
             <div>

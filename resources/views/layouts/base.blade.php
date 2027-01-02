@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-design="{{ request()->is('admin') ? 'night' : (request()->is('/', 'map') ? 'lime' : 'explore') }}">
 
 <head>
   <meta charset="utf-8">
@@ -8,7 +8,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="icon" type="image/svg+xml" href="/media/logo.svg">
   <meta name="description" content="CIRCLE menghubungkan tempat, momen, dan orang terdekat, dengan privasi di tanganmu.">
-  <meta name="theme-color" content="#f5f6f3">
+  <meta name="theme-color" content="#fffbf3">
   <link rel="preload" href="{{ Vite::asset('resources/fonts/dm.woff2') }}" as="font" type="font/woff2" crossorigin>
   <style>@view-transition { navigation: auto; }</style>
   <script>
@@ -17,18 +17,20 @@
       let style;
       try {
         const prefs=JSON.parse(localStorage.getItem('circle.look.{{ auth()->id() ?? 0 }}') || '{}');
-        document.documentElement.dataset.palette = prefs.palette || 'lime';
+        document.documentElement.dataset.palette = prefs.palette || 'circle';
         document.documentElement.dataset.icons = prefs.icons || 'line';
       } catch {}
       const root = document.documentElement;
       try {
-        document.documentElement.classList.toggle('compact-sidebar', localStorage.getItem('circle.sidebarCollapsed') === 'true');
+        const collapsed = localStorage.getItem('circle.sidebarCollapsed');
+        root.classList.toggle('compact-sidebar', collapsed === null ? root.dataset.design === 'lime' : collapsed === 'true');
       } catch {}
       try {
         style = localStorage.getItem('circle.style');
       } catch {}
-      root.dataset.theme = style === 'dark' || style === 'satellite' ? 'dark' : 'light';
-      if (root.dataset.theme === 'dark') document.querySelector('meta[name=theme-color]').content = '#101917';
+      root.dataset.theme = root.dataset.design === 'night' || style === 'dark' || style === 'satellite' ? 'dark' : 'light';
+      document.querySelector('meta[name=theme-color]').content = root.dataset.theme === 'dark'
+        ? '#101917' : root.dataset.design === 'lime' ? '#f5f6f3' : '#fffbf3';
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         try {
           if (!sessionStorage.getItem('circle.entered')) {

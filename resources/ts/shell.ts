@@ -18,11 +18,7 @@ function mountSidebar() {
     sidebarToggle.title = label;
   };
 
-  try {
-    setSidebar(localStorage.getItem(storageKey) === 'true');
-  } catch {
-    /* Sidebar tetap berfungsi bila penyimpanan dibatasi. */
-  }
+  setSidebar(document.documentElement.classList.contains('compact-sidebar'));
   sidebarToggle.addEventListener('click', () => {
     const collapsed = sidebarToggle.getAttribute('aria-expanded') === 'true';
     setSidebar(collapsed);

@@ -53,9 +53,14 @@
     @endauth
     @auth
       <details class="map-member-menu glass-map-control" id="live-members">
-        <summary><span class="map-live-dot" aria-hidden="true"></span><span id="map-live-count" role="status">Memuat
+        <summary><span class="map-live-dot" aria-hidden="true"></span><span class="member-caption">Anggota</span><span id="map-live-count" role="status">Memuat
             live…</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
         <div class="map-member-panel">
+          <div class="live-owner">
+            <x-avatar :user-id="auth()->id()" :name="auth()->user()->name" :photo="(bool) auth()->user()->avatar_path" />
+            <div><strong>Anda</strong><small id="owner-status">Lokasimu privat</small></div>
+            <button type="button" class="btn-light" data-open="my-areas">Area saya</button>
+          </div>
           <header class="live-list-title"><strong>Orang terdekat</strong><button type="button" aria-label="Tutup daftar"
               class="icon-btn" id="hide-members"><i data-lucide="x"></i></button></header>
           <p id="map-live-empty" class="muted">Memeriksa lokasi yang dibagikan…</p>

@@ -89,6 +89,8 @@ function setState(next: ShareState) {
   if (badge) badge.dataset.state = state;
   if (label && label.textContent !== states[state])
     label.textContent = states[state];
+  const ownerStatus = $('#owner-status');
+  if (ownerStatus) ownerStatus.textContent = states[state];
   if (context && button) {
     context.hidden = !share?.circle;
     context.textContent = share?.circle || '';

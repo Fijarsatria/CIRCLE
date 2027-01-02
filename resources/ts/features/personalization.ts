@@ -5,7 +5,7 @@ const colors = $$<HTMLButtonElement>('[data-tone]');
 const icons = $$<HTMLButtonElement>('[data-glyph]');
 
 function apply(
-  palette = root.dataset.palette || 'lime',
+  palette = root.dataset.palette || 'circle',
   style = root.dataset.icons || 'line',
   save = false,
 ) {
