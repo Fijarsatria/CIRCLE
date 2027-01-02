@@ -109,6 +109,46 @@ class JourneyTest extends TestCase
         $this->assertDatabaseHas('user_notifications', ['user_id' => $this->peer->id, 'title' => 'Jeda perjalanan']);
     }
 
+    public function test_invited_friends_can_follow_live_trip_and_receive_area_exit(): void
+    {
+        DB::table('friendships')->insert([
+            'sender_id' => $this->other->id, 'receiver_id' => $this->owner->id, 'state' => 'accepted',
+        ]);
+        $this->postJson('/api/circles', ['name' => 'Rumah Idaman'])->assertOk();
+        $circle = DB::table('circles')->where('name', 'Rumah Idaman')->value('id');
+        $inviteUrl = "/api/circles/$circle/invite";
+        $this->getJson($inviteUrl.'es')->assertOk()->assertJsonCount(2, 'friends')
+            ->assertJsonMissingPath('friends.0.email');
+
+        $stranger = User::factory()->create();
+        $this->postJson($inviteUrl, ['friend_ids' => [$this->peer->id, $stranger->id]])->assertUnprocessable();
+        $this->assertDatabaseMissing('circle_members', ['circle_id' => $circle, 'user_id' => $this->peer->id]);
+
+        $this->postJson($inviteUrl, ['friend_ids' => [$this->peer->id, $this->other->id]])->assertOk();
+        $this->getJson($inviteUrl.'es')->assertJsonPath('friends.0.state', 'invited');
+        $this->assertDatabaseCount('user_notifications', 2);
+        $this->actingAs($this->peer)->getJson($inviteUrl.'es')->assertForbidden();
+        foreach ([$this->peer, $this->other] as $friend) {
+            $this->actingAs($friend)->postJson("/api/circles/$circle/respond", ['accept' => true])->assertOk();
+        }
+
+        $this->actingAs($this->owner)->postJson('/api/places', [
+            'name' => 'Kontrakan', 'latitude' => -6.9, 'longitude' => 107.6, 'circles' => [$circle], 'radius' => 150,
+        ])->assertOk();
+        $this->groups = [$circle];
+        $this->start();
+        foreach ([-6.9, -6.9, -6.898, -6.898] as $lat) {
+            $this->sample($lat);
+        }
+
+        foreach ([$this->peer, $this->other] as $friend) {
+            $this->actingAs($friend)->getJson('/api/locations')->assertJsonPath('0.user_id', $this->owner->id)
+                ->assertJsonPath('0.latitude', -6.898)
+                ->assertJsonCount(2, '0.trail');
+            $this->getJson('/api/notifications')->assertJsonFragment(['title' => 'Keluar area']);
+        }
+    }
+
     public function test_boundary_requires_confirmation_on_both_sides_and_respects_opt_out(): void
     {
         $this->postJson('/api/places', ['name' => 'Rumah', 'latitude' => -6.9, 'longitude' => 107.6, 'circles' => $this->groups, 'radius' => 150])->assertOk();

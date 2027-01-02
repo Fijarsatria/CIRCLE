@@ -46,7 +46,7 @@
             data-name="{{ $circle->name }}"><i data-lucide="users-round"></i>Anggota</button>
           @if ($circle->owner_id === auth()->id())
             {{-- Tombol mengikuti peran pada Circle ini. Pemeriksaan pemilik juga dilakukan di server. --}}
-            <button class="btn-primary" data-action="invite" data-id="{{ $circle->id }}">Undang teman</button>
+            <button class="btn-primary" data-action="invite" data-id="{{ $circle->id }}" data-name="{{ $circle->name }}">Undang teman</button>
 
           @else<button class="danger-link" data-action="leave" data-id="{{ $circle->id }}">Keluar</button>
           @endif

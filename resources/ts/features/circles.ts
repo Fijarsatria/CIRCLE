@@ -1,4 +1,5 @@
 import { showActivity } from './circle-activity';
+import { mountCircleInvites } from './circle-invites';
 import { api } from '../http';
 import { iconify } from '../icons';
 import {
@@ -16,7 +17,7 @@ import {
 // PIC Fijar (FR04). Tombol pada circle-list.blade.php memberi ID lewat data-id.
 // ui.ts meneruskan klik ke handler di bawah berdasarkan nama data-action.
 
-let inviteCircle = 0;
+mountCircleInvites();
 const badgeForm = $<HTMLFormElement>('#circle-badge-form');
 const photoForm = $<HTMLFormElement>('#circle-photo-form');
 
@@ -78,11 +79,6 @@ onActions({
     await refreshCircleList();
     document.dispatchEvent(new Event('circle:notifications-changed'));
     toast(result.message);
-  },
-  // Ingat ID circle yang dipilih sebelum membuka formulir undangan.
-  invite(_button, id) {
-    inviteCircle = id;
-    openDialog('invite-dialog');
   },
   'edit-circle-photo'(button, id) {
     if (!photoForm) return;
@@ -168,26 +164,5 @@ badgeForm?.addEventListener('submit', async (event) => {
     formError(badgeForm, error);
   } finally {
     busy(badgeForm, false);
-  }
-});
-
-// Form mengirim email dan ID circle ke endpoint undangan.
-$<HTMLFormElement>('#invite-form')?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = e.currentTarget as HTMLFormElement;
-  busy(f, true);
-  try {
-    // ID grup berasal dari tombol Undang. Email berasal dari input pada dialog.
-    const r = await api(
-      `/api/circles/${inviteCircle}/invite`,
-      'POST',
-      new FormData(f),
-    );
-    toast(r.message);
-    closeDialog(f.closest('dialog')!);
-  } catch (error) {
-    formError(f, error);
-  } finally {
-    busy(f, false);
   }
 });

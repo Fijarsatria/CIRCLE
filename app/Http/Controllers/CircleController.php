@@ -78,34 +78,74 @@ class CircleController extends Controller
             ->get(['u.id', 'u.name', 'cm.state']);
     }
 
-    // POST /api/circles/{circle}/invite. Pemilik memilih akun lewat email. Status awal invited.
+    // Pilihan hanya memuat teman aktif dan statusnya di Circle yang sedang dibuka.
+    public function invitees(Request $request, int $circle)
+    {
+        $owner = $request->user()->id;
+        abort_unless(DB::table('circles')->where(['id' => $circle, 'owner_id' => $owner])->exists(), 403);
+
+        $members = DB::table('circle_members')
+            ->where('circle_id', $circle)
+            ->whereIn('state', ['invited', 'accepted'])
+            ->select('user_id', 'state');
+
+        $friends = $this->visibility->activeFriendIds($owner)
+            ->leftJoinSub($members, 'membership', 'membership.user_id', '=', 'users.id')
+            ->select('users.id', 'users.name', 'membership.state')
+            ->orderBy('users.name')
+            ->orderBy('users.id')
+            ->get();
+
+        return response()->json(['friends' => $friends])->header('Cache-Control', 'private, no-store');
+    }
+
+    // Terima ID teman dari daftar atau satu email dari formulir cadangan.
     public function invite(Request $request, int $circle, Inbox $inbox)
     {
-        // Parameter $circle berasal dari URL. Cocokkan dengan owner_id dari sesi sebelum mencari email.
-        abort_unless(DB::table('circles')->where(['id' => $circle, 'owner_id' => $request->user()->id])->exists(), 403);
+        $owner = $request->user()->id;
+        abort_unless(DB::table('circles')->where(['id' => $circle, 'owner_id' => $owner])->exists(), 403);
         $data = $request->validate([
-            'email' => 'required|email|exists:users,email',
+            'email' => 'required_without:friend_ids|prohibits:friend_ids|email|exists:users,email',
+            'friend_ids' => 'required_without:email|prohibits:email|array|list|min:1|max:9',
+            'friend_ids.*' => 'required|integer|min:1|distinct',
         ]);
-        $invitee = User::where('email', $data['email'])->firstOrFail();
-        // Periksa kondisi akun dan blokir dua arah. Keanggotaan yang sudah diterima tetap dipertahankan.
-        abort_if($invitee->id === $request->user()->id || $invitee->status !== 'active' || $this->visibility->blocked($invitee->id, $request->user()->id), 422, 'Pengguna tidak dapat diundang.');
-        DB::transaction(function () use ($circle, $invitee, $request, $inbox) {
-            // Kunci pasangan akun dalam urutan yang sama seperti proses blokir.
-            $owner = $request->user()->id;
-            $accounts = User::whereKey([$owner, $invitee->id])->orderBy('id')->lockForUpdate()->get();
-            abort_unless($accounts->find($invitee->id)?->status === 'active' && ! $this->visibility->blocked($owner, $invitee->id), 422, 'Pengguna tidak dapat diundang.');
+
+        $byFriend = isset($data['friend_ids']);
+        $invitees = $byFriend
+            ? array_map('intval', $data['friend_ids'])
+            : [User::where('email', $data['email'])->firstOrFail()->id];
+
+        DB::transaction(function () use ($circle, $invitees, $owner, $byFriend, $request, $inbox) {
+            // Samakan urutan kunci dengan proses blokir dan periksa lagi izin setelah terkunci.
+            User::whereKey([$owner, ...$invitees])->orderBy('id')->lockForUpdate()->get(['id']);
+            $eligible = $byFriend ? $this->visibility->activeFriendIds($owner) : $this->visibility->availableUsers($owner);
+            abort_unless(
+                $eligible->whereIn('id', $invitees)->count() === count($invitees),
+                422,
+                'Salah satu akun tidak tersedia untuk diundang. Periksa daftar teman, lalu coba lagi.',
+            );
+
             $group = DB::table('circles')->where(['id' => $circle, 'owner_id' => $owner])->lockForUpdate()->first();
             abort_unless($group, 404);
             $this->ensureSpace($circle);
-            $key = ['circle_id' => $circle, 'user_id' => $invitee->id];
-            $member = DB::table('circle_members')->where($key)->lockForUpdate()->first();
-            abort_if($member?->state === 'accepted', 422, 'Pengguna sudah bergabung.');
-            abort_if($member?->state === 'invited', 422, 'Undangan sebelumnya masih menunggu jawaban.');
-            DB::table('circle_members')->updateOrInsert($key, ['state' => 'invited', 'created_at' => now(), 'updated_at' => now()]);
-            $inbox->send($invitee->id, 'circle', 'Undangan Circle', $request->user()->name." mengundangmu ke {$group->name}.", url: $inbox->invitationUrl($circle));
+
+            $members = DB::table('circle_members')->where('circle_id', $circle)->whereIn('user_id', $invitees)
+                ->lockForUpdate()->pluck('state', 'user_id');
+            abort_if($members->contains('accepted'), 422, 'Salah satu pengguna sudah bergabung.');
+            abort_if($members->contains('invited'), 422, 'Salah satu undangan masih menunggu jawaban.');
+
+            foreach ($invitees as $invitee) {
+                DB::table('circle_members')->updateOrInsert(
+                    ['circle_id' => $circle, 'user_id' => $invitee],
+                    ['state' => 'invited', 'created_at' => now(), 'updated_at' => now()],
+                );
+                $inbox->send($invitee, 'circle', 'Undangan Circle', $request->user()->name." mengundangmu ke {$group->name}.", url: $inbox->invitationUrl($circle));
+            }
         }, 3);
 
-        return response()->json(['message' => 'Undangan terkirim.']);
+        $count = count($invitees);
+
+        return response()->json(['message' => $count === 1 ? 'Undangan terkirim.' : "{$count} undangan terkirim."]);
     }
 
     // POST /api/circles/{circle}/respond. Undangan menjadi accepted atau declined berdasarkan pilihan penerima.

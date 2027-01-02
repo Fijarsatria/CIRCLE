@@ -416,3 +416,49 @@ input[type='file']::file-selector-button {
     min-width: 0;
   }
 }
+
+#invite-dialog {
+  overflow-wrap: anywhere;
+}
+#invite-dialog form {
+  display: grid;
+  gap: 10px;
+}
+#invite-dialog .invite-friends {
+  display: grid;
+  gap: 6px;
+  max-height: min(32dvh, 280px);
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.invite-friends label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.invite-friends label:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.invite-friends label:has(input:disabled) {
+  cursor: default;
+}
+.invite-friends input {
+  width: 1em;
+  min-height: 0;
+  accent-color: var(--brand);
+}
+.invite-friends small {
+  color: var(--muted);
+  text-align: end;
+}

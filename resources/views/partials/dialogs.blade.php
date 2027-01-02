@@ -87,19 +87,7 @@
 </dialog>
 {{-- PIC Fijar. location.ts meminta izin GPS setelah form persetujuan dikirim. --}}
 @include('partials.share-location')
-{{-- PIC Fijar. circles.ts menyertakan ID Circle dari tombol Undang saat mengirim email. --}}
-<dialog id="invite-dialog" class="sheet" aria-labelledby="invite-heading">
-  <div class="dialog-heading">
-    <h2 id="invite-heading">Undang ke circle</h2>
-    <button class="icon-btn" data-close aria-label="Tutup"><i data-lucide="x"></i></button>
-  </div>
-  <form id="invite-form">
-    <label>Email pengguna<input name="email" type="email" required placeholder="teman@circle.test"></label>
-    <p class="muted small-text">Penerima harus memiliki akun dan menerima undangan.</p>
-    <div class="form-error" role="alert" hidden></div>
-    <button class="btn-primary full">Kirim undangan</button>
-  </form>
-</dialog>
+@include('partials.invite-circle')
 {{-- PIC Fijar. circles.ts mengisi #members-list dari respons GET /api/circles/{circle}. --}}
 <dialog id="members-dialog" class="sheet" aria-labelledby="members-title">
   <div class="dialog-heading">

@@ -95,6 +95,7 @@ Route::middleware('active')->group(function () {
         Route::get('/circles/{circle}/photo', [CirclePhotoController::class, 'show'])->whereNumber('circle');
         Route::post('/api/circles/{circle}/photo', [CirclePhotoController::class, 'store'])->whereNumber('circle')->middleware('throttle:12,1,circle-photo.');
         Route::delete('/api/circles/{circle}/photo', [CirclePhotoController::class, 'destroy'])->whereNumber('circle');
+        Route::get('/api/circles/{circle}/invitees', [CircleController::class, 'invitees']);
         Route::post('/api/circles/{circle}/invite', [CircleController::class, 'invite']);
         Route::post('/api/circles/{circle}/respond', [CircleController::class, 'respond']);
         Route::post('/api/circles/{circle}/leave', [CircleController::class, 'leave']);
